@@ -838,7 +838,8 @@ static bool tx_permitted(void)
         gCurrentFunction != FUNCTION_FOREGROUND ||
         SerialConfigInProgress() || SCANNER_IsScanning() || gScanStateDir != SCAN_OFF)
         return false;
-    if (TX_freq_check(gTxVfo->pTX->Frequency) != 0 && gTxVfo->TX_LOCK)
+    // K1R : un canal en écoute seule n'émet jamais, y compris par ce service automatique
+    if (gTxVfo->RX_ONLY || (TX_freq_check(gTxVfo->pTX->Frequency) != 0 && gTxVfo->TX_LOCK))
         return false;
     if (gBatteryDisplayLevel == 0u || gBatteryDisplayLevel > 6u)
         return false;

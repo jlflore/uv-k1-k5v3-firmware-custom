@@ -2,7 +2,7 @@ name: Build Firmware
 
 on:
   push:
-    branches: [ main, temoin, k1remote, 'k1-*' ]
+    branches: [ main, temoin, k1remote, k1remote-v8, 'k1-*' ]
   workflow_dispatch:
 
 jobs:
@@ -18,12 +18,13 @@ jobs:
     - name: Contrôle du contrat 0x0A (lecture des réglages)
       run: |
         python3 tools/k1r_check_0x0A.py
+        python3 tools/k1r_check_v8.py
         gcc -Wall -Wextra -Werror -o /tmp/test_k1r_upcode tools/test_k1r_upcode.c && /tmp/test_k1r_upcode
 
     - name: Compile firmware
       run: |
         chmod +x compile-firmware.sh compile-app.sh
-        ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT r32"
+        ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT r33"
 
     - name: Contrôle des positions de menu (firmware compilé et appli)
       run: |

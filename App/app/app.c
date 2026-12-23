@@ -1933,7 +1933,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "32"
+#define K1R_REVISION "33"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2327,6 +2327,11 @@ static void K1R_RunCommand(void)
                 case MENU_DEL_CH:  case MENU_MEM_NAME:
                 case MENU_TX_LOCK:          // contournerait le plan de bandes en émission
                 case MENU_BATCAL:           // étalonnage de la batterie
+                // r33 (F4HWN v8) : MyCall enregistre le tampon de saisie du clavier, pas une valeur ;
+                // AprsAk et AprsBn feraient émettre la radio toute seule.
+                case MENU_MY_CALL:
+                case MENU_APRS_ACK:
+                case MENU_APRS_BCN:
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT
                 case MENU_SET_CFG:          // changement de banque de configuration (canaux)
 #endif
@@ -2335,6 +2340,7 @@ static void K1R_RunCommand(void)
                 default:
                     break;
             }
+            if (MENU_IsUnavailable(id)) status = 3;              // r33 : menu « N/A » de la v8
             if (status) break;
             gSubMenuSelection = (int32_t)(c[2] | (c[3] << 8));   // seulement après autorisation
             MENU_AcceptSettingId(id);
