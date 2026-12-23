@@ -2371,10 +2371,8 @@ void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
 
     uint8_t r[2] = { c[0], 4 };
     switch (c[0]) {
-        case 0x04:
-            K5VIEWER_ForceFullFrame();
-            K1R_SendPresence();
-            return;
+        // 0x04 (présence) : refusée (4) comme pendant le spectre depuis r15. L'appli attend alors la
+        // fermeture ; une présence acceptée lui ferait envoyer ses touches en attente DANS l'appli externe.
         case 0x01:
             r[1] = K1R_OverlaySetting(c, n);
             break;
