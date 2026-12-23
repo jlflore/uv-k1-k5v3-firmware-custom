@@ -2294,8 +2294,124 @@ static void K1R_ReadSettings(const uint8_t *c, uint8_t n)
     K5VIEWER_SendReply(r, off);
 }
 
+/* r33 — réglages d'éclairage et de bip acceptés pendant une appli externe (spectre compris).
+ * Même liste blanche fermée, mêmes bornes et mêmes statuts que r29 (contrat 0x09, format 2).
+ * AUCUNE écriture en flash ici : l'appli s'exécute dans le tampon de secteur de PY25Q16, qu'une
+ * écriture écraserait. L'enregistrement est fait au retour dans la boucle principale. */
+static bool k1rCommitAfterApp = false;
+
+static uint8_t K1R_OverlaySetting(const uint8_t *c, uint8_t n)
+{
+    if (n < 4)
+        return 1;
+    uint8_t count = 0;
+    while (count < 0xFE && MenuListId[count] != 0xFF) count++;
+    if (c[1] < 1 || c[1] > count)
+        return 2;
+    const uint8_t id = MenuListId[c[1] - 1];
+    switch (id) {
+        case MENU_ABR:
+        case MENU_ABR_MAX:
+        case MENU_ABR_ON_TX_RX:
+        case MENU_BEEP:
+        case MENU_SET_INV:
+            break;
+        default:
+            return 4;
+    }
+    const int32_t v = (int32_t)(c[2] | (c[3] << 8));
+    int32_t mn = 0, mx = 0;
+    if (MENU_GetLimits(id, &mn, &mx) != 0 || v < mn || v > mx)
+        return 2;
+    gSubMenuSelection = v;
+    MENU_AcceptSettingId(id);
+    k1rCommitAfterApp = true;
+
+    if (id == MENU_SET_INV) {
+        ST7565_ContrastAndInv();
+        ST7565_ApplyDisplayOnOff();      // ne rallume pas l'écran en furtif profond
+    } else if (id != MENU_BEEP) {
+        BACKLIGHT_TurnOn();
+        if (gEeprom.BACKLIGHT_TIME == 0)
+            BACKLIGHT_SetBrightness(0);  // « Écran éteint » : vraiment noir, pas BACKLIGHT_MIN
+    }
+    return 0;
+}
+
+/* Réponse 0x04 : « K1R », protocole, modèle, version (24 octets au plus). */
+static void K1R_SendPresence(void)
+{
+    // protocole 7 : 0x0A + liste de scan (r32) ; 6 : 0x0A + éclairage (r31) ; 5 : op 0x0A (r30) ; 4 : 0x09 format 2 (r29)
+    uint8_t reply[24] = { 0x04, 0, 'K', '1', 'R', 7, gEeprom.SET_NAV ? 1 : 0 };
+    uint8_t len = 7;
+    for (const char *v = VERSION_STRING_2 " r" K1R_REVISION; *v && len < sizeof(reply); v++) reply[len++] = (uint8_t)*v;
+    K5VIEWER_SendReply(reply, len);
+}
+
+/* r33 — appelé par app_get_key() (app_overlay.c) à chaque lecture de touche d'une appli externe :
+ * la boucle principale ne tourne pas pendant ce temps. Les réponses partent par le même chemin que
+ * l'écran (K5VIEWER_Send) : câble USB et boîtier ESP32 se comportent de la même façon.
+ *  - spectrum : l'appli en cours est le spectre (raccourci F+5) ;
+ *  - ctx : ses 22 octets de contexte pour l'op 0x06, ou NULL si sa version n'est pas connue.
+ * Dans une autre appli, 0x09 répond 4 (« radio occupée ») : l'appli du téléphone n'envoie alors que
+ * des touches simples, jamais une séquence de réglage qui tomberait dans l'appli externe. */
+void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
+{
+    static uint32_t last = 0;
+    const uint32_t now = SCHEDULER_GetTick10ms();
+    if (now - last >= 50u) {
+        last = now;
+        K1R_Tick500ms();                 // sécurité du furtif profond
+    }
+
+    uint8_t c[9], n = 0;
+    if (!KEYBOARD_TakeCommand(c, &n))
+        return;
+    K1R_LinkAlive();
+
+    uint8_t r[2] = { c[0], 4 };
+    switch (c[0]) {
+        case 0x04:
+            K5VIEWER_ForceFullFrame();
+            K1R_SendPresence();
+            return;
+        case 0x01:
+            r[1] = K1R_OverlaySetting(c, n);
+            break;
+        case 0x07:
+            if (n < 2) { r[1] = 1; break; }
+            K1R_SetStealth(c[1] != 0);
+            r[1] = 0;
+            break;
+        case 0x09:
+            if (spectrum) {
+                uint8_t d[48];
+                K1R_BuildStatus(d, true);
+                K5VIEWER_SendReply(d, sizeof(d));
+                return;
+            }
+            break;
+        case 0x06:
+            if (spectrum && ctx != NULL) {
+                uint8_t d[24] = { 0x06, 0 };
+                memcpy(&d[2], ctx, 22);
+                K5VIEWER_SendReply(d, sizeof(d));
+                return;
+            }
+            break;
+        default:
+            break;
+    }
+    K5VIEWER_SendReply(r, sizeof(r));
+}
+
 static void K1R_RunCommand(void)
 {
+    if (k1rCommitAfterApp) {             // réglage reçu pendant une appli externe : enregistré ici
+        k1rCommitAfterApp = false;
+        K1R_Commit();
+    }
+
     uint8_t c[9], n = 0, status = 0;
     if (!KEYBOARD_TakeCommand(c, &n))
         return;
@@ -2479,15 +2595,14 @@ static void K1R_RunCommand(void)
         K1R_Commit();
 
     // Présence : « K1R », version du protocole, modèle (selon SetNav : 0 = UV-K1, 1 = UV-K5 V3),
-    // puis la version du firmware (ex. « v7.0.0 »)
-    // 24 octets : « v7.0.0 r23 » (10 caractères) dépassait l'ancien tampon de 16 → « r2 »
-    uint8_t reply[24] = { c[0], status, 'K', '1', 'R', 7, gEeprom.SET_NAV ? 1 : 0 };   // protocole 7 : 0x0A + liste de scan (r32) ; 6 : 0x0A + éclairage (r31) ; 5 : op 0x0A (r30) ; 4 : 0x09 format 2 (r29)
-    uint8_t len = 2;
+    // puis la version du firmware (ex. « v8.0.0 r33 »)
     if (c[0] == 0x04) {
-        len = 7;
-        for (const char *v = VERSION_STRING_2 " r" K1R_REVISION; *v && len < sizeof(reply); v++) reply[len++] = (uint8_t)*v;
+        K1R_SendPresence();
+        return;
     }
-    K5VIEWER_SendReply(reply, len);
+    // Autres commandes : même accusé qu'avant (op, statut)
+    const uint8_t reply[2] = { c[0], status };
+    K5VIEWER_SendReply(reply, sizeof(reply));
 }
 #endif
 

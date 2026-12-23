@@ -259,12 +259,74 @@ static void app_journal_config(void);
 static int32_t app_journal_disarm(void);
 #endif
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+/* K1 Remote (r33) : commandes du téléphone pendant une appli externe (voir app.c). */
+void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx);
+
+/* Contexte du spectre pour l'op 0x06, lu dans l'état de Spectrum.app SANS modifier cette appli.
+ * Les décalages ne valent que pour l'appli officielle v8.0.0, reconnue à son empreinte ; avec toute
+ * autre version, l'op 0x06 répond 4 et le reste fonctionne. tools/k1r_check_v8.py compare
+ * l'empreinte et les décalages aux sources et au fichier publié. */
+#define K1R_SPECTRUM_CRC   0xB63F2E15u
+#define K1R_SP_PTR         0x8E8u     /* pointeur SP, depuis le début du code */
+#define K1R_SP_SIZE        1056u
+#define K1R_SP_BW          0x024u
+#define K1R_SP_MOD         0x025u
+#define K1R_SP_MANUAL      0x027u
+#define K1R_SP_TRIGGER     0x01Cu
+#define K1R_SP_DB_MIN      0x01Eu
+#define K1R_SP_DB_MAX      0x020u
+#define K1R_SP_STEP        0x036u
+#define K1R_SP_COUNT       0x038u
+#define K1R_SP_PEAK_F      0x04Cu
+#define K1R_SP_FREQ        0x050u
+#define K1R_SP_VIEW        0x400u
+#define K1R_SP_LISTENING   0x40Fu
+static uint32_t k1rAppCrc;       /* empreinte du code de l'appli en cours */
+static bool     k1rAppSpectrum;  /* appli du raccourci Spectre (F+5) */
+
+__attribute__((noinline))
+static void k1r_app_poll(void)
+{
+    if (app_state.silent_service)
+        return;
+#ifdef APP_SERIAL
+    if (app_state.serial_used)   /* l'appli externe s'est réservé le port série */
+        return;
+#endif
+    uint8_t ctx[22];
+    const uint8_t *have = NULL;
+    if (k1rAppSpectrum && k1rAppCrc == K1R_SPECTRUM_CRC) {
+        const uint32_t p = *(const uint32_t *)(PY25Q16_OverlayBuffer() + K1R_SP_PTR);
+        if (p >= 0x20000000u && p <= 0x20004000u - K1R_SP_SIZE && !(p & 3u)) {
+            const uint8_t *s = (const uint8_t *)p;
+            ctx[0] = 0xF0;
+            ctx[1] = s[K1R_SP_VIEW];
+            ctx[2] = s[K1R_SP_MANUAL];
+            ctx[3] = s[K1R_SP_LISTENING];
+            ctx[4] = s[K1R_SP_MOD];
+            ctx[5] = s[K1R_SP_BW];
+            memcpy(&ctx[6],  s + K1R_SP_FREQ, 4);
+            memcpy(&ctx[10], s + K1R_SP_STEP, 2);
+            memcpy(&ctx[12], s + K1R_SP_COUNT, 2);
+            memcpy(&ctx[14], s + K1R_SP_PEAK_F, 4);
+            ctx[18] = s[K1R_SP_DB_MIN];          /* octet bas d'un entier signé 16 bits */
+            ctx[19] = s[K1R_SP_DB_MAX];
+            memcpy(&ctx[20], s + K1R_SP_TRIGGER, 2);
+            have = ctx;
+        }
+    }
+    K1R_OverlayPoll(k1rAppSpectrum, have);
+}
+#endif
+
 static uint8_t app_get_key(void)
 {
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
     /* Overlay apps run synchronously outside APP_Update(). Keep serial key
      * injection alive while an app owns the foreground loop. */
     K5VIEWER_ParseInput();
+    k1r_app_poll();
 #endif
     /* Every app polls keys: log a config cfg_save held back (see below). */
     app_journal_config();
@@ -1055,7 +1117,9 @@ static int32_t app_radio_ctl(uint8_t op, uint32_t arg, void *out)
             return 0;
         }
         case APP_RADIO_BRIGHTNESS:
-            BACKLIGHT_SetBrightness(arg ? gEeprom.BACKLIGHT_MAX : gEeprom.BACKLIGHT_MIN);
+            /* K1R (r29, r33) : avec BLTime = OFF, la position éteinte est vraiment noire. */
+            BACKLIGHT_SetBrightness(arg ? gEeprom.BACKLIGHT_MAX
+                                        : gEeprom.BACKLIGHT_TIME == 0 ? 0 : gEeprom.BACKLIGHT_MIN);
             return 0;
         case APP_RADIO_SPECTRUM_RX: {
             const uint8_t step = (uint8_t)(arg >> APP_RADIO_SPECTRUM_STEP_SHIFT);
@@ -2729,6 +2793,10 @@ static uint8_t app_launch(uint8_t slot)
     __DSB();
     __ISB();
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    k1rAppCrc      = h.code_crc32;
+    k1rAppSpectrum = ((h.flags & APP_FLAG_SHORTCUT_MASK) >> APP_FLAG_SHORTCUT_SHIFT) == APP_SHORTCUT_SPECTRUM;
+#endif
     app_state.run_slot     = slot;   /* for cfg_load / cfg_save / asset_read */
     app_state.asset_size   = h.asset_size;
     app_state.asset_sector = (uint8_t)(1u + code_sectors);
