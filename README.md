@@ -1,4 +1,11 @@
-# K1 Remote Essai · version 0.76-essai (firmware Fusion PTT r32)
+# K1 Remote Essai · version 0.84-essai (firmware Fusion PTT r32 ou r33)
+
+## 0.84-essai — firmware F4HWN v8 (Fusion PTT r33)
+
+- Aide « ? » des cinq nouveaux menus : MyCall, AprsRx, AprsAk, AprsBn, RfLog.
+- Numéros de menus : la v8 déplace les menus cachés (75-80 → 80-85). Un raccourci de réglage enregistré sous la v7 et visant ces numéros est refusé, avec l'explication (`MenuNumbers.kt`).
+- Spectre : si l'appli « Spectrum » n'est pas installée dans la radio, l'appli le dit au bout de 6 s.
+- Compatible avec la r32 (v7) : rien ne change pour elle.
 
 ## 0.83-essai — bibliothèque : mer et relais
 

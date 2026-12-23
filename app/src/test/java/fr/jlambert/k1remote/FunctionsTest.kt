@@ -276,4 +276,22 @@ class FunctionsTest {
         assertNotNull(TeamProfile(channel = 0).problem())
         assertNotNull(TeamProfile(tone = "ctcss", toneIdx = 0).problem())
     }
+
+    // ---- 0.84 : firmware F4HWN v8 (Fusion PTT r33) ----
+
+    @Test fun v8_numeros_de_menus() {
+        // v7 (r32) : rien ne change
+        assertEquals(setOf(13, 15, 16, 17, 20, 21, 44, 73, 75, 76, 77, 80), MenuNumbers.keypadOnly(32))
+        for (m in 1..85) assertNull(MenuNumbers.refusal(m, 32))
+        // v8 (r33) : 1 à 74 et 79 (RfLog) permis ; 75 à 78 et 80 et plus refusés
+        for (m in (1..74) + 79) assertNull("menu $m", MenuNumbers.refusal(m, 33))
+        for (m in (75..78) + (80..85)) assertNotNull("menu $m", MenuNumbers.refusal(m, 33))
+        assertEquals(setOf(13, 15, 16, 17, 20, 21, 44, 73), MenuNumbers.keypadOnly(33))
+        // Firmware inconnu (0) : traité comme la v7
+        assertNull(MenuNumbers.refusal(76, 0))
+    }
+
+    @Test fun v8_aide_des_nouveaux_menus() {
+        for (n in listOf("MyCall", "AprsRx", "AprsAk", "AprsBn", "RfLog")) assertNotNull(n, MenuHelp.ENTRIES[n])
+    }
 }

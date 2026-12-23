@@ -1,7 +1,7 @@
 package fr.jlambert.k1remote
 
 /**
- * Aide contextuelle des menus de la radio (F4HWN Fusion v7, liste « All »).
+ * Aide contextuelle des menus de la radio (F4HWN Fusion v7 et v8, liste « All »).
  * Clé = nom affiché par la radio (App/ui/menu_list.def).
  */
 object MenuHelp {
@@ -153,6 +153,14 @@ object MenuHelp {
         "SetCfg" to e("Banque de réglages", "Charge une autre banque de réglages Multiboot (C1, C2…). Chaque banque garde ses propres réglages et canaux.", "Banques disponibles.",
             "La banque active s'affiche en haut de l'écran (C2…)."),
         "SetFnt" to e("Polices", "Style des textes (Normal, Caps, Block) et des grands chiffres de la fréquence (Terminus, Alt, 7 segments, Original, et Pochoir militaire depuis Fusion PTT r19).", "Font 1 à 12 : combinaisons d'origine. Font 13 à 15 : Pochoir avec textes Normal, Caps ou Block."),
+        "MyCall" to e("Indicatif de la station (v8)", "Indicatif radioamateur utilisé par les applis de la radio (APRS, balises, morse).", "10 caractères au plus : A-Z, 0-9 et /. NONE = vide.",
+            "Sans licence radioamateur : laissez vide."),
+        "AprsRx" to e("Réception APRS en arrière-plan (v8)", "Écoute les trames APRS sans ouvrir d'appli.", "OFF, ON ; « N/A » avec Fusion PTT, qui n'inclut pas ce service."),
+        "AprsAk" to e("Accusés APRS automatiques (v8)", "La radio émet seule une réponse aux messages APRS reçus.", "OFF, ON ; « N/A » avec Fusion PTT.",
+            "Émission sans intervention : réservée aux radioamateurs."),
+        "AprsBn" to e("Balise APRS automatique (v8)", "La radio émet seule sa position à intervalle régulier.", "OFF, ON ; « N/A » avec Fusion PTT.",
+            "Émission sans intervention : réservée aux radioamateurs."),
+        "RfLog" to e("Journal radio (v8)", "Note dans la radio les réceptions et les émissions. L'appli « RF Log » de la radio les affiche.", "OFF, ON."),
         "F Lock" to e("Bandes autorisées en émission (caché)", "Définit où la radio a le droit d'émettre.",
             "DEFAULT, FCC, CA, CE, GB, 137-174/400-430, 137-174/400-438, PMR 446, GMRS/FRS/MURS, DISABLE ALL, UNLOCK ALL.",
             "Avec CE, le PMR446 (446 MHz) est hors bande : si TXLock est ON, l'émission est refusée."),

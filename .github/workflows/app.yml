@@ -2,7 +2,7 @@ name: K1 Remote — compilation et captures
 
 on:
   push:
-    branches: [k1remote-app]
+    branches: [k1remote-app, k1remote-app-v8]
   workflow_dispatch:
 
 permissions:

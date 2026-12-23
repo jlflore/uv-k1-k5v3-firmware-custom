@@ -307,13 +307,23 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Dernière fois que la radio a signalé le spectre ouvert (0.84 : appli Spectrum absente ?). */
+    @Volatile private var spectrumSeenAt = 0L
+
     /**
-     * Réglages faits au clavier même avec Fusion PTT : ceux qui attendent un n° de canal (15, 20,
-     * 21, 44) et ceux que le firmware réserve au clavier par sécurité depuis r19 (13 TXLock,
-     * 16 ChDele, 17 ChName, 73 SetCfg, 75 F Lock, 76 350 En, 77 BatCal, 80 Reset) : en commande
-     * directe, la radio les refuserait.
+     * Firmware v8 : le spectre est une appli à installer dans la radio. Si elle manque, F + 5 ne fait
+     * qu'un double bip : on le dit, au lieu de laisser croire à une panne.
      */
-    private val KEYPAD_ONLY_MENUS = setOf(13, 15, 16, 17, 20, 21, 44, 73, 75, 76, 77, 80)
+    private fun checkSpectrumOpened() {
+        if (!MenuNumbers.isV8(fwRevision)) return
+        val asked = System.currentTimeMillis()
+        val link = cdc
+        ui.postDelayed({
+            if (cdc === link && link != null && spectrumSeenAt < asked && !spectrumOpen())
+                toast("Le spectre ne s'est pas ouvert. Avec le firmware v8, c'est une appli à part : installez « Spectrum » dans la radio avec UV Studio.")
+        }, 6000)
+    }
+
 
     /** Dernière vérification du firmware déclenchée par un raccourci (évite de boucler). */
     private var shortcutProbeAt = 0L
@@ -1211,6 +1221,7 @@ class MainActivity : Activity() {
             freshStateAt = t
             val was = scanTracker.running
             val fn = st.function
+            if (st.spectrumActive == true) spectrumSeenAt = System.currentTimeMillis()
             scanTracker.onState(fn == RadioStatus.Function.SCAN_OR_SPECTRUM, st.spectrumActive == true || spectrumOpen(),
                 fn == RadioStatus.Function.IDLE || fn == RadioStatus.Function.POWER_SAVE, t)
             if (was != scanTracker.running) {
@@ -3352,10 +3363,12 @@ class MainActivity : Activity() {
         }
         // Réglage simple : en direct si possible (sauf réglages qui attendent un n° de canal)
         val menuNo = s.menu.toIntOrNull()
-        val steps = if (direct && s.type == "setting" && menuNo != null && menuNo !in KEYPAD_ONLY_MENUS &&
+        if (s.type == "setting" && menuNo != null) MenuNumbers.refusal(menuNo, fwRevision)?.let { toast(it); return }
+        val steps = if (direct && s.type == "setting" && menuNo != null && menuNo !in MenuNumbers.keypadOnly(fwRevision) &&
                         s.value.toIntOrNull() != null) settingSteps(listOf(menuNo to s.value))
                     else s.steps()
         if (!sendSteps(steps)) return
+        if (a?.id == "spectrum") checkSpectrumOpened()
         if (!s.isPower) toast(s.name + " envoyé")
     }
 
