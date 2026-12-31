@@ -25,7 +25,7 @@ v = fusion["cacheVariables"]
 if v.get("ENABLE_FEAT_F4HWN_APRS") is not False: errors.append("Fusion : APRS de fond activé")
 app = (root / "App/app/app.c").read_text(encoding="utf-8")
 op01 = app[app.index("case 0x01: {"):app.index("case 0x02")]
-refused = op01.split("status = 3")[0]
+refused = op01[:op01.index("MENU_IsUnavailable(id)")] if "MENU_IsUnavailable(id)" in op01 else op01
 for menu in ("MENU_MY_CALL", "MENU_APRS_ACK", "MENU_APRS_BCN", "MENU_TX_LOCK", "MENU_F_LOCK", "MENU_RESET"):
     if f"case {menu}:" not in refused: errors.append(f"op 0x01 : {menu} n'est pas refusé")
 if "MENU_IsUnavailable(id)" not in op01: errors.append("op 0x01 : menus « N/A » non refusés")
