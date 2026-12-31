@@ -9,10 +9,10 @@ Carte : ESP32-S3 DevKitC-1 N16R8, deux ports USB-C.
 - `test/test_ptt.py` : logique du PTT compilée et essayée sur PC, sans carte.
 
 ## Nouveau en 1.6
-- Téléphone déconnecté : les commandes en attente sont jetées et « relâché » part en priorité vers la radio,
-  répété jusqu'à ce que l'USB l'accepte ou que la radio change.
-- Tant que ce « relâché » n'est pas parti, tout « maintenu » est refusé.
-- Un « relâché » n'est jamais perdu, même quand la file est pleine ou que l'USB le refuse.
+- Le PTT ne passe plus par la file des commandes : seul le dernier ordre compte.
+- « Relâché » passe avant tout le reste, et est répété jusqu'à ce que l'USB l'accepte ou que la radio change.
+- « Maintenu » de plus de 0,3 s, ou antérieur à un « relâché » : jeté.
+- Téléphone déconnecté : ses commandes en attente sont jetées et la radio reçoit « relâché ».
 - L'autorisation d'écrire les canaux (appui sur BOOT) se ferme si la radio est débranchée ou remplacée.
 
 ## Compiler

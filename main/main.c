@@ -94,10 +94,14 @@ static SemaphoreHandle_t s_cdc_gone;
 static SemaphoreHandle_t s_cdc_lock;           // protège s_cdc : pas de fermeture pendant une émission USB
 static volatile uint32_t s_usb_gen = 0;        // génération de session USB (change à chaque débranchement)
 static volatile uint32_t s_ble_gen = 0;        // génération de connexion téléphone (change à chaque déconnexion)
-static volatile bool s_ptt_held = false;       // un « maintenu » a été transmis pendant cette connexion (1.6). Pas
-                                               // effacé par un « relâché » : il peut être encore en file quand le
-                                               // téléphone disparaît. Un « relâché » de trop est sans effet.
-static volatile bool s_ptt_release = false;    // « relâché » à envoyer avant tout le reste (1.6)
+/* PTT (1.6) : hors de la file des commandes. Seul le dernier ordre compte, rien ne s'accumule. */
+static volatile uint32_t s_off_seq = 0;        // « relâché » reçus du téléphone
+static volatile uint32_t s_on_seq = 0;         // « maintenu » reçus
+static volatile uint32_t s_on_off = 0;         // s_off_seq quand le dernier « maintenu » est arrivé
+static volatile uint32_t s_on_phone = 0;       // connexion d'où il vient
+static volatile int64_t s_on_at = 0;           // et quand
+static volatile bool s_ptt_stuck = false;      // l'USB refuse un « relâché » : « maintenu » refusés en attendant
+#define PTT_FRESH_US (300LL * 1000)            // un « maintenu » plus vieux ne part plus (le téléphone en envoie toutes les 200 ms)
 static volatile uint32_t s_drop_to_phone = 0;  // morceaux radio -> téléphone perdus (buffer plein)
 static volatile uint32_t s_drop_to_radio = 0;  // écritures téléphone -> radio refusées (buffer plein)
 static StreamBufferHandle_t s_to_phone;        // radio -> BLE
@@ -215,57 +219,54 @@ static bool radio_send(const uint8_t *buf, size_t n, uint32_t gen, uint32_t phon
     return ok;
 }
 
-/* Ce paquet peut-il contenir un « relâché » ? Paquet plein : une commande a pu y être coupée en deux. */
-static bool may_hold_off(const uint8_t *b, size_t n)
-{
-    if (n >= 256) return true;
-    for (size_t i = 0; i + 4 <= n; i++)
-        if (b[i] == 0xAA && b[i + 1] == 0x55 && b[i + 2] == 0x06 && b[i + 3] == 0x00) return true;
-    return false;
-}
-
 /* Téléphone -> radio.
- * 1.6 : quand le téléphone se déconnecte, ses commandes encore en file sont jetées et la radio reçoit
- * « relâché » si un « maintenu » a été transmis. Même chemin quand un « relâché » trouve la file pleine. */
+ * 1.6 : « relâché » passe avant tout le reste et est répété jusqu'à ce que l'USB le prenne. « Maintenu »
+ * ne part que s'il est récent et si aucun « relâché » n'est arrivé depuis. Quand le téléphone se déconnecte,
+ * ses commandes en file sont jetées et la radio reçoit « relâché » si un « maintenu » lui a été envoyé. */
 static void to_radio_task(void *arg)
 {
+    static const uint8_t PTT_ON[5]  = { 0xAA, 0x55, 0x06, 0x01, 0xA4 };
     static const uint8_t PTT_OFF[5] = { 0xAA, 0x55, 0x06, 0x00, 0xA5 };
     uint8_t buf[256];
-    uint32_t gen = s_usb_gen, phone = s_ble_gen;
-    bool resend_off = false;   // « relâché » refusé par l'USB, à renvoyer avant la suite de la file
+    uint32_t gen = s_usb_gen, phone = s_ble_gen, off_done = s_off_seq, on_done = s_on_seq;
+    bool held = false, need_off = false;
     while (1) {
-        if (resend_off) {
-            /* La file est gardée : ce qu'elle contient a été demandé après ce « relâché » */
-            if (gen != s_usb_gen || phone != s_ble_gen || radio_send(PTT_OFF, sizeof PTT_OFF, gen, phone))
-                resend_off = false;
-            else { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
-        }
-        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(50));
         if (gen != s_usb_gen) {
             /* Radio débranchée depuis : rien de l'ancienne session ne doit partir vers la nouvelle */
             gen = s_usb_gen;
             xStreamBufferReset(s_to_radio);   // personne n'attend dessus : la remise à zéro aboutit
-            s_ptt_held = false;
-            s_ptt_release = false;
-            continue;
+            off_done = s_off_seq;
+            on_done = s_on_seq;
+            held = need_off = s_ptt_stuck = false;
         }
         if (phone != s_ble_gen) {
             phone = s_ble_gen;
-            if (s_ptt_held) s_ptt_release = true;
-            xStreamBufferReset(s_to_radio);   // commandes de l'ancienne connexion, « maintenu » compris
-            n = 0;
+            if (held) need_off = true;
+            xStreamBufferReset(s_to_radio);   // commandes de l'ancienne connexion
         }
-        if (s_ptt_release) {
-            /* Prioritaire, et répété jusqu'à ce que l'USB l'ait pris ou que la radio soit débranchée.
-             * Entre-temps, le filtre refuse tout « maintenu ». */
-            if (radio_send(PTT_OFF, sizeof PTT_OFF, gen, s_ble_gen)) {
-                xStreamBufferReset(s_to_radio);   // un « maintenu » mis en file juste avant ne repart pas
-                s_ptt_held = false;
-                s_ptt_release = false;
-            } else vTaskDelay(pdMS_TO_TICKS(20));
-            continue;
+        /* Aucune radio branchée : rien à relâcher, et la file ne doit pas se remplir pour la suivante */
+        const uint32_t off = s_off_seq;
+        if (need_off || off != off_done) {
+            if (!radio_send(PTT_OFF, sizeof PTT_OFF, gen, s_ble_gen) && s_radio) {
+                s_ptt_stuck = true;
+                vTaskDelay(pdMS_TO_TICKS(20));
+                continue;
+            }
+            off_done = off;
+            held = need_off = s_ptt_stuck = false;
         }
-        if (n && !radio_send(buf, n, gen, phone) && may_hold_off(buf, n)) resend_off = true;
+        const uint32_t on = s_on_seq;
+        if (on != on_done) {
+            on_done = on;
+            if (s_on_off == s_off_seq && s_on_off == off_done && s_on_phone == phone &&
+                esp_timer_get_time() - s_on_at < PTT_FRESH_US) {
+                held = true;                  // avant l'envoi : une écriture ratée peut être arrivée quand même
+                radio_send(PTT_ON, sizeof PTT_ON, gen, phone);
+            }
+        }
+        /* Attente courte : le PTT est servi en 10 ms au plus */
+        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(10));
+        if (n && gen == s_usb_gen) radio_send(buf, n, gen, phone);
     }
 }
 
@@ -529,21 +530,25 @@ static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
             const int r = filter_byte(buf[i]);
             if (r < 0) { s_denied++; continue; }
             if (r == 0) continue;
-            // Trame complète et autorisée : tout ou rien (50 ms au plus pour que le buffer se vide)
-            for (int k = 0; k < 10 && xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r; k++)
-                vTaskDelay(pdMS_TO_TICKS(5));
-            const bool ptt = F.kind == 2 && F.buf[2] == 0x06;
-            if (ptt && F.buf[3] == 1 && s_ptt_release) {          // « relâché » pas encore parti
-                rc = BLE_ATT_ERR_INSUFFICIENT_RES;
+            if (F.kind == 2 && F.buf[2] == 0x06) {                 // PTT : dernier ordre, hors de la file
+                if (F.buf[3] != 1) s_off_seq++;
+                else if (s_ptt_stuck) rc = BLE_ATT_ERR_INSUFFICIENT_RES;
+                else {
+                    s_on_off = s_off_seq;
+                    s_on_phone = s_ble_gen;
+                    s_on_at = esp_timer_get_time();
+                    s_on_seq++;                                   // en dernier : l'ordre est complet
+                }
                 filter_reset();
                 continue;
             }
-            if (ptt && F.buf[3] == 1) s_ptt_held = true;          // avant l'envoi : une coupure ensuite relâche
+            // Trame complète et autorisée : tout ou rien (50 ms au plus pour que le buffer se vide)
+            for (int k = 0; k < 10 && xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r; k++)
+                vTaskDelay(pdMS_TO_TICKS(5));
             if (xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r ||
                 xStreamBufferSend(s_to_radio, F.buf, r, 0) != (size_t)r) {
                 s_drop_to_radio++;
-                if (ptt && F.buf[3] != 1) s_ptt_release = true;   // un « relâché » n'est jamais perdu
-                else rc = BLE_ATT_ERR_INSUFFICIENT_RES;
+                rc = BLE_ATT_ERR_INSUFFICIENT_RES;
             }
             filter_reset();
         }
