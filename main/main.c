@@ -98,7 +98,6 @@ static volatile bool s_ptt_held = false;       // un « maintenu » a été tran
                                                // effacé par un « relâché » : il peut être encore en file quand le
                                                // téléphone disparaît. Un « relâché » de trop est sans effet.
 static volatile bool s_ptt_release = false;    // « relâché » à envoyer avant tout le reste (1.6)
-static volatile bool s_ptt_want = false;       // dernier ordre PTT reçu du téléphone : vrai = « maintenu » (1.6)
 static volatile uint32_t s_drop_to_phone = 0;  // morceaux radio -> téléphone perdus (buffer plein)
 static volatile uint32_t s_drop_to_radio = 0;  // écritures téléphone -> radio refusées (buffer plein)
 static StreamBufferHandle_t s_to_phone;        // radio -> BLE
@@ -216,6 +215,15 @@ static bool radio_send(const uint8_t *buf, size_t n, uint32_t gen, uint32_t phon
     return ok;
 }
 
+/* Ce paquet peut-il contenir un « relâché » ? Paquet plein : une commande a pu y être coupée en deux. */
+static bool may_hold_off(const uint8_t *b, size_t n)
+{
+    if (n >= 256) return true;
+    for (size_t i = 0; i + 4 <= n; i++)
+        if (b[i] == 0xAA && b[i + 1] == 0x55 && b[i + 2] == 0x06 && b[i + 3] == 0x00) return true;
+    return false;
+}
+
 /* Téléphone -> radio.
  * 1.6 : quand le téléphone se déconnecte, ses commandes encore en file sont jetées et la radio reçoit
  * « relâché » si un « maintenu » a été transmis. Même chemin quand un « relâché » trouve la file pleine. */
@@ -224,13 +232,20 @@ static void to_radio_task(void *arg)
     static const uint8_t PTT_OFF[5] = { 0xAA, 0x55, 0x06, 0x00, 0xA5 };
     uint8_t buf[256];
     uint32_t gen = s_usb_gen, phone = s_ble_gen;
+    bool resend_off = false;   // « relâché » refusé par l'USB, à renvoyer avant la suite de la file
     while (1) {
+        if (resend_off) {
+            /* La file est gardée : ce qu'elle contient a été demandé après ce « relâché » */
+            if (gen != s_usb_gen || phone != s_ble_gen || radio_send(PTT_OFF, sizeof PTT_OFF, gen, phone))
+                resend_off = false;
+            else { vTaskDelay(pdMS_TO_TICKS(20)); continue; }
+        }
         size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(50));
         if (gen != s_usb_gen) {
             /* Radio débranchée depuis : rien de l'ancienne session ne doit partir vers la nouvelle */
             gen = s_usb_gen;
             xStreamBufferReset(s_to_radio);   // personne n'attend dessus : la remise à zéro aboutit
-            s_ptt_held = s_ptt_want = false;
+            s_ptt_held = false;
             s_ptt_release = false;
             continue;
         }
@@ -250,8 +265,7 @@ static void to_radio_task(void *arg)
             } else vTaskDelay(pdMS_TO_TICKS(20));
             continue;
         }
-        if (n && !radio_send(buf, n, gen, phone) && gen == s_usb_gen && !s_ptt_want)
-            s_ptt_release = true;   // le paquet perdu contenait peut-être le « relâché » : on le renvoie
+        if (n && !radio_send(buf, n, gen, phone) && may_hold_off(buf, n)) resend_off = true;
     }
 }
 
@@ -519,7 +533,6 @@ static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
             for (int k = 0; k < 10 && xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r; k++)
                 vTaskDelay(pdMS_TO_TICKS(5));
             const bool ptt = F.kind == 2 && F.buf[2] == 0x06;
-            if (ptt) s_ptt_want = F.buf[3] == 1;
             if (ptt && F.buf[3] == 1 && s_ptt_release) {          // « relâché » pas encore parti
                 rc = BLE_ATT_ERR_INSUFFICIENT_RES;
                 filter_reset();
@@ -608,7 +621,10 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         s_prog_until = 0;
         s_prog_request_until = 0;
         filter_reset();
+        /* Sous le verrou USB : aucune commande de ce téléphone ne part après cette ligne (1.6) */
+        xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
         s_ble_gen++;   // to_phone_task vide lui-même son buffer (un reset ici échouerait)
+        xSemaphoreGive(s_cdc_lock);
         advertise();
         break;
     case BLE_GAP_EVENT_SUBSCRIBE:
@@ -774,7 +790,7 @@ static void led_task(void *arg)
             if (held >= 1 && held < 15) {
                 if (prog_requested() && s_phone && s_secure) {
                     s_prog_gen = s_ble_gen;
-                    s_prog_usb = s_usb_gen;
+                    s_prog_usb = s_prog_request_usb;   // celle de la demande, même si la radio change à l'instant
                     s_prog_until = esp_timer_get_time() + PROG_WINDOW_US;
                     s_prog_request_until = 0;
                     ESP_LOGI(TAG, "écriture des canaux autorisée 10 min");
