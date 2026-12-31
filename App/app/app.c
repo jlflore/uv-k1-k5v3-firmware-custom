@@ -2472,9 +2472,14 @@ static bool K1R_MenuK10Only(uint8_t id)
 // Position K1 (1 = premier) -> menu ; 0xFF si elle n'existe pas
 static uint8_t K1R_MenuAt(uint8_t pos)
 {
-    for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++)
-        if (!K1R_MenuK10Only(MenuListId[i]) && --pos == 0)
+    for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++) {
+        if (K1R_MenuK10Only(MenuListId[i]))
+            continue;
+        if (MenuListId[i] == MENU_RESET && --pos == 0)   // sur l'UV-K1, SetNav est juste avant Reset :
+            return 0xFF;                                 // absent du K10, sa position reste vide
+        if (--pos == 0)
             return MenuListId[i];
+    }
     return 0xFF;
 }
 
@@ -2483,7 +2488,7 @@ static uint8_t K1R_MenuCount(void)
     uint8_t n = 0;
     for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++)
         if (!K1R_MenuK10Only(MenuListId[i])) n++;
-    return n;
+    return n + 1;                                        // + la position vide de SetNav
 }
 
 // Menu -> position K1 ; 0 pour un menu propre au K10
@@ -2493,7 +2498,7 @@ static uint8_t K1R_MenuPos(uint8_t id)
     if (K1R_MenuK10Only(id)) return 0;
     for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++) {
         if (!K1R_MenuK10Only(MenuListId[i])) n++;
-        if (MenuListId[i] == id) return n;
+        if (MenuListId[i] == id) return n + (id == MENU_RESET);
     }
     return 0;
 }
@@ -2722,6 +2727,7 @@ static void K1R_RunCommand(void)
             count = K1R_MenuCount();   // borné
             if (c[1] < 1 || c[1] > count) { status = 2; break; }
             const uint8_t id = K1R_MenuAt(c[1]);
+            if (id == 0xFF) { status = 3; break; }
             // r32 (revue) : la liste de scan est consultée pendant le balayage (NextMemChannel) ;
             // la changer en plein scan fausserait la séquence. Statut 5 = refusé pendant un scan.
             if (id == MENU_S_LIST && gScanStateDir != SCAN_OFF) { status = 5; break; }
