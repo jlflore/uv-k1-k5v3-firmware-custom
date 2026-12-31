@@ -24,6 +24,7 @@
 #include "audio.h"
 
 #include "driver/bk4819.h"
+#include "driver/keyboard.h"
 #include "driver/gpio.h"
 #include "driver/system.h"
 #include "driver/systick.h"
@@ -433,7 +434,7 @@ int16_t BK4819_GetRSSI_dBm(void)
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 extern volatile bool gK1R_Stealth;   // app.c
-void K1R_TxLoopAlive(void);          // scheduler.c
+void K1R_TxDelayMs(uint32_t ms);     // scheduler.c
 
 /* K1 Remote (r34) : coupe l'étage d'émission sans rien supposer de l'état du bus, que la boucle
  * principale a pu laisser au milieu d'un échange. Réservé à la garde d'émission (scheduler.c), juste
@@ -1381,7 +1382,8 @@ void BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t First
     {
         uint16_t Delay;
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
-        K1R_TxLoopAlive();                       // attente voulue : la garde d'émission repart de zéro
+        if (KEYBOARD_RemoteTxExpired())          // autorisation perdue : le code s'arrête là
+            break;
 #endif
         BK4819_PlayDTMF(pString[i]);
         BK4819_ExitTxMute();
@@ -1392,9 +1394,15 @@ void BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t First
             Delay = HashCodePersistTime;
         else
             Delay = CodePersistTime;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+        K1R_TxDelayMs(Delay);
+        BK4819_EnterTxMute();
+        K1R_TxDelayMs(CodeInternalTime);
+#else
         SYSTEM_DelayMs(Delay);
         BK4819_EnterTxMute();
         SYSTEM_DelayMs(CodeInternalTime);
+#endif
     }
 }
 

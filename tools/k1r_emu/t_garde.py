@@ -8,6 +8,7 @@ mx=[0]
 def run(ms):
     end=e.cyc+ms*48000
     while e.cyc<end:
+        if e.ka and e.cyc>=e.nextka: e.nextka=e.cyc+250*48000; e.usb(KA)
         if not e.step(): return False
         mx[0]=max(mx[0],e.r16('k1rTxStall'))
     return True
@@ -17,11 +18,9 @@ for k in range(3):
     for _ in range(12):
         e.usb(H); 
         if not run(200): break
-    print('émission',e.pa(),'t',round(e.t(),1),'attente maximale',mx[0]*10,'ms, reset',e.reset)
+    ok('émission lancée',e.pa()); print('émission',e.pa(),'t',round(e.t(),1),'attente maximale',mx[0]*10,'ms, reset',e.reset)
     e.usb(Rl); run(4000); print(' relâché, porteuse',e.pa(),'attente max',mx[0]*10,'ms')
 ok('émissions longues avec tonalités : pas de redémarrage',not e.reset)
 # PTT physique tenu 45 s
 e.idr[0x50000400]&=~(1<<10); t=e.t(); run(45000); ok('PTT de la radio tenu 45 s : pas de redémarrage',not e.reset and e.pa(),f'{e.t()-t:.0f} s, attente max {mx[0]*10} ms'); e.idr[0x50000400]=0xffff; run(3000)
-m=bytes(e.u.mem_read(0x20002a4c,0x4000-0x2a4c)); p=m[:4]; n=0
-while m[n:n+4]==p: n+=4
-print('motif',p.hex(),'pile jamais utilisée :',n,'octets sur',len(m))
+n=e.unused_stack(); ok('pile',n>1024,f'{n} octets jamais utilisés')

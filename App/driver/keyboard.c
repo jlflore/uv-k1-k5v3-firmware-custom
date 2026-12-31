@@ -1,4 +1,5 @@
 #include <string.h>
+#include "scheduler.h"
 /* Copyright 2025 muzkr https://github.com/muzkr
  * Copyright 2023 Manuel Jinger
  * Copyright 2023 Dual Tachyon
@@ -81,10 +82,32 @@ static volatile uint16_t gRemotePttHeld = 0;
 // suivants sont ignorés jusqu'à un relâchement explicite.
 static volatile bool gRemotePttExpired = false;
 static volatile bool gRemotePttBlocked = false;   // appli externe autre que le spectre
+// Après un démarrage, un silence de la liaison ou une appli externe : un « maintenu » reçu dans la
+// demi-seconde vient d'un appui déjà en cours (le téléphone répète toutes les 200 ms), pas d'un nouveau.
+#define REMOTE_PTT_SETTLE_10MS  50
+#define REMOTE_LINK_SILENT_10MS 300u
+static volatile uint8_t gRemotePttSettle = REMOTE_PTT_SETTLE_10MS;
+static uint32_t gSerialLastByte = 0;
+static bool gSerialSeen = false;                  // premier octet reçu depuis le démarrage
+static bool gTxByRemote = false;                  // émission en cours demandée par le téléphone
+
+// Appelé au début de chaque émission par PTT (app.c)
+void KEYBOARD_RemoteTxStart(void)
+{
+    gTxByRemote = gRemotePttActive && GPIO_IsInputPinSet(GPIO_PIN_PTT);
+}
+
+// Vrai si l'émission en cours, demandée par le téléphone, a perdu son autorisation (30 s, liaison
+// perdue) : ni code DTMF ni tonalité de fin ne doivent alors la prolonger.
+bool KEYBOARD_RemoteTxExpired(void)
+{
+    return gTxByRemote && gRemotePttExpired;
+}
 
 void KEYBOARD_RemotePttTick10ms(void)
 {
     if (gSerialQuiet10ms) gSerialQuiet10ms--;
+    if (gRemotePttSettle) gRemotePttSettle--;
     if (!gRemotePttActive)
         return;
     // En mode « une pression » (SetPTT), app.c traite quand même le PTT à distance
@@ -106,7 +129,8 @@ static void KEYBOARD_RemotePtt(uint8_t v)
     if (v != 1) {
         gRemotePttActive  = false;
         gRemotePttExpired = false;
-    } else if (gRemotePttBlocked) {
+        gRemotePttSettle  = 0;         // relâchement explicite : l'appui suivant est forcément nouveau
+    } else if (gRemotePttBlocked || (gRemotePttSettle && !gRemotePttActive)) {
         gRemotePttActive  = false;
         gRemotePttExpired = true;
     } else if (!gRemotePttExpired) {
@@ -124,6 +148,7 @@ void KEYBOARD_RemotePttContext(bool blocked)
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
     gRemotePttBlocked = blocked;
+    gRemotePttSettle  = REMOTE_PTT_SETTLE_10MS;
     if (gRemotePttActive) {
         gRemotePttActive  = false;
         gRemotePttExpired = true;
@@ -163,6 +188,14 @@ void KEYBOARD_ResetProtocolParser(ParseState_t *state)
 
 bool KEYBOARD_ProcessProtocolByte(ParseState_t *state, uint8_t b)
 {
+    {
+        const uint32_t now = SCHEDULER_GetTick10ms();
+        if (!gSerialSeen || now - gSerialLastByte > REMOTE_LINK_SILENT_10MS)
+            gRemotePttSettle = REMOTE_PTT_SETTLE_10MS;     // la liaison (re)commence
+        gSerialLastByte = now;
+        gSerialSeen     = true;
+    }
+
     bool connected = false;
 
     switch (state->state)

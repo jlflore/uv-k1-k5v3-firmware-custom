@@ -9,7 +9,7 @@ def frame(*d):
 KA=bytes([0x55,0xAA,0,0]);H=bytes([0xAA,0x55,6,1,1^0xA5]);Rl=bytes([0xAA,0x55,6,0,0xA5])
 def boot(ms=4000,fl=None):
     f=fl or bytearray(b'\xff'*0x200000); f[0x10140:0x1014c]=struct.pack('<6H',1300,1500,1800,2080,2150,2300)
-    e=Emu(b,f); e.run(ms); assert not e.err,e.err; return e
+    e=Emu(b,f); e.run(ms); assert not e.err,e.err; e.ka=True; e.run(700); return e
 def replies(e):
     t=bytes(e.tx);out=[];i=0
     while i<len(t)-5:
@@ -35,8 +35,8 @@ if which=='A':
     ok('version',True,cmd(e,4)[7:])
     hold(e,600); ok('PTT à distance : émission',e.pa() and e.r8('gCurrentFunction')==1)
     r=cmd(e,1,40,0,0); ok('réglage refusé pendant l\'émission (6)',r==bytes([1,6]),r.hex()); hold(e,200); ok('émission non coupée par le réglage',e.pa())
-    t=e.t(); e.run(3000,lambda s:not s.pa()); ok('perte de liaison : porteuse coupée',not e.pa(),f'{e.t()-t+0:.2f} s après la perte')
-    e.run(500); hold(e,1000); ok('« maintenu » en retard : pas de réémission',not e.pa())
+    e.ka=False; t=e.t(); e.run(3000,lambda s:not s.pa()); ok('perte de liaison : porteuse coupée',not e.pa(),f'{e.t()-t+0:.2f} s après la perte')
+    e.ka=True; e.run(500); hold(e,1000); ok('« maintenu » en retard : pas de réémission',not e.pa())
     e.usb(Rl); e.run(100); hold(e,600); ok('relâchement puis appui : émission',e.pa())
     e.usb(Rl); e.run(300); ok('relâchement : porteuse coupée',not e.pa()); 
     e.run(800); t=e.t()
@@ -66,7 +66,7 @@ if which=='C':
     for fn,w in((3,2),(4,2),(2,3),(0,0)):
         e.w8('gCurrentFunction',fn); a=e.sym['K1R_BuildStatus']&~1
         u=e.u; sp=u.reg_read(UC_ARM_REG_SP); save=[u.reg_read(x) for x in R+[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7]]
-        u.reg_write(UC_ARM_REG_R0,0x20002f00);u.reg_write(UC_ARM_REG_R1,0);u.reg_write(UC_ARM_REG_LR,0x20002ef1);u.mem_write(0x20002ef0,b'\xfe\xe7');u.emu_start(a|1,0x20002ef0)
+        u.reg_write(UC_ARM_REG_R0,0x20002f00);u.reg_write(UC_ARM_REG_R1,0);u.reg_write(UC_ARM_REG_LR,0x20002ef1);u.mem_write(0x20002ef0,b'\xfe\xe7');u.ctl_flush_tb(); u.emu_start(a|1,0x20002ef0)
         v=u.mem_read(0x20002f00,48); u.reg_write(UC_ARM_REG_SP,sp); [u.reg_write(x,y) for x,y in zip(R+[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7],save)]
         ok(f'0x09, fonction interne {fn} -> {w}',v[5]==w,f'lue {v[5]}, ligne {v[30]:#x}')
 if which=='D':
@@ -76,10 +76,10 @@ if which=='D':
     def call(name,*args):
         rs=R+[UC_ARM_REG_R4,UC_ARM_REG_R5,UC_ARM_REG_R6,UC_ARM_REG_R7,UC_ARM_REG_SP]; sv=[u.reg_read(x) for x in rs]
         for x,y in zip(R,args): u.reg_write(x,y)
-        u.mem_write(0x20002ef0,b'\xfe\xe7'); u.reg_write(UC_ARM_REG_LR,0x20002ef1); u.emu_start((e.sym[name]&~1)|1,0x20002ef0)
+        u.mem_write(0x20002ef0,b'\xfe\xe7'); u.reg_write(UC_ARM_REG_LR,0x20002ef1); u.ctl_flush_tb(); u.emu_start((e.sym[name]&~1)|1,0x20002ef0)
         for x,y in zip(rs,sv): u.reg_write(x,y)
     call('BK4819_ToggleGpioOut',6,1); ok('furtif : voyant vert reste éteint',not e.bk[0x33]&1,hex(e.bk[0x33]))
-    t=e.t(); e.run(9000,lambda s:s.r8('gK1R_Stealth')==0); ok('furtif : afficheur rétabli sans téléphone',e.r8('gK1R_Stealth')==0,f'{e.t()-t:.1f} s')
+    e.ka=False; t=e.t(); e.run(9000,lambda s:s.r8('gK1R_Stealth')==0); ok('furtif : afficheur rétabli sans téléphone',e.r8('gK1R_Stealth')==0,f'{e.t()-t:.1f} s')
     e.usb(H); e.run(1); e.usb(Rl); e.run(50)
     print('pile minimale vue : ',e.minsp-0x20002a4c,'octets libres')
 print(f'{sum(res)}/{len(res)}')

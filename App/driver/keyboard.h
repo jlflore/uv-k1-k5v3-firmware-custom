@@ -82,6 +82,9 @@ extern bool       gWasFKeyPressed;
 void KEYBOARD_RemotePttTick10ms(void);
 // K1 Remote (r34) — entrée/sortie d'une appli externe ; blocked : PTT à distance refusé
 void KEYBOARD_RemotePttContext(bool blocked);
+// K1 Remote (r34) — émission demandée par le téléphone : début, et autorisation perdue
+void KEYBOARD_RemoteTxStart(void);
+bool KEYBOARD_RemoteTxExpired(void);
 // K1 Remote — commandes directes (AA 55 08 len data… chk) en attente d'exécution
 bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len);
 // K1 Remote — vrai juste après une touche envoyée par le téléphone : bip coupé

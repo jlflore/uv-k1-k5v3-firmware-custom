@@ -26,13 +26,12 @@ press(e,15,7); e.run(300); press(e,12); press(e,10); e.run(800); e.w8('gK1R_Stea
 if 'gK1R_LinkTick' in e.sym: e.u.mem_write(e.sym['gK1R_LinkTick'],struct.pack('<I',e.r32('gGlobalSysTickCounter')))
 else: e.w8('gK1R_LinkCountdown_500ms',12)
 print('KISS TNC : furtif',e.r8('gK1R_Stealth'),'port réservé (verrou)',e.r8('gUART_LockK5Viewer'))
-t=e.t(); 
+e.ka=False; t=e.t(); 
 for _ in range(12):
     e.run(1000)
     if not e.r8('gK1R_Stealth'):break
 ok('furtif rétabli pendant une appli qui réserve le port',not e.r8('gK1R_Stealth') and e.r8('gUART_LockK5Viewer')!=0,f'{e.t()-t:.0f} s')
 for _ in range(3): e.usb(H); e.run(200)
 ok('aucune erreur processeur',not e.err and not e.reset)
-m=bytes(e.u.mem_read(0x20002a4c,0x4000-0x2a4c)); n=0
-while m[n:n+4]==m[:4]: n+=4
-print('pile jamais utilisée :',n,'octets'); print(sum(res),'/',len(res))
+n=e.unused_stack(); ok('pile',n>1024,f'{n} octets')
+print(sum(res),'/',len(res))

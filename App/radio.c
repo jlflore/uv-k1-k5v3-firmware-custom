@@ -32,6 +32,7 @@
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
 #include "driver/gpio.h"
+#include "driver/keyboard.h"
 #include "driver/system.h"
 #include "frequencies.h"
 #include "functions.h"
@@ -1413,6 +1414,13 @@ void RADIO_SendEndOfTransmission(void)
         }
     #endif
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    // K1 Remote (r34) : autorisation du téléphone perdue, on coupe sans roger ni code de fin
+    if (KEYBOARD_RemoteTxExpired()) {
+        RADIO_SetupRegisters(false);
+        return;
+    }
+#endif
     BK4819_PlayRoger(Bandwidth);
     DTMF_SendEndOfTransmission();
 

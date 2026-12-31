@@ -158,9 +158,11 @@ class Emu:
         s.pc=u.reg_read(UC_ARM_REG_PC)|1; s.cyc+=int(s.slice*1.3)
         s.minsp=min(s.minsp,u.reg_read(UC_ARM_REG_SP))
         return not s.reset
+    ka=False; nextka=0      # ka : l'appli est reliée et envoie son signe de vie toutes les 250 ms
     def run(s,ms,until=None):
         end=s.cyc+ms*48000
         while s.cyc<end:
+            if s.ka and s.cyc>=s.nextka: s.nextka=s.cyc+250*48000; s.usb(b'\x55\xaa\0\0')
             if not s.step(): return False
             if until and until(s): return True
         return True
@@ -170,3 +172,9 @@ class Emu:
         s.w8('VCP_RxBufPointer',p)
     def t(s): return s.cyc/48e6
     def pa(s): return bool(s.bk.get(0x33,0)&(0x40>>1)) 
+
+    def unused_stack(s):
+        """Octets de pile jamais touchés, comptés depuis la fin réelle des variables."""
+        a=s.sym['_ebss']; m=bytes(s.u.mem_read(a,0x20004000-a)); n=0
+        while m[n:n+4]==m[64:68]: n+=4
+        return n

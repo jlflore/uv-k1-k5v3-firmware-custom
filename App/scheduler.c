@@ -31,6 +31,8 @@
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 #include "driver/keyboard.h"
 #include "driver/bk4819.h"
+#include "driver/system.h"
+#include "k5viewer.h"
 #include "py32f0xx.h"
 #endif
 
@@ -72,6 +74,19 @@ void K1R_TxLoopAlive(void)
     k1rTxStall = 0;
 }
 
+// Attente pendant une émission (codes DTMF) : la garde est réarmée, et les trames du téléphone
+// continuent d'être lues ; sans cela, un code de plus de 0,9 s ferait expirer le PTT à distance.
+void K1R_TxDelayMs(uint32_t ms)
+{
+    while (ms > 0u && !KEYBOARD_RemoteTxExpired()) {
+        const uint32_t part = ms > 20u ? 20u : ms;
+        SYSTEM_DelayMs(part);
+        ms -= part;
+        k1rTxStall = 0;
+        K5VIEWER_ParseInput();
+    }
+}
+
 void K1R_TxEmergencyReset(void)
 {
     __disable_irq();
@@ -81,7 +96,9 @@ void K1R_TxEmergencyReset(void)
 
 static void K1R_TxGuardTick10ms(void)
 {
-    if (gCurrentFunction != FUNCTION_TRANSMIT)
+    // Étage d'émission déjà coupé (durée maximale atteinte, PTT encore tenu) : rien à protéger, et
+    // une longue opération en mémoire flash ne doit pas provoquer de redémarrage.
+    if (gCurrentFunction != FUNCTION_TRANSMIT || !BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE))
         k1rTxStall = 0;
     else if (++k1rTxStall > K1R_TX_STALL_10MS)
         K1R_TxEmergencyReset();

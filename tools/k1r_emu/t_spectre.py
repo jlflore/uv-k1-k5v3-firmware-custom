@@ -26,22 +26,22 @@ r=cmd(e,6); ok('contexte du spectre (0x06)',len(r)==24 and r[1]==0,r.hex()); pri
 r=cmd(e,1,36,0,0); ok('éclairage réglé pendant le spectre',r==b'\1\0',r.hex()); r=cmd(e,1,54,3,0); ok('squelch refusé pendant le spectre (4)',r==b'\1\4',r.hex())
 hold(e,800); ok('PTT à distance dans le spectre : aucune émission',not e.pa()); 
 e.usb(Rl); e.run(200)
-r=cmd(e,7,1); ok('furtif dans le spectre',r==b'\7\0'); t=e.t(); e.run(9000,lambda s:not s.r8('gK1R_Stealth')); ok('furtif rétabli dans le spectre',not e.r8('gK1R_Stealth'),f'{e.t()-t:.1f} s')
+r=cmd(e,7,1); ok('furtif dans le spectre',r==b'\7\0'); e.ka=False; t=e.t(); e.run(9000,lambda s:not s.r8('gK1R_Stealth')); ok('furtif rétabli dans le spectre',not e.r8('gK1R_Stealth'),f'{e.t()-t:.1f} s')
+e.ka=True
 for _ in range(4):
     press(e,13)
     r=cmd(e,9)
     if len(r)==48 and r[32]==0: break
-ok('sortie du spectre',len(r)==48 and r[32]==0,r[:6].hex()); 
+e.ka=True; e.run(700); ok('sortie du spectre',len(r)==48 and r[32]==0,r[:6].hex()); 
 hold(e,700); ok('PTT à nouveau utilisable après le spectre',e.pa()); e.usb(Rl); e.run(900)
 press(e,15,7); e.run(300); press(e,12); r=cmd(e,7,1); press(e,10); e.run(500)
 print('KISS TNC : furtif',e.r8('gK1R_Stealth'),'port réservé (verrou)',e.r8('gUART_LockK5Viewer'))
-t=e.t(); 
+e.ka=False; t=e.t(); 
 for _ in range(12):
     e.run(1000)
     if not e.r8('gK1R_Stealth'):break
 ok('furtif rétabli pendant une appli qui réserve le port',not e.r8('gK1R_Stealth') and e.r8('gUART_LockK5Viewer')!=0,f'{e.t()-t:.0f} s')
 for _ in range(3): e.usb(H); e.run(200)
 ok('aucune erreur processeur',not e.err and not e.reset)
-m=bytes(e.u.mem_read(0x20002a4c,0x4000-0x2a4c)); n=0
-while m[n:n+4]==m[:4]: n+=4
-print('pile jamais utilisée :',n,'octets'); print(sum(res),'/',len(res))
+n=e.unused_stack(); ok('pile',n>1024,f'{n} octets')
+print(sum(res),'/',len(res))
