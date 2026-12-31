@@ -9,17 +9,17 @@ def install(fl,app,slot,first):
     src=open(B.replace('/build/Fusion','')+'/App/apps/app_overlay.h').read(); m=re.search(r'APP_FLAG_LOG_SHIFT\s+(\d+)',src); 
     log=(flags>>int(m[1]))&3 if m else 0
     n=ncode+nas+log; pages=list(range(first,first+n)); body=struct.pack('<BB',n,0)+b''.join(struct.pack('<H',p) for p in pages)
-    b0=0x102000+slot*4096; fl[b0:b0+4096]=b'\xff'*4096; fl[b0:b0+64]=d[:64]
+    b0=0x2EC000+slot*4096; fl[b0:b0+4096]=b'\xff'*4096; fl[b0:b0+64]=d[:64]
     mp=struct.pack('<H',zlib.crc32(body)&0xffff)+body; fl[b0+0x64:b0+0x64+len(mp)]=mp
     a=d[64+code:]; fl[b0+0x100:b0+0x100+min(len(a),0xF00)]=a[:0xF00]
-    c=d[64:64+code]; p0=0x102000+first*4096; fl[p0:p0+code]=c
+    c=d[64:64+code]; p0=0x2EC000+first*4096; fl[p0:p0+code]=c
     if nas: q=p0+ncode*4096; fl[q:q+len(a)-0xF00]=a[0xF00:]
     return n
 key=lambda k:bytes([0xAA,0x55,3,k])
 def press(e,*ks):
     for k in ks: e.usb(KA+key(k)); e.run(450)
 fl=bytearray(b'\xff'*0x400000); fl[0x120000-0:0x120000]=b''
-ns=install(fl,'Spectrum.app',0,8); nk=install(fl,'KISSTNC.app',1,8+ns)
+ns=install(fl,'Spectrum.app',0,8)
 e=boot(fl=fl); g(e); press(e,15,5); e.run(800)
 r=cmd(e,9); ok('spectre ouvert, état lu',len(r)==48 and r[5]==5 and r[32]==2,(r[:6].hex()))
 r=cmd(e,6); ok('contexte du spectre (0x06)',len(r)==24 and r[1]==0,r.hex()); print('   fréquence centrale',struct.unpack('<I',r[8:12])[0] if len(r)==24 else None)
