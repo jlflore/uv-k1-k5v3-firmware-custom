@@ -127,15 +127,15 @@ class PreferencesActivity : Activity() {
             prefs.linkMode = it; build()
         })
         lk.addView(divider())
-        lk.addView(segmentRow("Lumière du boîtier", "Éteinte d'office en mode furtif",
+        lk.addView(segmentRow("Lumière du boîtier", if (prefs.stealth) "Mode furtif actif : lumière éteinte jusqu'à la sortie du furtif" else "Éteinte d'office en mode furtif",
             listOf("Éteinte", "Faible", "Normale"), prefs.relayLed) {
-            prefs.relayLed = it; build()
+            prefs.relayLed = it; MemoryBridge.relayApplier?.invoke(); build()
         })
         lk.addView(divider())
         val sleeps = listOf(0, 5, 10, 30)
         lk.addView(segmentRow("Veille du boîtier", "S'endort sans radio ; se réveille quand on l'allume (boîtier 1.2)",
             listOf("Jamais", "5 min", "10 min", "30 min"), sleeps.indexOf(prefs.relaySleep).coerceAtLeast(0)) {
-            prefs.relaySleep = sleeps[it]; build()
+            prefs.relaySleep = sleeps[it]; MemoryBridge.relayApplier?.invoke(); build()
         })
         lk.addView(divider())
         val relay = prefs.relayAddress

@@ -317,18 +317,38 @@ class BleLink(
     /** Veille du boîtier après [minutes] sans radio (0 = jamais). Ignoré par les boîtiers 1.0/1.1. */
     fun setSleep(minutes: Int) = control(byteArrayOf(0x02, minutes.coerceIn(0, 240).toByte()))
 
+    /** Dernière demande de chaque commande du boîtier (lumière, veille, programmation) : seule la plus récente compte. */
+    private val controlSeq = java.util.concurrent.atomic.AtomicIntegerArray(8)
+
+    /**
+     * Commande du boîtier, renvoyée jusqu'à ce qu'il l'accepte (0.85.1). Avant, elle partait une seule fois :
+     * à la connexion, la liaison lit encore l'état du boîtier et la commande était perdue.
+     */
     @Suppress("DEPRECATION")
     private fun control(v: ByteArray) {
         val g = gatt ?: return
         val c = ctl ?: return
+        val op = v[0].toInt() and 7
+        val seq = controlSeq.incrementAndGet(op)
         Thread({
-            synchronized(writeLock) {
-                if (!settled()) return@Thread
-                val ok = if (Build.VERSION.SDK_INT >= 33)
-                    g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
-                else { c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; c.value = v; g.writeCharacteristic(c) }
-                if (ok && !writeDone.tryAcquire(1, TimeUnit.SECONDS)) late()
+            for (attempt in 0 until 20) {
+                if (closed || controlSeq.get(op) != seq) return@Thread
+                val done = synchronized(writeLock) {
+                    if (closed || controlSeq.get(op) != seq) return@Thread
+                    if (!settled()) false else {
+                        lastWriteStatus = BluetoothGatt.GATT_SUCCESS
+                        val ok = if (Build.VERSION.SDK_INT >= 33)
+                            g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
+                        else { c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; c.value = v; g.writeCharacteristic(c) }
+                        if (!ok) false
+                        else if (!writeDone.tryAcquire(1, TimeUnit.SECONDS)) { late(); false }
+                        else lastWriteStatus == BluetoothGatt.GATT_SUCCESS
+                    }
+                }
+                if (done) return@Thread
+                Thread.sleep(100)                 // hors du verrou : le PTT garde la priorité
             }
+            Journal.add("Boîtier : commande ${v[0]} non acceptée")
         }, "k1-ble-led").start()
     }
 

@@ -798,6 +798,7 @@ class MainActivity : Activity() {
         MemoryBridge.owner = this
         MemoryBridge.writer = { act, base, draft, done -> startMemoryWrite(act, base, draft, done) }
         MemoryBridge.channelSelector = { n -> selectChannel(n) }
+        MemoryBridge.relayApplier = { applyRelayLed() }
         MemoryBridge.menuSender = { items ->
             val c = cdc
             when {
@@ -875,6 +876,7 @@ class MainActivity : Activity() {
             MemoryBridge.writer = null
             MemoryBridge.menuSender = null
             MemoryBridge.channelSelector = null
+            MemoryBridge.relayApplier = null
             MemoryBridge.owner = null
         }
         disconnect(null)

@@ -1,4 +1,9 @@
-# K1 Remote Essai · version 0.85-essai (firmware Fusion PTT r32 à r35)
+# K1 Remote Essai · version 0.85.1-essai (firmware Fusion PTT r32 à r35)
+
+## 0.85.1-essai — lumière du boîtier
+
+- Lumière et veille du boîtier : la commande est renvoyée jusqu'à ce que le boîtier l'accepte, et s'applique dès le choix dans les Préférences. Avant, elle pouvait se perdre à la connexion.
+- Préférences : rappel que la lumière reste éteinte tant que le mode furtif est actif.
 
 ## 0.85-essai — poste reconnu, PTT plus sûr
 

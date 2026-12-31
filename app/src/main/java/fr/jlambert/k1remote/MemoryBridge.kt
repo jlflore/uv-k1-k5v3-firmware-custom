@@ -17,6 +17,9 @@ object MemoryBridge {
     /** Passe la radio sur le canal mémoire n (1..1024) ; renvoie null si envoyé, sinon la raison (0.64). */
     @Volatile var channelSelector: ((Int) -> String?)? = null
 
+    /** Applique tout de suite la lumière et la veille du boîtier, sans quitter les Préférences (0.85.1). */
+    @Volatile var relayApplier: (() -> Unit)? = null
+
     /** Écran principal propriétaire des fonctions ci-dessus : lui seul peut les effacer (0.68). */
     @Volatile var owner: Any? = null
 
