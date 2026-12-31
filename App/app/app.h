@@ -43,4 +43,6 @@ VFO_Info_t *const *APP_GetFullWatchBackgroundVfos(uint8_t *count);
 uint8_t APP_GetFullWatchScrollPhase(void);
 #endif
 
+#define K1R_STATUS_SIZE 56   // réponse 0x09, format 3 (K1 Remote r37)
+
 #endif

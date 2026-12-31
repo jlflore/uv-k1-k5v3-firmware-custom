@@ -566,6 +566,10 @@ static void CMD_051D(uint32_t Port, const uint8_t *pBuffer)
             }
         }
 
+        // K1 Remote (r37) : listes, canaux créés ou effacés pris en compte sans redémarrer
+        if (pCmd->Offset < 0x8810 && pCmd->Offset + pCmd->Size > 0x8000)
+            MR_InvalidateChannelAttributesCache();
+
         if (bReloadEeprom)
 #ifdef ENABLE_FEAT_F4HWN_MULTIBOOT_HOT_CFG
             SETTINGS_InitEEPROM(false);
