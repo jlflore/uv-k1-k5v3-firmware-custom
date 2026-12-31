@@ -104,6 +104,13 @@ class Robustesse085Test {
             }
             assertArrayEquals(draft.image, radio.image)
         }
+        // Relais déplacé et renommé, puis canal direct sur la même fréquence à son ancienne place
+        val p = RadioMemory(ByteArray(RadioMemory.SIZE), "", 0L, ""); for (i in 0 until RadioMemory.CHANNELS) p.deleteChannel(i)
+        p.setChannel(1, ChannelEdit(name = "RELAIS", rxHz = 145_600_000, shiftDir = 2, shiftHz = 600_000))
+        val q = p.copy(); q.moveChannel(1, 100); q.setChannel(100, q.edit(q.channel(100)!!).also { it.name = "R LYON" })
+        q.setChannel(1, ChannelEdit(name = "DIRECT", rxHz = 145_600_000))
+        val w = p.copy(); for ((o, d) in q.blocks(p)) { d.copyInto(w.image, o); assertTrue(listOf(1, 100).any { w.channel(it)?.let { c -> c.txHz == 145_000_000L } == true }) }
+        assertArrayEquals(q.image, w.image)
         // Échange en boucle : pas de blocage, résultat exact
         val m = RadioMemory(ByteArray(RadioMemory.SIZE), "", 0L, ""); for (i in 0 until RadioMemory.CHANNELS) m.deleteChannel(i)
         m.setChannel(1, ChannelEdit(name = "A", rxHz = 145_000_000)); m.setChannel(2, ChannelEdit(name = "B", rxHz = 146_000_000))

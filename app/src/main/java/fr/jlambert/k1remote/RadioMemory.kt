@@ -411,7 +411,7 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
         for (i in slots) if (base.channel(i) != null && !same(old[i]!!, new[i]!!)) {
             val others = slots.filter { it != i && channel(it) != null }
             strict[i] = others.filter { same(old[i]!!, new[it]!!) }
-            if (!alike(old[i]!!, new[i]!!)) loose[i] = others.filter { alike(old[i]!!, new[it]!!) }
+            loose[i] = others.filter { alike(old[i]!!, new[it]!!) }
         }
         val out = mutableListOf<Pair<Int, ByteArray>>()
         val left = slots.toMutableSet()
