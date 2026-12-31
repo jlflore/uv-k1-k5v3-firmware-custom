@@ -262,6 +262,8 @@ static int32_t app_journal_disarm(void);
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 /* K1 Remote (r33) : commandes du téléphone pendant une appli externe (voir app.c). */
 void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx);
+void K1R_OverlayStealthTick(void);
+void K1R_TxLoopAlive(void);
 
 /* Contexte du spectre pour l'op 0x06, lu dans l'état de Spectrum.app SANS modifier cette appli.
  * Les décalages ne valent que pour l'appli officielle v8.0.0, reconnue à son empreinte ; avec toute
@@ -290,6 +292,8 @@ static void k1r_app_poll(void)
 {
     if (app_state.silent_service)
         return;
+    K1R_TxLoopAlive();
+    K1R_OverlayStealthTick();    /* r34 : avant la sortie ci-dessous, donc aussi quand le port est pris */
 #ifdef APP_SERIAL
     if (app_state.serial_used)   /* l'appli externe s'est réservé le port série */
         return;
@@ -1727,7 +1731,7 @@ static uint8_t app_tx_state(void)
 static void     app_tx_tone(uint16_t hz) { BK4819_TransmitTone(false, hz); }
 static void     app_tx_mute(bool on)     { if (on) BK4819_EnterTxMute(); else BK4819_ExitTxMute(); }
 static void     app_tx_end(void)         { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false); RADIO_SetupRegisters(true); }
-static void     app_tx_carrier(bool on)  { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, on); }
+static void     app_tx_carrier(bool on)  { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, on && !gCurrentVfo->RX_ONLY); }
 static uint32_t app_tx_freq(void)        { return gTxVfo->pTX->Frequency; }
 /* API level 4: the PA setting of the app's transmissions; the VFO keeps its
  * own power, from which the loader recomputes it when the app returns. */
@@ -2856,8 +2860,18 @@ static uint8_t app_launch(uint8_t slot)
     app_entry_t entry = (app_entry_t)(((uint32_t)ws + h.entry_off) | 1u);
     app_cyc_base = APP_CYC_DIAGNOSTIC_START - app_cycles_raw();
     app_state.app_running = true;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    /* r34 : le PTT du téléphone ne passe jamais d'un écran à l'autre, et n'est admis que dans le
+     * spectre, où il n'émet pas. */
+    if (!app_state.silent_service)
+        KEYBOARD_RemotePttContext(!k1rAppSpectrum);
+#endif
     entry(&app_api);
     app_state.app_running = false;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (!app_state.silent_service)
+        KEYBOARD_RemotePttContext(false);
+#endif
 
     /* A capture the app left open must not keep PA4 and the DAC. */
     app_af_capture_close();

@@ -722,7 +722,7 @@ bool SETTINGS_FetchChannelScanDisplayInfo(const uint16_t channel, ChannelScanDis
     info->stepSetting   = (STEP_Setting_t)tmp;
     info->stepFrequency = gStepFrequencyTable[tmp];
 
-    if (raw.data[4] == 0xFF)
+    if (raw.data[4] == 0xFF && raw.data[5] == 0xFF)   // K1 Remote (r34) : voir RADIO_ConfigureChannel
     {
         info->frequencyReverse = false;
         info->channelBandwidth = BANDWIDTH_WIDE;

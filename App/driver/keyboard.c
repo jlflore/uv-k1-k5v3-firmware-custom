@@ -77,9 +77,10 @@ bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len)
     return true;
 }
 static volatile uint16_t gRemotePttHeld = 0;
-// Après les 30 s maximum, les « maintenu » suivants sont ignorés jusqu'à un relâchement
-// explicite : un téléphone qui continue d'envoyer « maintenu » ne relance pas l'émission.
+// Après les 30 s maximum, une perte de liaison ou un changement de contexte, les « maintenu »
+// suivants sont ignorés jusqu'à un relâchement explicite.
 static volatile bool gRemotePttExpired = false;
+static volatile bool gRemotePttBlocked = false;   // appli externe autre que le spectre
 
 void KEYBOARD_RemotePttTick10ms(void)
 {
@@ -88,30 +89,46 @@ void KEYBOARD_RemotePttTick10ms(void)
         return;
     // En mode « une pression » (SetPTT), app.c traite quand même le PTT à distance
     // en « maintenir pour émettre ».
-    if (++gRemotePttHeld > REMOTE_PTT_MAX_10MS)
+    // r34 : durée maximale atteinte OU plus de nouvelles du téléphone, même règle : il faut un
+    // relâchement puis un nouvel appui. Un « maintenu » arrivé en retard ne relance rien.
+    if (++gRemotePttHeld > REMOTE_PTT_MAX_10MS || ++gRemotePttIdle > REMOTE_PTT_IDLE_10MS)
     {
         gRemotePttActive  = false;
-        gRemotePttExpired = true;      // durée maximale : il faudra relâcher avant de réémettre
-    }
-    else if (++gRemotePttIdle > REMOTE_PTT_IDLE_10MS)
-    {
-        gRemotePttActive = false;      // plus de nouvelles du téléphone
+        gRemotePttExpired = true;
     }
 }
 
+// La transition est indivisible vis-à-vis de SysTick, qui peut expirer le PTT à tout moment.
 static void KEYBOARD_RemotePtt(uint8_t v)
 {
-    if (v == 1) {
-        if (gRemotePttExpired)
-            return;
-        if (!gRemotePttActive)
-            gRemotePttHeld = 0;
-        gRemotePttIdle = 0;
-        gRemotePttActive = true;
-    } else {
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (v != 1) {
         gRemotePttActive  = false;
         gRemotePttExpired = false;
+    } else if (gRemotePttBlocked) {
+        gRemotePttActive  = false;
+        gRemotePttExpired = true;
+    } else if (!gRemotePttExpired) {
+        if (!gRemotePttActive)
+            gRemotePttHeld = 0;
+        gRemotePttIdle   = 0;
+        gRemotePttActive = true;
     }
+    __set_PRIMASK(primask);
+}
+
+// Entrée ou sortie d'une appli externe : un PTT tenu ne passe jamais d'un écran à l'autre.
+void KEYBOARD_RemotePttContext(bool blocked)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    gRemotePttBlocked = blocked;
+    if (gRemotePttActive) {
+        gRemotePttActive  = false;
+        gRemotePttExpired = true;
+    }
+    __set_PRIMASK(primask);
 }
 static   uint8_t    gSerialKeyLong      = 0;  // 0 = short press, 1 = long press
 

@@ -80,6 +80,8 @@ extern bool       gWasFKeyPressed;
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 // K1 Remote — PTT à distance sécurisé : appelé toutes les 10 ms
 void KEYBOARD_RemotePttTick10ms(void);
+// K1 Remote (r34) — entrée/sortie d'une appli externe ; blocked : PTT à distance refusé
+void KEYBOARD_RemotePttContext(bool blocked);
 // K1 Remote — commandes directes (AA 55 08 len data… chk) en attente d'exécution
 bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len);
 // K1 Remote — vrai juste après une touche envoyée par le téléphone : bip coupé

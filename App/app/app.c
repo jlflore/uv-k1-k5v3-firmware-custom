@@ -1709,6 +1709,7 @@ void StopTransmitting(void) {
 
 // called every 10ms
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+void K1R_TxLoopAlive(void);     // scheduler.c
 void K1R_SetStealth(bool on);   // plus bas (furtif profond K1 Remote)
 #endif
 
@@ -1829,7 +1830,7 @@ void CheckKeys(void)
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
     // Sortie de secours du furtif profond, sans téléphone : une touche physique (hors PTT)
-    // maintenue 3 s rallume l'afficheur. Une touche envoyée par l'appli ne dure jamais
+    // maintenue 2 s rallume l'afficheur. Une touche envoyée par l'appli ne dure jamais
     // plus de 0,4 s : seul un appui réel peut déclencher cette sortie.
     {
         // Touche dédiée : EXIT, lue sur le clavier physique (les touches du téléphone ne peuvent
@@ -1933,7 +1934,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "33"
+#define K1R_REVISION "34"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -1946,11 +1947,41 @@ extern volatile uint8_t  gK1R_LastCmdPort;
 // Furtif complet (op 07) : afficheur LCD éteint et voyants coupés. L'image continue d'être
 // calculée et envoyée à l'appli. Sécurité : sans nouvelles de l'appli pendant 6 s, l'afficheur
 // se rallume tout seul (une radio sans aucun affichage et sans téléphone serait inutilisable).
-static uint8_t gK1R_LinkCountdown_500ms = 0;
+// r34 : échéance absolue, pour rester juste même si l'on est appelé rarement (applis externes).
+#define K1R_LINK_LOST_10MS 600u
+static uint32_t gK1R_LinkTick = 0;
 
 void K1R_LinkAlive(void)
 {
-    gK1R_LinkCountdown_500ms = 12;
+    gK1R_LinkTick = SCHEDULER_GetTick10ms();
+}
+
+static void K1R_StealthTick(void)
+{
+    if (gK1R_Stealth && SCHEDULER_GetTick10ms() - gK1R_LinkTick >= K1R_LINK_LOST_10MS)
+        K1R_SetStealth(false);   // liaison perdue : l'afficheur revient
+}
+
+// Pendant une appli externe, à chaque lecture de touche, même si l'appli s'est réservé le port série
+// (le téléphone ne peut alors plus donner signe de vie : l'afficheur revient au bout de 6 s).
+// EXIT physique maintenu 2 s rallume aussi l'afficheur, comme sur l'écran principal.
+void K1R_OverlayStealthTick(void)
+{
+    static uint32_t exitSince = 0;
+    static bool     exitDown  = false;
+    if (!gK1R_Stealth) {
+        exitDown = false;
+        return;
+    }
+    K1R_StealthTick();
+    if (KEYBOARD_PollHardware() != KEY_EXIT) {
+        exitDown = false;
+    } else if (!exitDown) {
+        exitDown  = true;
+        exitSince = SCHEDULER_GetTick10ms();
+    } else if (gK1R_Stealth && SCHEDULER_GetTick10ms() - exitSince >= 200u) {
+        K1R_SetStealth(false);
+    }
 }
 
 // Appelé toutes les 500 ms (boucle principale, et aussi depuis le spectre)
@@ -1975,8 +2006,7 @@ void K1R_Tick500ms(void)
         K5VIEWER_SendReply(d, (uint8_t)(3 + k1rDtmfLen));
         k1rDtmfLen = 0;
     }
-    if (gK1R_Stealth && gK1R_LinkCountdown_500ms > 0 && --gK1R_LinkCountdown_500ms == 0)
-        K1R_SetStealth(false);   // liaison perdue : l'afficheur revient
+    K1R_StealthTick();
 }
 
 void K1R_SetStealth(bool on)
@@ -2150,10 +2180,10 @@ void K1R_BuildStatus(uint8_t *d, bool inSpectrum)
 
     uint8_t fn;
     switch (gCurrentFunction) {
-        case FUNCTION_FOREGROUND:
-        case FUNCTION_RECEIVE:    fn = 0; break;               // veille, squelch fermé
+        case FUNCTION_FOREGROUND: fn = 0; break;               // veille, squelch fermé
         case FUNCTION_TRANSMIT:   fn = 1; break;
-        case FUNCTION_INCOMING:   fn = 2; break;               // signal reçu
+        case FUNCTION_INCOMING:                                // signal détecté
+        case FUNCTION_RECEIVE:    fn = 2; break;               // r34 : son ouvert (APP_StartListening)
         case FUNCTION_MONITOR:    fn = 3; break;
         case FUNCTION_POWER_SAVE: fn = 4; break;
         case FUNCTION_BAND_SCOPE: fn = 5; break;
@@ -2415,6 +2445,13 @@ static void K1R_RunCommand(void)
         return;
     K1R_LinkAlive();
 
+    // r34 : aucune écriture de réglage pendant une émission (statut 6), elle pourrait la couper
+    if (gCurrentFunction == FUNCTION_TRANSMIT && c[0] >= 0x01 && c[0] <= 0x03) {
+        const uint8_t busy[2] = { c[0], 6 };
+        K5VIEWER_SendReply(busy, sizeof(busy));
+        return;
+    }
+
     switch (c[0]) {
         case 0x01: {
             if (n < 4) { status = 1; break; }
@@ -2425,6 +2462,7 @@ static void K1R_RunCommand(void)
             // r32 (revue) : la liste de scan est consultée pendant le balayage (NextMemChannel) ;
             // la changer en plein scan fausserait la séquence. Statut 5 = refusé pendant un scan.
             if (id == MENU_S_LIST && gScanStateDir != SCAN_OFF) { status = 5; break; }
+            const int32_t value = (int32_t)(c[2] | (c[3] << 8));
             // Sécurité : jamais par commande directe ce qui efface la radio, la calibre, change
             // les bandes autorisées en émission ou touche aux mémoires (réservé au clavier).
             switch (id) {
@@ -2456,7 +2494,11 @@ static void K1R_RunCommand(void)
             }
             if (MENU_IsUnavailable(id)) status = 3;              // r33 : menu « N/A » de la v8
             if (status) break;
-            gSubMenuSelection = (int32_t)(c[2] | (c[3] << 8));   // seulement après autorisation
+            // r34 : une valeur hors bornes est refusée ; avant, elle était ramenée à la limite et
+            // annoncée comme réussie (ChSave aurait écrit dans le dernier canal).
+            int32_t mn = 0, mx = 0;
+            if (MENU_GetLimits(id, &mn, &mx) == 0 && (value < mn || value > mx)) { status = 2; break; }
+            gSubMenuSelection = value;                           // seulement après autorisation
             MENU_AcceptSettingId(id);
             // Réglage direct : rien ne « sort du menu », il faut appliquer soi-même ce que la
             // radio applique d'habitude à la sortie (éclairage, inversion/contraste de l'écran).
@@ -2476,7 +2518,18 @@ static void K1R_RunCommand(void)
                 default:
                     break;
             }
-            gFlagReconfigureVfos = true;
+            // r34 : reconfigurer la radio coupe la réception un instant ; inutile pour les réglages
+            // qui ne la concernent pas.
+            switch (id) {
+                case MENU_ABR:     case MENU_ABR_MIN:  case MENU_ABR_MAX:  case MENU_ABR_ON_TX_RX:
+                case MENU_BEEP:    case MENU_S_LIST:   case MENU_SET_OFF:
+                case MENU_SET_INV: case MENU_SET_CTR:
+                case MENU_D_ST:    case MENU_D_PRE:    case MENU_D_LIVE_DEC:
+                    break;
+                default:
+                    gFlagReconfigureVfos = true;
+                    break;
+            }
             gUpdateDisplay = true;
             break;
         }
@@ -2609,6 +2662,7 @@ void APP_TimeSlice10ms(void)
     gNextTimeslice = false;
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    K1R_TxLoopAlive();       // garde d'émission (scheduler.c)
     K1R_RunCommand();
 #endif
 

@@ -427,7 +427,9 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
         RADIO_ValidateAndSetCode(&pVfo->freq_config_RX, data[0]);
         RADIO_ValidateAndSetCode(&pVfo->freq_config_TX, data[1]);
 
-        if (data[4] == 0xFF)
+        // K1 Remote (r34) : 0xFF est aussi une valeur valable (écoute seule + cinq autres options).
+        // Un enregistrement écrit n'a jamais 0xFF à l'octet suivant : c'est lui qui dit « effacé ».
+        if (data[4] == 0xFF && data[5] == 0xFF)
         {
             pVfo->FrequencyReverse  = false;
             pVfo->CHANNEL_BANDWIDTH = BK4819_FILTER_BW_WIDE;
@@ -1022,6 +1024,10 @@ void RADIO_SetupRegisters(bool switchToForeground)
  * re-locks the PLL and keys the PA itself. */
 static void RADIO_SetTxParametersEx(bool fm)
 {
+    // K1 Remote (r34) : dernier barrage, commun à la radio et aux applis externes
+    if (gCurrentVfo->RX_ONLY)
+        return;
+
     BK4819_FilterBandwidth_t Bandwidth = gCurrentVfo->CHANNEL_BANDWIDTH;
 
     #ifdef ENABLE_FEAT_F4HWN_NARROWER

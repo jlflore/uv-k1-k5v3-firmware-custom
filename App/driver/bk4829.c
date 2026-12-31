@@ -431,8 +431,35 @@ int16_t BK4819_GetRSSI_dBm(void)
     return (rssi / 2) - 160;// - BK4819_GetRxGain_dB();
 }
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+extern volatile bool gK1R_Stealth;   // app.c
+void K1R_TxLoopAlive(void);          // scheduler.c
+
+/* K1 Remote (r34) : coupe l'étage d'émission sans rien supposer de l'état du bus, que la boucle
+ * principale a pu laisser au milieu d'un échange. Réservé à la garde d'émission (scheduler.c), juste
+ * avant un redémarrage : jamais en fonctionnement normal. */
+void BK4819_EmergencyTxOff(void)
+{
+    CS_Release();
+    SDA_SetDir(true);
+    for (uint8_t i = 0; i < 2; i++) {            // deux fois : la première peut finir un échange coupé
+        reg_30_cache = 0xFFFFu;                  // le cache ne doit pas faire sauter l'écriture
+        BK4819_WriteRegister(BK4819_REG_33, (uint16_t)(gBK4819_GpioOutState &
+            ~((0x40u >> BK4819_GPIO1_PIN29_PA_ENABLE) | (0x40u >> BK4819_GPIO5_PIN1_RED))));
+        BK4819_WriteRegister(BK4819_REG_36, 0);  // polarisation et gain du PA à zéro
+        BK4819_WriteRegister(BK4819_REG_30, 0);  // chaîne d'émission arrêtée
+    }
+}
+#endif
+
 void BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet)
 {
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    // Furtif complet (K1 Remote) : les voyants rouge et vert restent éteints.
+    // r34 : ce contrôle était dans bk4819.c, qui n'est pas compilé ; il n'avait donc aucun effet.
+    if (gK1R_Stealth && (Pin == BK4819_GPIO5_PIN1_RED || Pin == BK4819_GPIO6_PIN2_GREEN))
+        bSet = false;
+#endif
     if (bSet)
         gBK4819_GpioOutState |=  (0x40u >> Pin);
     else
@@ -1353,6 +1380,9 @@ void BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t First
     for (i = 0; pString[i]; i++)
     {
         uint16_t Delay;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+        K1R_TxLoopAlive();                       // attente voulue : la garde d'émission repart de zéro
+#endif
         BK4819_PlayDTMF(pString[i]);
         BK4819_ExitTxMute();
         if (bDelayFirst && i == 0)

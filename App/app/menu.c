@@ -1066,7 +1066,8 @@ void MENU_AcceptSettingId(uint8_t menu_id)
         #ifdef ENABLE_FEAT_F4HWN_NARROWER
             case MENU_SET_NFM:
                 gSetting_set_nfm = gSubMenuSelection;
-                RADIO_SetTxParameters();
+                // K1 Remote (r34) : plus de RADIO_SetTxParameters() ici, qui activait l'étage
+                // d'émission. Le filtre d'émission est réglé à chaque passage en émission.
                 RADIO_SetupRegisters(true);
                 break;
         #endif

@@ -30,6 +30,8 @@
 #include "driver/gpio.h"
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 #include "driver/keyboard.h"
+#include "driver/bk4819.h"
+#include "py32f0xx.h"
 #endif
 
 #define DECREMENT(cnt) \
@@ -55,11 +57,43 @@ uint32_t SCHEDULER_GetTick10ms(void)
 #endif
 
 // we come here every 10ms
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+/* K1 Remote (r34) : garde d'émission. Les délais du PTT à distance (0,9 s et 30 s) et la durée
+ * maximale (TOT) sont appliqués par la boucle principale. Si celle-ci se fige pendant une émission,
+ * rien ne couperait la porteuse. Ici, dans l'interruption d'horloge : 4 s sans passage de la boucle
+ * en émission coupent l'étage d'émission, puis redémarrent la radio. Une attente voulue (tonalités
+ * DTMF) appelle K1R_TxLoopAlive(). Limite : sans effet si les interruptions sont elles-mêmes
+ * bloquées ; HardFault_Handler couvre le cas d'une erreur matérielle. */
+#define K1R_TX_STALL_10MS 400u
+static volatile uint16_t k1rTxStall = 0;
+
+void K1R_TxLoopAlive(void)
+{
+    k1rTxStall = 0;
+}
+
+void K1R_TxEmergencyReset(void)
+{
+    __disable_irq();
+    BK4819_EmergencyTxOff();
+    NVIC_SystemReset();
+}
+
+static void K1R_TxGuardTick10ms(void)
+{
+    if (gCurrentFunction != FUNCTION_TRANSMIT)
+        k1rTxStall = 0;
+    else if (++k1rTxStall > K1R_TX_STALL_10MS)
+        K1R_TxEmergencyReset();
+}
+#endif
+
 void SysTick_Handler(void)
 {
     gGlobalSysTickCounter++;
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    K1R_TxGuardTick10ms();
     // K1 Remote : relâche le PTT à distance faute de nouvelles (dans l'interruption,
     // donc aussi pendant les applis et tous les écrans)
     KEYBOARD_RemotePttTick10ms();
