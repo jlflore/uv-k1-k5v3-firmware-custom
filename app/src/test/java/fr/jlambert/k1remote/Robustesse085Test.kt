@@ -129,6 +129,17 @@ class Robustesse085Test {
         assertNull(MenuNumbers.refusal(2, 35, 1, RadioModel.UNKNOWN))
     }
 
+    /** Commande 0x0C, réponses relevées sur le firmware r36 émulé. */
+    @Test fun couleurDeLEcran() {
+        assertArrayEquals(byteArrayOf(0xAA.toByte(), 0x55, 8, 1, 0x0C, 0x05), RgbColor.READ)
+        val c = RgbColor(255, 0, 64).command(true); assertEquals(5, c[3].toInt()); assertEquals(1, c[8].toInt())
+        assertEquals(RgbColor(10, 200, 30), RgbColor.parse(byteArrayOf(0x0C, 0, 10, 200.toByte(), 30)))
+        assertNull(RgbColor.parse(byteArrayOf(0x0C, 4))); assertNull(RgbColor.parse(null))
+        assertNull(RgbColor.refusal(0)); for (s in listOf(null, 2, 4, 5, 6, 9)) assertNotNull(RgbColor.refusal(s))
+        assertEquals("seules les proportions comptent", RgbColor(255, 0, 0).shown(), RgbColor(100, 0, 0).shown())
+        assertEquals(0xFFFF8000.toInt(), RgbColor(100, 50, 0).shown()); assertTrue(RgbColor(0, 0, 0).black)
+    }
+
     @Test fun reponseHorsNorme() {
         val got = mutableListOf<ByteArray>()
         val p = K5ViewerParser(onReply = { got += it }) { _, _ -> }

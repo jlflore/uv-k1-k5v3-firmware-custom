@@ -11,8 +11,8 @@ android {
         applicationId = "fr.jlambert.k1remote.essai"   // appli d'essai, installable à côté de K1 Remote (0.63)
         minSdk = 24
         targetSdk = 35
-        versionCode = 95
-        versionName = "0.85.1-essai"
+        versionCode = 96
+        versionName = "0.86-essai"
     }
 
     buildTypes {

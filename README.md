@@ -1,4 +1,9 @@
-# K1 Remote Essai · version 0.85.1-essai (firmware Fusion PTT r32 à r35)
+# K1 Remote Essai · version 0.86-essai (firmware Fusion PTT r32 à r36)
+
+## 0.86-essai — couleur de l'écran de l'UV-K10 Pro
+
+- Préférences › Couleur de l'écran (visible si un UV-K10 Pro a été reconnu) : trois curseurs rouge, vert, bleu, aperçu en direct sur la radio, six couleurs prêtes, Annuler et Enregistrer. Demande le firmware Fusion PTT r36 (commande 0x0C).
+- Préférences quittées sans enregistrer : la radio reprend sa couleur.
 
 ## 0.85.1-essai — lumière du boîtier
 

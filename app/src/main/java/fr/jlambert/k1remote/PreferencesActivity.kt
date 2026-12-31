@@ -222,6 +222,8 @@ class PreferencesActivity : Activity() {
             "est à un bouton de là, et aussi par un appui long sur le titre « UV-Kx OPS ».", 12f, p.muted).apply { setLineSpacing(0f, 1.2f) }, lp(top = 6))
         col.addView(button("Ouvrir le journal des appels") { MemoryBridge.openJournal = true; finish() }, lp(top = 8))
 
+        if (prefs.lastModel == RadioModel.K10PRO) addRgbSection(col)
+
         // Touches latérales de la radio (menus 23 à 27), écrites en clair
         col.addView(section("TOUCHES LATÉRALES DE LA RADIO"))
         val model = prefs.lastModel
@@ -482,6 +484,127 @@ class PreferencesActivity : Activity() {
     }
 
     private fun lp(top: Int = 0) = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(top) }
+
+    // ---- Couleur de l'écran, UV-K10 Pro (0.86) ----
+
+    /** Couleur enregistrée dans la radio (null : pas encore lue) et couleur des curseurs. */
+    private var rgbSaved: RgbColor? = null
+    private var rgbNow = RgbColor(255, 255, 0)
+    private var rgbSending = false
+    private var rgbPending = false
+    private val rgbDirty get() = rgbSaved != null && rgbNow != rgbSaved
+
+    /** Aperçu en direct : une seule commande en route, puis la dernière position des curseurs. */
+    private fun rgbPreview(status: TextView) {
+        if (rgbNow.black) { status.text = "Montez au moins une des trois couleurs."; return }
+        if (rgbSending) { rgbPending = true; return }
+        rgbSending = true; rgbPending = false
+        val send = MemoryBridge.rgbSender
+        val err = if (send == null) "ouvrez d'abord l'écran principal, radio connectée"
+            else send(rgbNow.command(false)) { r ->
+                rgbSending = false
+                val why = RgbColor.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF))
+                status.text = if (why == null) rgbStatus() else "Non appliquée : $why"
+                if (rgbPending) rgbPreview(status)
+            }
+        if (err != null) { rgbSending = false; status.text = "Non appliquée : $err" }
+    }
+
+    private fun rgbStatus() = if (rgbDirty) "Aperçu sur la radio. Touchez « Enregistrer » pour garder cette couleur." else "Couleur enregistrée dans la radio."
+
+    private fun addRgbSection(col: LinearLayout) {
+        col.addView(section("COULEUR DE L'ÉCRAN (UV-K10 PRO)"))
+        val box = card().apply { setPadding(dp(16), dp(14), dp(16), dp(14)) }
+        val swatch = View(this)
+        fun paint() { swatch.background = Ui.shape(this, rgbNow.shown(), 12f, p.border) }
+        paint()
+        box.addView(swatch, LinearLayout.LayoutParams(-1, dp(44)))
+        val status = text(if (rgbSaved == null) "Lecture de la couleur de la radio…" else rgbStatus(), 12f, p.muted)
+        val bars = mutableListOf<Pair<android.widget.SeekBar, TextView>>()
+        var fromCode = false
+        fun show() {
+            fromCode = true
+            listOf(rgbNow.r, rgbNow.g, rgbNow.b).forEachIndexed { i, v -> bars[i].first.progress = v; bars[i].second.text = v.toString() }
+            fromCode = false
+            paint()
+        }
+        listOf(Triple("Rouge", 0xFFE53935.toInt(), 0), Triple("Vert", 0xFF43A047.toInt(), 1), Triple("Bleu", 0xFF1E88E5.toInt(), 2)).forEach { (name, tint, i) ->
+            val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+            row.addView(text(name, 14f, p.text, medium), LinearLayout.LayoutParams(dp(56), -2))
+            val value = text("", 14f, p.text).apply { gravity = Gravity.END }
+            val bar = android.widget.SeekBar(this).apply {
+                max = 255
+                contentDescription = "$name, de 0 à 255"
+                if (android.os.Build.VERSION.SDK_INT >= 21) {
+                    progressTintList = android.content.res.ColorStateList.valueOf(tint)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(tint)
+                }
+                setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: android.widget.SeekBar, v: Int, user: Boolean) {
+                        if (fromCode) return
+                        rgbNow = when (i) { 0 -> rgbNow.copy(r = v); 1 -> rgbNow.copy(g = v); else -> rgbNow.copy(b = v) }
+                        value.text = v.toString()
+                        paint(); rgbPreview(status)
+                    }
+                    override fun onStartTrackingTouch(s: android.widget.SeekBar) { s.parent?.requestDisallowInterceptTouchEvent(true) }
+                    override fun onStopTrackingTouch(s: android.widget.SeekBar) {}
+                })
+            }
+            bars += bar to value
+            row.addView(bar, LinearLayout.LayoutParams(0, dp(48), 1f))
+            row.addView(value, LinearLayout.LayoutParams(dp(36), -2))
+            box.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        show()
+        // Couleurs prêtes, sur deux lignes de trois
+        RgbColor.PRESETS.chunked(3).forEach { line ->
+            val row = LinearLayout(this)
+            line.forEachIndexed { i, (name, c) ->
+                row.addView(button(name) { rgbNow = c; show(); rgbPreview(status) },
+                    LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) leftMargin = dp(8) })
+            }
+            box.addView(row, lp(top = 8))
+        }
+        val act = LinearLayout(this)
+        act.addView(button("Annuler") { rgbSaved?.let { rgbNow = it; show(); rgbPreview(status) } }, LinearLayout.LayoutParams(0, -2, 1f))
+        act.addView(button("Enregistrer") {
+            val c = rgbNow
+            if (c.black) { status.text = "Montez au moins une des trois couleurs."; return@button }
+            val send = MemoryBridge.rgbSender
+            val err = if (send == null) "ouvrez d'abord l'écran principal, radio connectée"
+                else send(c.command(true)) { r ->
+                    val why = RgbColor.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF))
+                    if (why == null) rgbSaved = c
+                    status.text = if (why == null) rgbStatus() else "Non enregistrée : $why"
+                }
+            if (err != null) status.text = "Non enregistrée : $err"
+        }, LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(8) })
+        box.addView(act, lp(top = 14))
+        box.addView(status.apply { setLineSpacing(0f, 1.2f) }, lp(top = 10))
+        box.addView(text("Les curseurs donnent la teinte ; la force de la lumière se règle avec BLMax. En mode furtif, l'écran reste éteint.",
+            12f, p.muted).apply { setLineSpacing(0f, 1.2f) }, lp(top = 6))
+        col.addView(box, lp(top = 8))
+        if (rgbSaved == null) {
+            val send = MemoryBridge.rgbSender
+            val err = if (send == null) "ouvrez d'abord l'écran principal, radio connectée"
+                else send(RgbColor.READ) { r ->
+                    val c = RgbColor.parse(r)
+                    if (c == null) status.text = "Couleur non lue : ${RgbColor.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF)) ?: "réponse inattendue"}"
+                    else if (rgbSaved == null) { rgbSaved = c; rgbNow = c; show(); status.text = rgbStatus() }
+                }
+            if (err != null) status.text = "Couleur non lue : $err"
+        }
+    }
+
+    /** Préférences quittées sans enregistrer : la radio reprend sa couleur. */
+    override fun onPause() {
+        super.onPause()
+        val saved = rgbSaved
+        if (saved != null && rgbNow != saved) {
+            rgbNow = saved
+            MemoryBridge.rgbSender?.invoke(saved.command(false)) {}
+        }
+    }
 
     private fun section(title: String): TextView =
         text(title, 12f, p.muted, Typeface.DEFAULT_BOLD).apply {

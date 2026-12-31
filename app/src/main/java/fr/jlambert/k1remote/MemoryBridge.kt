@@ -17,6 +17,12 @@ object MemoryBridge {
     /** Passe la radio sur le canal mémoire n (1..1024) ; renvoie null si envoyé, sinon la raison (0.64). */
     @Volatile var channelSelector: ((Int) -> String?)? = null
 
+    /**
+     * Commande de couleur vers l'UV-K10 Pro (0.86). Renvoie la raison si elle ne peut pas partir, sinon null ;
+     * la réponse de la radio (null = aucune) arrive ensuite sur le fil principal.
+     */
+    @Volatile var rgbSender: ((ByteArray, (ByteArray?) -> Unit) -> String?)? = null
+
     /** Applique tout de suite la lumière et la veille du boîtier, sans quitter les Préférences (0.85.1). */
     @Volatile var relayApplier: (() -> Unit)? = null
 

@@ -799,6 +799,20 @@ class MainActivity : Activity() {
         MemoryBridge.writer = { act, base, draft, done -> startMemoryWrite(act, base, draft, done) }
         MemoryBridge.channelSelector = { n -> selectChannel(n) }
         MemoryBridge.relayApplier = { applyRelayLed() }
+        MemoryBridge.rgbSender = { cmd, answer ->
+            val c = cdc
+            when {
+                c == null || (c is BleLink && !relayRadio) -> "radio non connectée"
+                !direct || startupReading -> "radio pas encore reconnue : patientez quelques secondes"
+                radioModel != RadioModel.K10PRO -> "réglage propre à l'UV-K10 Pro"
+                fwRevision < RgbColor.MIN_REVISION -> "il faut le firmware Fusion PTT r${RgbColor.MIN_REVISION} (radio : r$fwRevision)"
+                ptt.held || longSequenceRunning || progSession -> "radio occupée, réessayez"
+                else -> {
+                    Thread { val r = request(c, cmd, 800); ui.post { answer(r) } }.start()
+                    null
+                }
+            }
+        }
         MemoryBridge.menuSender = { items ->
             val c = cdc
             when {
@@ -877,6 +891,7 @@ class MainActivity : Activity() {
             MemoryBridge.menuSender = null
             MemoryBridge.channelSelector = null
             MemoryBridge.relayApplier = null
+            MemoryBridge.rgbSender = null
             MemoryBridge.owner = null
         }
         disconnect(null)
