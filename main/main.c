@@ -46,6 +46,7 @@
 #include "driver/gpio.h"
 #include "nvs.h"
 #include "esp_timer.h"
+#include "esp_random.h"
 #include "esp_sleep.h"
 #include "driver/rtc_io.h"
 
@@ -59,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.2"
+#define FW_VERSION      "1.5"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -80,6 +81,8 @@ static volatile uint8_t s_sleep_min = 10;      // veille après N minutes sans r
 static volatile int64_t s_radio_gone_at = 0;   // depuis quand la radio est absente (µs)
 static volatile int64_t s_pair_until = 0;      // fin de la fenêtre d'appairage (µs)
 static int s_bonds_at_connect = 0;
+static volatile int64_t s_connected_at = 0;
+static volatile uint32_t s_passkey = 0;        // code d'association affiché sur l'écran (0 = aucun)    // début de la connexion en cours (µs)
 static volatile uint32_t s_rx_bytes = 0;       // radio -> téléphone
 static volatile uint32_t s_tx_bytes = 0;       // téléphone -> radio
 static uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
@@ -88,6 +91,11 @@ static uint16_t s_tx_handle, s_state_handle;
 
 static cdc_acm_dev_hdl_t s_cdc = NULL;
 static SemaphoreHandle_t s_cdc_gone;
+static SemaphoreHandle_t s_cdc_lock;
+static volatile uint32_t s_usb_gen = 0;        // génération de session USB (change à chaque débranchement)
+static volatile uint32_t s_ble_gen = 0;        // génération de connexion téléphone (change à chaque déconnexion)
+static volatile uint32_t s_drop_to_phone = 0;  // morceaux radio -> téléphone perdus (buffer plein)
+static volatile uint32_t s_drop_to_radio = 0;  // écritures téléphone -> radio refusées (buffer plein)
 static StreamBufferHandle_t s_to_phone;        // radio -> BLE
 static StreamBufferHandle_t s_to_radio;        // BLE -> radio
 
@@ -98,7 +106,9 @@ static StreamBufferHandle_t s_to_radio;        // BLE -> radio
 static bool usb_rx_cb(const uint8_t *data, size_t len, void *arg)
 {
     if (s_phone && s_notify && s_secure) {
-        xStreamBufferSend(s_to_phone, data, len, 0);   // jamais bloquant
+        // Tout ou rien : jamais de morceau tronqué (le téléphone resynchronise sur les trames entières)
+        if (xStreamBufferSpacesAvailable(s_to_phone) >= len) xStreamBufferSend(s_to_phone, data, len, 0);
+        else s_drop_to_phone++;
     }
     s_rx_bytes += len;
     return true;
@@ -154,6 +164,8 @@ static void radio_task(void *arg)
 
     while (1) {
         cdc_acm_dev_hdl_t h = NULL;
+        // Vidé AVANT l'ouverture : un débranchement pendant la configuration n'est plus perdu
+        xSemaphoreTake(s_cdc_gone, 0);
         if (cdc_acm_host_open(CDC_HOST_ANY_VID, CDC_HOST_ANY_PID, 0, &dev_cfg, &h) != ESP_OK) {
             continue;   // pas de radio : on réessaie (le délai d'attente fait la pause)
         }
@@ -163,17 +175,22 @@ static void radio_task(void *arg)
         };
         cdc_acm_host_line_coding_set(h, &lc);           // sans effet sur un port virtuel, mais poli
         cdc_acm_host_set_control_line_state(h, true, true);
-        xSemaphoreTake(s_cdc_gone, 0);
+        xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
         s_cdc = h;
+        xSemaphoreGive(s_cdc_lock);
         s_radio = true;
         s_radio_gone_at = 0;
         notify_state();
 
         xSemaphoreTake(s_cdc_gone, portMAX_DELAY);      // attend le débranchement
         s_radio_gone_at = esp_timer_get_time();
+        xSemaphoreTake(s_cdc_lock, portMAX_DELAY);   // attend la fin d'une émission USB en cours
         s_cdc = NULL;
+        s_usb_gen++;                                  // sous le verrou : voir to_radio_task
+        xSemaphoreGive(s_cdc_lock);
         cdc_acm_host_close(h);
-        xStreamBufferReset(s_to_radio);
+        /* Pas de xStreamBufferReset() ici : il échoue (sans rien vider) quand to_radio_task attend
+         * sur le buffer. La génération a changé : c'est to_radio_task qui vide lui-même. */
         notify_state();
     }
 }
@@ -182,14 +199,24 @@ static void radio_task(void *arg)
 static void to_radio_task(void *arg)
 {
     uint8_t buf[256];
+    uint32_t gen = s_usb_gen;
     while (1) {
-        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, portMAX_DELAY);
-        cdc_acm_dev_hdl_t h = s_cdc;
-        if (n && h && s_radio) {
-            if (cdc_acm_host_data_tx_blocking(h, buf, n, 500) == ESP_OK) {
-                s_tx_bytes += n;
-            }
+        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(100));
+        if (gen != s_usb_gen) {
+            /* Radio débranchée depuis : rien de l'ancienne session ne doit partir vers la nouvelle */
+            gen = s_usb_gen;
+            xStreamBufferReset(s_to_radio);   // personne n'attend dessus : la remise à zéro aboutit
+            continue;
         }
+        if (!n) continue;
+        xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
+        cdc_acm_dev_hdl_t h = s_cdc;
+        /* Revérifié sous le verrou : une commande lue avant un débranchement ne part jamais
+         * vers la radio rebranchée entre-temps */
+        if (gen == s_usb_gen && h && s_radio && cdc_acm_host_data_tx_blocking(h, buf, n, 500) == ESP_OK) {
+            s_tx_bytes += n;
+        }
+        xSemaphoreGive(s_cdc_lock);
     }
 }
 
@@ -249,12 +276,174 @@ static int bond_count(void)
     return n;
 }
 
-static bool pairing_open(void)
+static bool pairing_open(void);
+
+/* Vrai si une clé d'appairage est réellement enregistrée pour ce pair (pas seulement négociée). */
+static bool peer_stored(const ble_addr_t *addr)
 {
-    return s_bonds_at_connect == 0 || esp_timer_get_time() < s_pair_until;
+    struct ble_store_key_sec key = {0};
+    struct ble_store_value_sec val;
+    key.peer_addr = *addr;
+    return ble_store_read_peer_sec(&key, &val) == 0;
 }
 
-static uint8_t state_byte(void) { return s_radio ? 1 : 0; }
+/* Mémoire d'appairage pleine : on ne libère une place (le plus ancien) que fenêtre ouverte. */
+static int store_status(struct ble_store_status_event *ev, void *arg)
+{
+    if (!pairing_open()) return BLE_HS_ESTORE_CAP;   // refus : la clé n'est pas enregistrée
+    return ble_store_util_status_rr(ev, arg);
+}
+
+static bool pairing_open(void)
+{
+    /* Toujours une action physique : BOOT, ou la mise sous tension d'un boîtier encore
+     * jamais associé (fenêtre ouverte 2 min au démarrage, voir app_main). Un boîtier vierge
+     * ne reste donc plus ouvert indéfiniment à n'importe quel téléphone à portée. */
+    return esp_timer_get_time() < s_pair_until;
+}
+
+/* ---------------------------------------------------------------------
+ *  Programmation des canaux depuis le téléphone (1.5)
+ *  L'appli demande (CTL 03 01) ; l'écriture n'est permise qu'après un appui court sur BOOT
+ *  dans les 30 s, pour 10 min au plus, sur cette connexion seulement.
+ * --------------------------------------------------------------------- */
+#define PROG_REQUEST_US  (30LL * 1000 * 1000)
+#define PROG_WINDOW_US   (10LL * 60 * 1000 * 1000)
+static volatile int64_t s_prog_request_until = 0;   // demande en attente d'un appui sur BOOT
+static volatile int64_t s_prog_until = 0;           // écriture des canaux permise jusqu'à
+static volatile uint32_t s_prog_gen = 0;            // connexion qui l'a obtenue
+static volatile uint32_t s_denied = 0;              // trames refusées par le filtre
+
+static bool prog_open(void)
+{
+    return esp_timer_get_time() < s_prog_until && s_prog_gen == s_ble_gen;
+}
+
+static bool prog_requested(void) { return esp_timer_get_time() < s_prog_request_until; }
+
+/* STATE : bit 0 radio présente, bit 1 écriture permise, bit 2 appui sur BOOT attendu */
+static uint8_t state_byte(void)
+{
+    return (s_radio ? 1 : 0) | (prog_open() ? 2 : 0) | (prog_requested() ? 4 : 0);
+}
+
+/* ---------------------------------------------------------------------
+ *  Filtre téléphone → radio (1.5). Un seul décodeur pour les deux protocoles : chaque trame
+ *  est reconnue, gardée en entier, vérifiée, puis transmise d'un bloc ou jetée. Aucun octet
+ *  d'une trame de programmation n'atteint la radio avant cette vérification.
+ *   - K5Viewer (55 AA 00/05 x ; AA 55 03/04 k ; AA 55 06 v c ; AA 55 07 +9 ; AA 55 08 n … c)
+ *   - Programmation d'origine (AB CD | n | charge+CRC brouillés | DC BA) : 0x0514 et 0x051B
+ *     (lecture) toujours ; 0x051D (écriture) seulement si autorisée par BOOT et seulement
+ *     dans les canaux, leurs noms et leurs attributs ; tout le reste (redémarrage, slots,
+ *     banques, calibration…) jamais par Bluetooth.
+ * --------------------------------------------------------------------- */
+static const uint8_t PROG_KEY[16] = { 0x16, 0x6C, 0x14, 0xE6, 0x2E, 0x91, 0x0D, 0x40,
+                                      0x21, 0x35, 0xD5, 0x40, 0x13, 0x03, 0xE9, 0x80 };
+
+static uint16_t crc16_xmodem(const uint8_t *d, uint16_t n)
+{
+    uint16_t crc = 0;
+    for (uint16_t i = 0; i < n; i++) {
+        crc ^= (uint16_t)d[i] << 8;
+        for (int j = 0; j < 8; j++) crc = (crc & 0x8000) ? (uint16_t)((crc << 1) ^ 0x1021) : (uint16_t)(crc << 1);
+    }
+    return crc;
+}
+
+static struct {
+    uint8_t  kind;        // 0 rien, 1 K5Viewer 55.., 2 K5Viewer AA.., 3 programmation AB CD
+    uint16_t need;        // longueur totale attendue (0 = encore inconnue)
+    uint16_t pos;
+    uint8_t  buf[300];
+    int64_t  last;
+} F;
+
+static bool write_range_ok(uint32_t off, uint32_t size)
+{
+    static const uint32_t zones[3][2] = { {0x0000, 0x4000}, {0x4000, 0x8000}, {0x8000, 0x8800} };
+    if (size == 0 || size % 8 || off % 8) return false;
+    for (int i = 0; i < 3; i++)
+        if (off >= zones[i][0] && off + size <= zones[i][1]) return true;
+    return false;
+}
+
+/* Vrai si la trame AB CD complète (F.buf[0..pos)) peut passer. */
+static bool prog_frame_allowed(void)
+{
+    const uint16_t n = (uint16_t)(F.buf[2] | (F.buf[3] << 8));      // charge, sans le CRC
+    if (F.pos != n + 8 || F.buf[F.pos - 2] != 0xDC || F.buf[F.pos - 1] != 0xBA || n < 4) return false;
+    uint8_t p[290];
+    for (uint16_t i = 0; i < n + 2; i++) p[i] = F.buf[4 + i] ^ PROG_KEY[i % 16];
+    const uint16_t crc = (uint16_t)(p[n] | (p[n + 1] << 8));
+    if (crc16_xmodem(p, n) != crc) return false;
+    const uint16_t id = (uint16_t)(p[0] | (p[1] << 8));
+    const uint16_t hs = (uint16_t)(p[2] | (p[3] << 8));
+    if (hs + 4u != n) return false;
+    switch (id) {
+    case 0x0514: return n == 8;                                     // ouverture de session
+    case 0x051B: return n == 12 && p[6] >= 1 && p[6] <= 128;        // lecture, 128 octets au plus
+    case 0x051D: {
+        if (!prog_open() || n < 12) return false;
+        const uint32_t off = (uint32_t)(p[4] | (p[5] << 8));
+        const uint32_t size = p[6];
+        return n == 12 + size && write_range_ok(off, size);
+    }
+    default: return false;                                          // redémarrage, multiboot, etc.
+    }
+}
+
+static void filter_reset(void) { F.kind = 0; F.need = 0; F.pos = 0; }
+
+/* Ajoute un octet ; renvoie la longueur d'une trame complète prête dans F.buf, 0 sinon,
+ * -1 si la trame est refusée (elle est alors jetée en entier). */
+static int filter_byte(uint8_t b)
+{
+    const int64_t now = esp_timer_get_time();
+    if (F.kind && now - F.last > 300000) { filter_reset(); s_denied++; }   // trame interrompue
+    F.last = now;
+    if (!F.kind) {
+        if (b == 0x55) F.kind = 1;
+        else if (b == 0xAA) F.kind = 2;
+        else if (b == 0xAB) F.kind = 3;
+        else return 0;                                              // octet isolé : ignoré
+        F.pos = 0; F.need = 0;
+    }
+    if (F.pos >= sizeof F.buf) { filter_reset(); return -1; }
+    F.buf[F.pos++] = b;
+    switch (F.kind) {
+    case 1:   // 55 AA 00 00 (keepalive) ou 55 AA 05 x (fonctions)
+        if (F.pos == 2 && b != 0xAA) { filter_reset(); return -1; }
+        if (F.pos == 4) return F.pos;
+        return 0;
+    case 2:   // AA 55 type …
+        if (F.pos == 2 && b != 0x55) { filter_reset(); return -1; }
+        if (F.pos == 3) {
+            switch (b) {
+            case 0x03: case 0x04: F.need = 4; break;
+            case 0x06: F.need = 5; break;
+            case 0x07: F.need = 12; break;
+            case 0x08: F.need = 0; break;           // longueur à l'octet suivant
+            default: filter_reset(); return -1;
+            }
+        }
+        if (F.pos == 4 && F.buf[2] == 0x08) {
+            if (b == 0 || b > 9) { filter_reset(); return -1; }
+            F.need = (uint16_t)(5 + b);
+        }
+        if (F.need && F.pos == F.need) return F.pos;
+        return 0;
+    case 3:   // AB CD n …
+        if (F.pos == 2 && b != 0xCD) { filter_reset(); return -1; }
+        if (F.pos == 4) {
+            const uint16_t n = (uint16_t)(F.buf[2] | (F.buf[3] << 8));
+            if (n < 4 || n > 280) { filter_reset(); return -1; }
+            F.need = (uint16_t)(n + 8);
+        }
+        if (F.need && F.pos == F.need) return prog_frame_allowed() ? F.pos : (filter_reset(), -1);
+        return 0;
+    }
+    return 0;
+}
 
 static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt *ctxt, void *arg)
 {
@@ -267,6 +456,11 @@ static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
             uint8_t v = buf[1] > 2 ? 2 : buf[1];
             if (v != s_led_level) { s_led_level = v; save_led_level(v); }
         }
+        if (len >= 2 && buf[0] == 0x03) {
+            if (buf[1]) { s_prog_request_until = esp_timer_get_time() + PROG_REQUEST_US; }
+            else        { s_prog_request_until = 0; s_prog_until = 0; }
+            notify_state();
+        }
         if (len >= 2 && buf[0] == 0x02) {
             uint8_t m = buf[1] > 240 ? 240 : buf[1];
             if (m != s_sleep_min) { s_sleep_min = m; save_u8("sleep", m); }
@@ -278,10 +472,20 @@ static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
         uint8_t buf[256];
         if (!s_secure) return 0;   // liaison pas encore chiffrée : ignoré
         uint16_t len = 0;
-        if (ble_hs_mbuf_to_flat(ctxt->om, buf, sizeof buf, &len) == 0 && len) {
-            xStreamBufferSend(s_to_radio, buf, len, pdMS_TO_TICKS(50));
+        if (ble_hs_mbuf_to_flat(ctxt->om, buf, sizeof buf, &len) != 0 || !len) return 0;
+        int rc = 0;
+        for (uint16_t i = 0; i < len; i++) {
+            const int r = filter_byte(buf[i]);
+            if (r < 0) { s_denied++; continue; }
+            if (r == 0) continue;
+            // Trame complète et autorisée : tout ou rien (50 ms au plus pour que le buffer se vide)
+            for (int k = 0; k < 10 && xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r; k++)
+                vTaskDelay(pdMS_TO_TICKS(5));
+            if (xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r ||
+                xStreamBufferSend(s_to_radio, F.buf, r, 0) != (size_t)r) { s_drop_to_radio++; rc = BLE_ATT_ERR_INSUFFICIENT_RES; }
+            filter_reset();
         }
-        return 0;
+        return rc;
     }
     if (ble_uuid_cmp(u, &UUID_ST.u) == 0 && ctxt->op == BLE_GATT_ACCESS_OP_READ_CHR) {
         if (!s_secure) return BLE_ATT_ERR_INSUFFICIENT_AUTHEN;
@@ -301,12 +505,12 @@ static const struct ble_gatt_svc_def gatt_svcs[] = {
         .uuid = &UUID_SVC.u,
         .characteristics = (struct ble_gatt_chr_def[]) {
             { .uuid = &UUID_RX.u, .access_cb = gatt_access,
-              .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP },
+              .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_NO_RSP | BLE_GATT_CHR_F_WRITE_ENC },
             { .uuid = &UUID_TX.u, .access_cb = gatt_access,
               .flags = BLE_GATT_CHR_F_NOTIFY, .val_handle = &s_tx_handle },
             { .uuid = &UUID_ST.u, .access_cb = gatt_access,
-              .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_NOTIFY, .val_handle = &s_state_handle },
-            { .uuid = &UUID_CTL.u, .access_cb = gatt_access, .flags = BLE_GATT_CHR_F_WRITE },
+              .flags = BLE_GATT_CHR_F_READ | BLE_GATT_CHR_F_READ_ENC | BLE_GATT_CHR_F_NOTIFY, .val_handle = &s_state_handle },
+            { .uuid = &UUID_CTL.u, .access_cb = gatt_access, .flags = BLE_GATT_CHR_F_WRITE | BLE_GATT_CHR_F_WRITE_ENC },
             { 0 }
         },
     },
@@ -332,6 +536,7 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
             s_phone = true;
             s_mtu = 23;
             s_secure = false;
+            s_connected_at = esp_timer_get_time();
             s_bonds_at_connect = bond_count();
             ESP_LOGI(TAG, "téléphone connecté, demande de chiffrement");
             ble_gap_security_initiate(s_conn);
@@ -350,7 +555,11 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         s_phone = false;
         s_notify = false;
         s_secure = false;
-        xStreamBufferReset(s_to_phone);
+        s_passkey = 0;
+        s_prog_until = 0;
+        s_prog_request_until = 0;
+        filter_reset();
+        s_ble_gen++;   // to_phone_task vide lui-même son buffer (un reset ici échouerait)
         advertise();
         break;
     case BLE_GAP_EVENT_SUBSCRIBE:
@@ -360,12 +569,16 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         break;
     case BLE_GAP_EVENT_ENC_CHANGE: {
         struct ble_gap_conn_desc d;
-        if (ev->enc_change.status != 0 || ble_gap_conn_find(ev->enc_change.conn_handle, &d) != 0) {
+        if (ev->enc_change.status != 0 || ble_gap_conn_find(ev->enc_change.conn_handle, &d) != 0 ||
+            !d.sec_state.encrypted) {
             ESP_LOGW(TAG, "chiffrement refusé (%d)", ev->enc_change.status);
             ble_gap_terminate(ev->enc_change.conn_handle, BLE_ERR_AUTH_FAIL);
             break;
         }
-        if (bond_count() > s_bonds_at_connect && !pairing_open()) {
+        /* Seul un appareil réellement associé (clé enregistrée) est accepté. Hors fenêtre
+         * d'appairage, la mémoire pleine ne remplace plus le plus ancien (store_status_cb) : un
+         * inconnu ne peut donc pas s'enregistrer « à la place » d'un autre sans que le compte bouge. */
+        if (!peer_stored(&d.peer_id_addr) || (bond_count() > s_bonds_at_connect && !pairing_open())) {
             /* Nouvel appareil hors fenêtre d'appairage : refusé et oublié */
             ESP_LOGW(TAG, "nouvel appareil refusé (appuyez sur BOOT pour appairer)");
             ble_gap_unpair(&d.peer_id_addr);
@@ -374,10 +587,26 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         }
         s_secure = true;
         s_pair_until = 0;
+        s_passkey = 0;
         ESP_LOGI(TAG, "liaison chiffrée");
         notify_state();
         break;
     }
+    case BLE_GAP_EVENT_PASSKEY_ACTION:
+        /* Association avec code : le boîtier affiche 6 chiffres, à taper sur le téléphone.
+         * Un téléphone qui ne voit pas l'écran du boîtier ne peut donc pas s'associer, et
+         * l'échange est protégé contre l'interception (MITM). */
+        if (ev->passkey.params.action == BLE_SM_IOACT_DISP) {
+            if (!pairing_open()) {
+                ble_gap_terminate(ev->passkey.conn_handle, BLE_ERR_AUTH_FAIL);
+                break;
+            }
+            uint32_t pk = 100000 + esp_random() % 900000;   // toujours 6 chiffres affichés
+            s_passkey = pk;
+            struct ble_sm_io io = { .action = BLE_SM_IOACT_DISP, .passkey = pk };
+            ble_sm_inject_io(ev->passkey.conn_handle, &io);
+        }
+        break;
     case BLE_GAP_EVENT_REPEAT_PAIRING: {
         /* Le téléphone a perdu l'appairage : on accepte de recommencer seulement si la fenêtre est ouverte */
         struct ble_gap_conn_desc d;
@@ -439,18 +668,27 @@ static void ble_host_task(void *arg)
 static void to_phone_task(void *arg)
 {
     uint8_t buf[244];
+    uint32_t gen = s_ble_gen;
     while (1) {
         size_t max = s_mtu > 3 ? s_mtu - 3 : 20;
         if (max > sizeof buf) max = sizeof buf;
-        size_t n = xStreamBufferReceive(s_to_phone, buf, max, portMAX_DELAY);
+        size_t n = xStreamBufferReceive(s_to_phone, buf, max, pdMS_TO_TICKS(100));
+        if (gen != s_ble_gen) {
+            gen = s_ble_gen;
+            xStreamBufferReset(s_to_phone);   // téléphone déconnecté : rien de l'ancienne session
+            continue;
+        }
         if (!n || s_conn == BLE_HS_CONN_HANDLE_NONE || !s_notify || !s_secure) continue;
-        for (int tries = 0; tries < 50; tries++) {
+        /* File Bluetooth pleine (téléphone loin, liaison lente) : on patiente jusqu'à 2 s tant que
+         * le téléphone est là, au lieu d'abandonner le morceau au bout de 250 ms. */
+        bool sent = false;
+        for (int tries = 0; tries < 400 && s_conn != BLE_HS_CONN_HANDLE_NONE && s_notify; tries++) {
             struct os_mbuf *om = ble_hs_mbuf_from_flat(buf, n);
             if (!om) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-            int rc = ble_gatts_notify_custom(s_conn, s_tx_handle, om);
-            if (rc == 0) break;
-            vTaskDelay(pdMS_TO_TICKS(5));   // file BLE pleine : on patiente
+            if (ble_gatts_notify_custom(s_conn, s_tx_handle, om) == 0) { sent = true; break; }
+            vTaskDelay(pdMS_TO_TICKS(5));
         }
+        if (!sent && s_conn != BLE_HS_CONN_HANDLE_NONE) s_drop_to_phone++;
     }
 }
 
@@ -470,12 +708,34 @@ static void led_task(void *arg)
     gpio_config(&io);
 
     uint32_t t = 0;
+    uint16_t held = 0;            // durée d'appui sur BOOT, en dixièmes de seconde
+    uint8_t lastState = 0xFF;
     while (1) {
-        /* BOOT : ouvre l'appairage d'un nouveau téléphone pendant 2 minutes */
-        if (gpio_get_level(BOOT_GPIO) == 0 && esp_timer_get_time() >= s_pair_until) {
-            s_pair_until = esp_timer_get_time() + PAIR_WINDOW_US;
-            ESP_LOGI(TAG, "appairage ouvert pendant 2 minutes");
+        /* BOOT (1.5) :
+         *  - appui court, l'appli ayant demandé la programmation : autorise l'écriture des canaux
+         *  - appui court, écriture autorisée : la referme
+         *  - appui long (3 s) : ouvre l'association d'un nouveau téléphone pendant 2 minutes */
+        if (gpio_get_level(BOOT_GPIO) == 0) {
+            if (held < 1000) held++;
+            if (held == 30) {
+                s_pair_until = esp_timer_get_time() + PAIR_WINDOW_US;
+                ESP_LOGI(TAG, "appairage ouvert pendant 2 minutes");
+            }
+        } else {
+            if (held >= 1 && held < 15) {
+                if (prog_requested() && s_phone && s_secure) {
+                    s_prog_until = esp_timer_get_time() + PROG_WINDOW_US;
+                    s_prog_gen = s_ble_gen;
+                    s_prog_request_until = 0;
+                    ESP_LOGI(TAG, "écriture des canaux autorisée 10 min");
+                } else if (prog_open()) {
+                    s_prog_until = 0;
+                }
+            }
+            held = 0;
         }
+        const uint8_t st = state_byte();
+        if (st != lastState) { lastState = st; notify_state(); }
         bool pairing = esp_timer_get_time() < s_pair_until;
         bool phone = s_phone && s_secure;
         /* intensité : 0 éteinte, 1 faible (discrète), 2 normale */
@@ -483,6 +743,10 @@ static void led_task(void *arg)
         uint8_t r = 0, g = 0, b = 0;
         if (pairing) {
             if (t % 6 < 3) { r = 20; b = 24; }                 // violet clignotant, toujours visible
+        } else if (prog_requested()) {
+            if (t % 4 < 2) { r = 28; g = 10; }                 // orange rapide : appuyez sur BOOT
+        } else if (prog_open()) {
+            if (t % 10 < 7) { r = 24; g = 8; }                 // orange : écriture autorisée
         } else if (k) {
             if (phone && s_radio)      { g = k; }               // tout est prêt
             else if (phone)            { b = k; }               // téléphone, radio absente
@@ -552,7 +816,15 @@ static void oled_task(void *arg)
         fb_text(3, 0, line);
         snprintf(line, sizeof line, "MTU   : %u", s_mtu);
         fb_text(4, 0, line);
-        if (esp_timer_get_time() < s_pair_until) fb_text(5, 0, "APPAIRAGE OUVERT");
+        if (s_passkey) {
+            snprintf(line, sizeof line, "CODE : %06lu", (unsigned long)s_passkey);
+            fb_text(5, 0, line);
+        }
+        else if (esp_timer_get_time() < s_pair_until) fb_text(5, 0, "APPAIRAGE OUVERT");
+        else if (s_drop_to_phone || s_drop_to_radio) {   // pertes par saturation : visibles
+            snprintf(line, sizeof line, "Perdus %lu/%lu", (unsigned long)s_drop_to_phone, (unsigned long)s_drop_to_radio);
+            fb_text(5, 0, line);
+        }
         snprintf(line, sizeof line, "K1>tel %lu", (unsigned long)s_rx_bytes);
         fb_text(6, 0, line);
         snprintf(line, sizeof line, "tel>K1 %lu", (unsigned long)s_tx_bytes);
@@ -580,6 +852,13 @@ static void sleep_task(void *arg)
 {
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(5000));
+        /* Un téléphone inconnu qui se connecte sans finir l'association garderait la seule
+         * place de connexion : au bout de 15 s sans liaison chiffrée, il est déconnecté. */
+        if (s_conn != BLE_HS_CONN_HANDLE_NONE && !s_secure &&
+            esp_timer_get_time() - s_connected_at > (s_passkey ? 90LL : 15LL) * 1000000) {   // 90 s pour taper le code
+            ESP_LOGW(TAG, "connexion non sécurisée trop longue : coupée");
+            ble_gap_terminate(s_conn, BLE_ERR_AUTH_FAIL);
+        }
         if (s_radio || s_sleep_min == 0 || s_radio_gone_at == 0) continue;
         if (esp_timer_get_time() < s_pair_until) continue;           // appairage en cours
         if (esp_timer_get_time() - s_radio_gone_at < (int64_t)s_sleep_min * 60 * 1000000) continue;
@@ -594,10 +873,25 @@ static void sleep_task(void *arg)
         rtc_gpio_set_direction(USB_DP_GPIO, RTC_GPIO_MODE_INPUT_ONLY);
         rtc_gpio_pullup_dis(USB_DP_GPIO);
         rtc_gpio_pulldown_en(USB_DP_GPIO);
-        esp_sleep_enable_ext0_wakeup(USB_DP_GPIO, 1);
+        vTaskDelay(pdMS_TO_TICKS(20));
+        /* D+ déjà haut : un appareil est branché sans être reconnu. Le réveil (sur niveau) serait
+         * immédiat : on ne dort pas, on repousse l'échéance d'un délai complet. */
+        if (rtc_gpio_get_level(USB_DP_GPIO)) {
+            ESP_LOGW(TAG, "D+ déjà haut : veille reportée");
+            rtc_gpio_deinit(USB_DP_GPIO);
+            s_radio_gone_at = esp_timer_get_time();
+            continue;
+        }
         rtc_gpio_pullup_en(BOOT_GPIO);
         rtc_gpio_pulldown_dis(BOOT_GPIO);
-        esp_sleep_enable_ext1_wakeup(1ULL << BOOT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW);
+        if (esp_sleep_enable_ext0_wakeup(USB_DP_GPIO, 1) != ESP_OK ||
+            esp_sleep_enable_ext1_wakeup(1ULL << BOOT_GPIO, ESP_EXT1_WAKEUP_ANY_LOW) != ESP_OK) {
+            ESP_LOGE(TAG, "réveil non armé : veille annulée");
+            rtc_gpio_deinit(USB_DP_GPIO);
+            rtc_gpio_deinit(BOOT_GPIO);
+            s_radio_gone_at = esp_timer_get_time();
+            continue;
+        }
         esp_deep_sleep_start();
     }
 }
@@ -621,6 +915,7 @@ void app_main(void)
     }
 
     s_cdc_gone = xSemaphoreCreateBinary();
+    s_cdc_lock = xSemaphoreCreateMutex();
     s_to_phone = xStreamBufferCreate(8192, 1);
     s_to_radio = xStreamBufferCreate(1024, 1);
 
@@ -629,8 +924,8 @@ void app_main(void)
 
     ESP_ERROR_CHECK(nimble_port_init());
     ble_hs_cfg.sync_cb = on_sync;
-    ble_hs_cfg.store_status_cb = ble_store_util_status_rr;
-    ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;   // confirmation sur le téléphone
+    ble_hs_cfg.store_status_cb = store_status;
+    ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;   // pas d'écran sur la carte : confirmation sur le téléphone
     ble_hs_cfg.sm_bonding = 1;
     ble_hs_cfg.sm_mitm = 0;
     ble_hs_cfg.sm_sc = 1;                               // LE Secure Connections (ECDH)
@@ -643,6 +938,8 @@ void app_main(void)
     ble_gatts_add_svcs(gatt_svcs);
     ble_svc_gap_device_name_set(DEVICE_NAME);
     ble_store_config_init();
+    if (bond_count() == 0)
+        s_pair_until = esp_timer_get_time() + PAIR_WINDOW_US;   // premier appairage : 2 min
     nimble_port_freertos_init(ble_host_task);
 
     xTaskCreate(to_phone_task, "to_phone", 4096, NULL, 6, NULL);
