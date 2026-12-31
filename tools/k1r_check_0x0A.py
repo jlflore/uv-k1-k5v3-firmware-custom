@@ -16,7 +16,7 @@ WHITELIST = ["MENU_SQL", "MENU_BEEP", "MENU_SET_OFF", "MENU_SET_NFM", "MENU_STEP
 body = app[app.index("static int8_t K1R_ReadSetting"):]
 body = body[:body.index("\n}\n")]
 reads = dict(re.findall(r"case (MENU_\w+):\s*v = ([^;]+);", body))
-show = menu[menu.index("void MENU_ShowCurrentSetting"):]
+show = menu[menu.index("static void MENU_LoadSetting"):]
 shown = dict(re.findall(r"case (MENU_\w+):\s*gSubMenuSelection = ([^;]+);", show))
 table = {m: v.strip() for m, v in re.findall(r"MENU_SETTING\((MENU_\w+),\s*([^,]+),", defs)}
 

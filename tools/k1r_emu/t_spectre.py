@@ -21,7 +21,7 @@ def press(e,*ks):
 fl=bytearray(b'\xff'*0x400000); fl[0x120000-0:0x120000]=b''
 ns=install(fl,'Spectrum.app',0,8)
 e=boot(fl=fl); g(e); press(e,15,5); e.run(800)
-r=cmd(e,9); ok('spectre ouvert, état lu',len(r)==48 and r[5]==5 and r[32]==2,(r[:6].hex()))
+r=cmd(e,9); ok('spectre ouvert, état lu',len(r)>=48 and r[5]==5 and r[32]==2,(r[:6].hex()))
 r=cmd(e,6); ok('contexte du spectre (0x06)',len(r)==24 and r[1]==0,r.hex()); print('   fréquence centrale',struct.unpack('<I',r[8:12])[0] if len(r)==24 else None)
 r=cmd(e,1,36,0,0); ok('éclairage réglé pendant le spectre',r==b'\1\0',r.hex()); r=cmd(e,1,54,3,0); ok('squelch refusé pendant le spectre (4)',r==b'\1\4',r.hex())
 hold(e,800); ok('PTT à distance dans le spectre : aucune émission',not e.pa()); 
@@ -31,8 +31,8 @@ e.ka=True
 for _ in range(4):
     press(e,13)
     r=cmd(e,9)
-    if len(r)==48 and r[32]==0: break
-e.ka=True; e.run(700); ok('sortie du spectre',len(r)==48 and r[32]==0,r[:6].hex()); 
+    if len(r)>=48 and r[32]==0: break
+e.ka=True; e.run(700); ok('sortie du spectre',len(r)>=48 and r[32]==0,r[:6].hex()); 
 hold(e,700); ok('PTT à nouveau utilisable après le spectre',e.pa()); e.usb(Rl); e.run(900)
 press(e,15,7); e.run(300); press(e,12); r=cmd(e,7,1); press(e,10); e.run(500)
 print('KISS TNC : furtif',e.r8('gK1R_Stealth'),'port réservé (verrou)',e.r8('gUART_LockK5Viewer'))

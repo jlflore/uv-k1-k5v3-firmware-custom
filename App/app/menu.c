@@ -1124,7 +1124,7 @@ void MENU_AcceptSettingId(uint8_t menu_id)
 
         case MENU_F3SHRT:   // UV-K10 Pro blue side key
         case MENU_F3LONG:
-            if (UI_MENU_GetCurrentMenuId() == MENU_F3SHRT)
+            if (menu_id == MENU_F3SHRT)
                 gK10Key3ShortAction = gSubMenuSelection;
             else
                 gK10Key3LongAction  = gSubMenuSelection;
@@ -1234,9 +1234,8 @@ static void MENU_ClampSelection(int8_t Direction)
     }
 }
 
-void MENU_ShowCurrentSetting(void)
+static void MENU_LoadSetting(const uint8_t menu_id)
 {
-    const uint8_t menu_id = UI_MENU_GetCurrentMenuId();
     const MenuSetting *setting = MENU_FindSetting(menu_id);
     if (setting != NULL)
     {
@@ -1301,7 +1300,7 @@ void MENU_ShowCurrentSetting(void)
         {
             DCS_CodeType_t type = gTxVfo->freq_config_RX.CodeType;
             uint8_t code = gTxVfo->freq_config_RX.Code;
-            int menuid = UI_MENU_GetCurrentMenuId();
+            const int menuid = menu_id;
 
             if(gScanUseCssResult) {
                 gScanUseCssResult = false;
@@ -1559,7 +1558,7 @@ void MENU_ShowCurrentSetting(void)
                 &gEeprom.KEY_2_SHORT_PRESS_ACTION,
                 &gEeprom.KEY_2_LONG_PRESS_ACTION,
                 &gEeprom.KEY_M_LONG_PRESS_ACTION};
-            uint8_t id = *fun[UI_MENU_GetCurrentMenuId()-MENU_F1SHRT];
+            uint8_t id = *fun[menu_id-MENU_F1SHRT];
 
             gSubMenuSelection = id < ACTION_OPT_LEN ? id : ACTION_OPT_NONE;
             break;
@@ -1568,7 +1567,7 @@ void MENU_ShowCurrentSetting(void)
         case MENU_F3SHRT:   // UV-K10 Pro blue side key
         case MENU_F3LONG:
         {
-            const uint8_t id = (UI_MENU_GetCurrentMenuId() == MENU_F3SHRT)
+            const uint8_t id = (menu_id == MENU_F3SHRT)
                              ? gK10Key3ShortAction : gK10Key3LongAction;
             gSubMenuSelection = id < ACTION_OPT_LEN ? id : ACTION_OPT_NONE;
             break;
@@ -1661,6 +1660,34 @@ void MENU_ShowCurrentSetting(void)
         default:
             return;
     }
+}
+
+void MENU_ShowCurrentSetting(void)
+{
+    MENU_LoadSetting(UI_MENU_GetCurrentMenuId());
+}
+
+/* K1 Remote (r37) : valeur d'un réglage comme le menu l'afficherait, sans toucher au menu ouvert sur la
+ * radio ni au résultat d'une recherche de sous-ton. Faux pour un menu absent ou sans valeur. */
+bool MENU_GetValue(uint8_t menu_id, int32_t *pValue)
+{
+    int32_t mn, mx;
+    if (MENU_IsUnavailable(menu_id) || (MENU_GetLimits(menu_id, &mn, &mx) != 0 && menu_id != MENU_OFFSET))
+        return false;
+    const int32_t selection = gSubMenuSelection;
+    const bool    css       = gScanUseCssResult;
+    gScanUseCssResult = false;
+    MENU_LoadSetting(menu_id);
+    *pValue           = gSubMenuSelection;
+    gSubMenuSelection = selection;
+    gScanUseCssResult = css;
+    return true;
+}
+
+// K1 Remote (r37) : « UNLOCK ALL » a déjà été confirmé sur le téléphone
+void MENU_ConfirmUnlockAll(void)
+{
+    gUnlockAllTxConfCnt = 2;
 }
 
 static KEY_Code_t edit_last_key = 255;

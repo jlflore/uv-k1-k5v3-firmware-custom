@@ -39,6 +39,8 @@ bool MENU_IsUnavailable(uint8_t menu_id);
 void MENU_AcceptSetting(void);
 void MENU_AcceptSettingId(uint8_t menu_id);
 void MENU_ShowCurrentSetting(void);
+bool MENU_GetValue(uint8_t menu_id, int32_t *pValue);
+void MENU_ConfirmUnlockAll(void);
 void MENU_StartCssScan(void);
 void MENU_CssScanFound(void);
 void MENU_StopCssScan(void);

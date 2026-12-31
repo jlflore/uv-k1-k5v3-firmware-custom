@@ -38,7 +38,8 @@
 void K1R_LinkAlive(void);
 void K1R_Tick500ms(void);
 void K1R_SetStealth(bool on);
-void K1R_BuildStatus(uint8_t *d, bool inSpectrum);
+#include "app/app.h"
+void K1R_BuildStatus(uint8_t *d, bool inSpectrum);   // d : K1R_STATUS_SIZE octets (app/app.h)
 extern volatile bool gK1R_Stealth;
 #include "app/menu.h"
 #include "ui/menu.h"
@@ -2574,7 +2575,7 @@ static void K1R_SpectrumCommand(void)
     }
     if (c[0] == 0x09) {
         // r29 : état de la radio aussi pendant le spectre (fonction 5, octet 32 bit 1)
-        uint8_t d[48];
+        uint8_t d[K1R_STATUS_SIZE];
         K1R_BuildStatus(d, true);
         K5VIEWER_SendReply(d, sizeof(d));
         return;
