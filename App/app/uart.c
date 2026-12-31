@@ -556,7 +556,9 @@ static void CMD_051D(uint32_t Port, const uint8_t *pBuffer)
         {
             const uint16_t Offset = pCmd->Offset + (i * 8U);
 
-            if (Offset >= 0x0F30 && Offset < 0x0F40)
+            // K1 Remote (r37) : la clé AES est à 0xA138 dans la mémoire de Fusion. L'ancienne adresse,
+            // 0x0F30, tombait dans le canal 244 et relançait tous les réglages en plein transfert.
+            if (Offset >= 0xA138 && Offset < 0xA148)
                 if (!gIsLocked)
                     bReloadEeprom = true;
 
