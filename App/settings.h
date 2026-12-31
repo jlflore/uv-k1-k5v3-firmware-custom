@@ -368,6 +368,7 @@ void SETTINGS_K10SaveKey3(void);
 #define K10_RGB_DEFAULT_RED   255u
 #define K10_RGB_DEFAULT_GREEN 255u
 #define K10_RGB_DEFAULT_BLUE  0u
+void     SETTINGS_K10FetchRgb(uint8_t rgb[3]);
 void SETTINGS_K10SaveRgb(uint8_t red, uint8_t green, uint8_t blue);
 
 // UV-K10 Pro GNSS: enabled, timezone index, manual summer time and a format

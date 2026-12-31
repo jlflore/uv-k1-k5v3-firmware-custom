@@ -7,6 +7,7 @@ pwm=lambda:(e.reg.get(0x40012C3C,0),e.reg.get(0x40000034,0),e.reg.get(0x40000438
 r=cmd(e,0x0C); ok('lecture : jaune d\'usine',r==bytes([12,0,255,255,0]),r.hex())
 r=cmd(e,0x0C,255,0,64,0); ok('aperçu accepté',r==b'\x0c\0',r.hex()); e.run(400); p=pwm(); ok('lumière : rouge fort, vert nul, bleu faible',p[0]>p[2]>0 and p[1]==0,p)
 ok('aperçu non enregistré',e.flash[0xA182:0xA186]!=bytes([255,0,64,0xA5])); ok('clavier éclairé avec l\'écran',kp())
+r=cmd(e,0x0C,1); ok('couleur enregistrée lue pendant l\'aperçu (0C 01)',r==bytes([12,0,255,255,0]),r.hex()); ok('longueur 6 refusée (1)',cmd(e,0x0C,1,1,1,1,1)==b'\x0c\1')
 r=cmd(e,0x0C,10,200,30,1); ok('enregistrement accepté',r==b'\x0c\0'); e.run(300); r=cmd(e,0x0C); ok('relecture',r==bytes([12,0,10,200,30]),r.hex())
 ok('noir refusé (2)',cmd(e,0x0C,0,0,0,1)==b'\x0c\2'); ok('mode inconnu refusé (2)',cmd(e,0x0C,1,1,1,7)==b'\x0c\2'); ok('trame courte refusée (1)',cmd(e,0x0C,1,1)==b'\x0c\1')
 r=cmd(e,7,1); e.run(500); ok('furtif : écran et clavier éteints',pwm()==(0,0,0) and not kp(),(pwm(),kp()))

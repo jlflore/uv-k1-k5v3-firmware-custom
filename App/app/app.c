@@ -2736,8 +2736,9 @@ void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
 
 /* r36 — op 0x0C « couleur de l'écran », UV-K10 Pro seulement (menu SetRGB).
  *   0C            -> 0C 0 R V B : couleur affichée
+ *   0C 01         -> 0C 0 R V B : couleur enregistrée, même pendant un aperçu (r37)
  *   0C R V B m    -> 0C statut  : m = 0 aperçu (perdu à l'extinction), m = 1 enregistrée
- * Statuts : 0 fait, 1 trame trop courte, 2 couleur noire ou mode inconnu, 5 éditeur SetRGB ouvert sur la
+ * Statuts : 0 fait, 1 longueur, 2 couleur noire ou mode inconnu, 5 éditeur SetRGB ouvert sur la
  * radio, 6 émission en cours. En furtif, la couleur change mais rien ne s'allume. */
 static void K1R_Rgb(const uint8_t *c, uint8_t n)
 {
@@ -2747,7 +2748,12 @@ static void K1R_Rgb(const uint8_t *c, uint8_t n)
         K5VIEWER_SendReply(r, 5);
         return;
     }
-    if (n < 5)                                        r[1] = 1;
+    if (n == 2 && c[1] == 1) {
+        SETTINGS_K10FetchRgb(&r[2]);
+        K5VIEWER_SendReply(r, 5);
+        return;
+    }
+    if (n != 5)                                       r[1] = 1;
     else if (c[4] > 1 || (c[1] | c[2] | c[3]) == 0)   r[1] = 2;
     else if (gRgbMenuEditorActive)                    r[1] = 5;
     else if (gCurrentFunction == FUNCTION_TRANSMIT)   r[1] = 6;
@@ -2761,13 +2767,12 @@ static void K1R_Rgb(const uint8_t *c, uint8_t n)
     K5VIEWER_SendReply(r, 2);
 }
 
-/* r37 — relit les deux lignes dans la mémoire de la radio, après une écriture de canal.
- * Un enregistrement en attente porterait l'ancien contenu : il est abandonné. */
+/* r37 — relit les deux lignes dans la mémoire de la radio, après une écriture de canal. Les indices des
+ * lignes sont enregistrés : si le canal affiché a été effacé, la radio est passée au suivant. */
 static void K1R_ReloadChannels(void)
 {
     MR_InvalidateChannelAttributesCache();
-    if (IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE))
-        gRequestSaveChannel = 0;
+    gRequestSaveVFO   = true;
     gVfoConfigureMode = VFO_CONFIGURE_RELOAD;
     gFlagResetVfos    = true;
     K1R_Commit();
@@ -2779,6 +2784,9 @@ static uint8_t K1R_ChannelsBusy(void)
 {
     if (gCurrentFunction == FUNCTION_TRANSMIT)                          return 6;
     if (gScanStateDir != SCAN_OFF || SCANNER_IsScanning())              return 5;
+    // Un réglage fait sur la radio attend encore son enregistrement (touche tenue) : il réécrirait
+    // l'ancien canal par-dessus le nouveau. L'appli réessaie.
+    if (gRequestSaveChannel > 0 || flagSaveChannel)                     return 5;
     return 0;
 }
 
@@ -2787,7 +2795,7 @@ static uint8_t K1R_ChannelsBusy(void)
  *   0F o d…            o = 0..27 : dépose 1 à 7 octets de la fiche à l'adresse o
  *   0F 80 ch16 crc16   écrit la fiche déposée (CRC16 XMODEM des 28 octets) dans le canal ch (0..1023)
  *   0F 81 ch16         lit un canal -> 0F 0 81 ch16 fiche
- * Réponse : 0F statut o. Statuts : 0 fait, 1 trame, 2 canal ou contenu refusé, 3 CRC, 5 balayage,
+ * Réponse : 0F statut o. Statuts : 0 fait, 1 trame, 2 canal ou contenu refusé, 3 CRC, 5 balayage ou touche,
  * 6 émission, 7 relecture différente. */
 static void K1R_Channel(const uint8_t *c, uint8_t n)
 {
@@ -2881,6 +2889,8 @@ static void K1R_Protected(const uint8_t *c, uint8_t n)
         MENU_AcceptSettingId(id);
         if (id == MENU_RESET)
             NVIC_SystemReset();
+        if (id == MENU_TX_LOCK && IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE))
+            gRequestSaveChannel = 2;             // gardé dans le canal ; depuis le menu, il serait perdu
         if (id == MENU_DEL_CH)
             K1R_ReloadChannels();
         else {

@@ -32,6 +32,9 @@ ok('trame trop longue refusée (1)',cmd(e,0x0F,25,1,2,3,4)[1]==1); ok('rien écr
 ok('canal 4 créé et accessible',put(e,3,fiche(44640000,'QUATRE',1))==0); key(e,PV); x=st(e)[1]; ok('  en y passant',x['canal']==4 and x['f']==44640000,x); key(e,NX)
 hello(e); write(e,16,rec(44670000,2)); r0=st(e)[2]['f']; r=cmd(e,0x0E,ms=400); ok('0x0E après programmation : ligne B relue',r==b'\x0e\0' and r0==44651250 and st(e)[2]['f']==44670000)
 key(e,NX); attrs(e,2,att(3)); key(e,NX); x=st(e)[1]; ok('liste changée par programmation, sans 0x0E',x['canal']==3 and x['liste']==3,x)
+# constats de ChatGPT : canal 244 (ancienne adresse de la clé), enregistrement local en attente
+put(e,243,fiche(44680000,'A244',1)); a=bytearray(att(1)); a[0]|=0x80; hello(e); attrs(e,1,bytes(a)); write(e,243*16,rec(44690000)); e.run(500); ok('canal 244 récrit : les exclusions de balayage restent',e.flash[0x8002]&0x80)
+hello(e); attrs(e,1,att(1)); cmd(e,0x0E,ms=400)
 # lecture de tous les réglages
 sel=e.r32('gSubMenuSelection'); L={}
 for i in range(1,86,7): L.update(zip(range(i,min(i+7,86)),rd(e,*range(i,min(i+7,86)))))
@@ -52,6 +55,7 @@ v0=rd(e,FL)[0][1]; r=ask(FL,2); ok('demande : jeton, rien de changé',len(r)==6 
 ok('jeton faux refusé (7)',go(FL,2,t^2)[1]==7); ok('… et l\'ancien jeton est annulé',go(FL,2,t)[1]==7 and rd(e,FL)[0][1]==v0)
 t=ask(FL,2)[5]; ok('autre valeur refusée (7)',go(FL,3,t)[1]==7); t=ask(FL,2)[5]; ok('confirmé',go(FL,2,t)==b'\x0d\0' and rd(e,FL)[0][1]==2); ok('jeton à usage unique',go(FL,2,t)[1]==7)
 t=ask(TX,0)[5]; e.run(21000); ok('jeton périmé après 20 s (7)',go(TX,0,t)[1]==7); ok('réglage ordinaire refusé ici (3)',ask(40,1)[1]==3); ok('hors bornes refusé (2)',ask(FL,50)[1]==2)
+t=ask(TX,0)[5]; c=st(e)[1]['canal']-1; ok('TXLock gardé dans le canal',go(TX,0,t)[1]==0 and not e.flash[c*16+12]&0x40 and bytes(e.flash[0x4000+c*16:0x4005+c*16])!=b'\0'*5,c); t=ask(TX,1)[5]; go(TX,1,t); ok('  et remis',e.flash[c*16+12]&0x40)
 t=ask(BC,2050)[5]; ok('BatCal',go(BC,2050,t)[1]==0 and rd(e,BC)[0][1]==2050)
 c=st(e)[1]['canal']-1; t=ask(DC,c)[5]; ok('canal affiché effacé : la radio passe au suivant',go(DC,c,t)[1]==0 and st(e)[1]['canal']-1!=c,st(e)[1]); ok('canal vide : effacement refusé (2)',ask(DC,500)[1]==2)
 t=ask(RS,1)[5]; go(RS,1,t); ok('Reset : la radio redémarre',e.reset); e=Emu(b,e.flash); e.run(5000)
