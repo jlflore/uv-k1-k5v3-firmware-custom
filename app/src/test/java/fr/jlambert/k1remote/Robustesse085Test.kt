@@ -81,6 +81,36 @@ class Robustesse085Test {
         }
     }
 
+    /** Déplacements en chaîne et au hasard : à chaque bloc, tout canal conservé existe encore dans la radio. */
+    @Test fun deplacementsEnChaine() {
+        val rnd = java.util.Random(85)
+        repeat(300) { round ->
+            val img = ByteArray(RadioMemory.SIZE) { 0xFF.toByte() }
+            for (i in 0 until RadioMemory.CHANNELS) { img[0x8000 + i * 2] = 7; img[0x8000 + i * 2 + 1] = 0; for (k in 0 until 16) img[0x4000 + i * 16 + k] = 0 }
+            val base = RadioMemory(img, "", 0L, "")
+            // Peu de cases, voisines : les blocs regroupés mélangent les canaux
+            for (i in 0 until 8) base.setChannel(i, ChannelEdit(name = "C$i", rxHz = 145_000_000L + i * 12_500))
+            val draft = base.copy(); val at = (0 until 8).associateWith { it }.toMutableMap()
+            if (round == 0) { draft.moveChannel(5, 20); at[5] = 20; draft.moveChannel(0, 5); at[0] = 5; draft.setChannel(0, ChannelEdit(name = "NEUF", rxHz = 144_800_000)) }
+            else repeat(10) {
+                val c = rnd.nextInt(8); val to = rnd.nextInt(14)
+                // Vers des cases de plus en plus hautes : pas d'échange en boucle, seul cas sans ordre sûr
+                if (to > at[c]!! && draft.channel(to) == null) { draft.moveChannel(at[c]!!, to); at[c] = to }
+            }
+            val radio = base.copy()
+            for ((off, d) in draft.blocks(base)) {
+                d.copyInto(radio.image, off)
+                for (c in 0 until 8) assertTrue("essai $round, canal $c", (0 until 21).any { radio.channel(it)?.name == "C$c" && radio.channel(it)!!.rxHz == 145_000_000L + c * 12_500 })
+            }
+            assertArrayEquals(draft.image, radio.image)
+        }
+        // Échange en boucle : pas de blocage, résultat exact
+        val m = RadioMemory(ByteArray(RadioMemory.SIZE), "", 0L, ""); for (i in 0 until RadioMemory.CHANNELS) m.deleteChannel(i)
+        m.setChannel(1, ChannelEdit(name = "A", rxHz = 145_000_000)); m.setChannel(2, ChannelEdit(name = "B", rxHz = 146_000_000))
+        val s = m.copy(); s.moveChannel(1, 9); s.moveChannel(2, 1); s.moveChannel(9, 2)
+        val r = m.copy(); for ((o, d) in s.blocks(m)) d.copyInto(r.image, o); assertArrayEquals(s.image, r.image)
+    }
+
     @Test fun decalage() {
         assertEquals(600_000L, RadioMemory.parseShift("0,6")); assertEquals(7_600_000L, RadioMemory.parseShift("7.6"))
         assertNull(RadioMemory.parseShift("")); assertNull(RadioMemory.parseShift("-0,6")); assertNull(RadioMemory.parseShift("abc"))

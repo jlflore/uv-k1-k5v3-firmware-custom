@@ -392,22 +392,46 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
     }
 
     /**
-     * Blocs à écrire dans la radio, dans l'ordre (0.85) : d'abord les cases vides à remplir, ensuite les
-     * canaux modifiés, enfin les canaux effacés. Un envoi interrompu pendant un déplacement laisse donc le
-     * canal à l'un des deux endroits, ou aux deux, même si son ancienne case est réutilisée. (Un échange
-     * complet de deux canaux n'a pas de case libre : la sauvegarde faite avant l'envoi le couvre.)
+     * Blocs à écrire dans la radio, dans l'ordre (0.85). Une case n'est réécrite ou effacée qu'une fois son
+     * ancien canal copié là où il doit aller : un envoi interrompu ne perd donc aucun canal déplacé, même
+     * dans une suite de déplacements. Seul un échange en boucle (1 ⇄ 2) n'a pas d'ordre sûr : la sauvegarde
+     * faite avant l'envoi le couvre.
      */
     fun blocks(base: RadioMemory): List<Pair<Int, ByteArray>> {
-        fun with(from: RadioMemory, take: (Int) -> Boolean) = from.copy().also { m ->
-            for (i in 0 until CHANNELS) if (take(i)) {
-                image.copyInto(m.image, i * 16, i * 16, i * 16 + 16)
-                image.copyInto(m.image, 0x4000 + i * 16, 0x4000 + i * 16, 0x4000 + i * 16 + 16)
-                image.copyInto(m.image, 0x8000 + i * 2, 0x8000 + i * 2, 0x8000 + i * 2 + 2)
-            }
+        fun bytes(m: RadioMemory, i: Int) = m.image.copyOfRange(i * 16, i * 16 + 16) + m.image.copyOfRange(0x4000 + i * 16, 0x4000 + i * 16 + 16)
+        val slots = (0 until CHANNELS).filter { i ->
+            !bytes(this, i).contentEquals(bytes(base, i)) || u16(0x8000 + i * 2) != base.u16(0x8000 + i * 2) }
+        val old = slots.associateWith { bytes(base, it) }
+        val new = slots.associateWith { bytes(this, it) }
+        // Même canal : octets identiques ; ou, s'il a été déplacé puis retouché, même fréquence ou même nom
+        fun same(a: ByteArray, b: ByteArray) = a.contentEquals(b)
+        fun alike(a: ByteArray, b: ByteArray) = (0 until 4).all { a[it] == b[it] } ||
+            (a[16].toInt() != 0 && (16 until 32).all { a[it] == b[it] })
+        val strict = HashMap<Int, List<Int>>(); val loose = HashMap<Int, List<Int>>()
+        for (i in slots) if (base.channel(i) != null && !same(old[i]!!, new[i]!!)) {
+            val others = slots.filter { it != i && channel(it) != null }
+            strict[i] = others.filter { same(old[i]!!, new[it]!!) }
+            if (!alike(old[i]!!, new[i]!!)) loose[i] = others.filter { alike(old[i]!!, new[it]!!) }
         }
-        val filled = with(base) { base.channel(it) == null && channel(it) != null }
-        val changed = with(filled) { channel(it) != null }
-        return filled.diff(base) + changed.diff(filled) + diff(changed)
+        val out = mutableListOf<Pair<Int, ByteArray>>()
+        val left = slots.toMutableSet()
+        var done = base.copy()
+        while (left.isNotEmpty()) {
+            fun free(m: Map<Int, List<Int>>, i: Int) = m[i].orEmpty().none { it in left }
+            // Par vagues : tout ce qui est sûr maintenant part ensemble, en blocs regroupés
+            val wave = left.filter { free(strict, it) && free(loose, it) }
+                .ifEmpty { left.filter { free(strict, it) } }.ifEmpty { listOf(left.first()) }
+            val next = done.copy()
+            for (i in wave) {
+                image.copyInto(next.image, i * 16, i * 16, i * 16 + 16)
+                image.copyInto(next.image, 0x4000 + i * 16, 0x4000 + i * 16, 0x4000 + i * 16 + 16)
+                image.copyInto(next.image, 0x8000 + i * 2, 0x8000 + i * 2, 0x8000 + i * 2 + 2)
+            }
+            out += next.diff(done)
+            done = next
+            left -= wave.toSet()
+        }
+        return out + diff(done)
     }
 
     private fun u8(a: Int) = image[a].toInt() and 0xFF
