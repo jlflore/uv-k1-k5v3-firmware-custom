@@ -264,6 +264,7 @@ static void to_radio_task(void *arg)
                 radio_send(PTT_ON, sizeof PTT_ON, gen, phone);
             }
         }
+        if (s_off_seq != off_done) continue;   // « relâché » arrivé pendant l'envoi : avant la file
         /* Attente courte : le PTT est servi en 10 ms au plus */
         size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(10));
         if (n && gen == s_usb_gen) radio_send(buf, n, gen, phone);

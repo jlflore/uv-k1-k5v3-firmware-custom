@@ -30,7 +30,8 @@ static void vTaskDelay(int t){now+=t*1000; if(steps--<=0)longjmp(stop,1); if(hoo
 static void xSemaphoreTake(int a,int b){} static void xSemaphoreGive(int a){}
 static int s_cdc=1,s_cdc_lock; static volatile bool s_radio=true; static volatile uint32_t s_usb_gen,s_ble_gen,s_tx_bytes,s_drop_to_radio,s_denied;
 static uint8_t out[8192]; static size_t on; static int fail;
-static int cdc_acm_host_data_tx_blocking(int h,const uint8_t*b,size_t n,int t){if(fail){fail--;return 1;}memcpy(out+on,b,n);on+=n;return 0;}
+static void (*during)(void);
+static int cdc_acm_host_data_tx_blocking(int h,const uint8_t*b,size_t n,int t){if(during){void(*d)(void)=during;during=0;d();}if(fail){fail--;return 1;}memcpy(out+on,b,n);on+=n;return 0;}
 static bool prog_open(void){return false;}
 '''+glob+filt+code+r'''
 static int rx(const uint8_t*buf,uint16_t len){int rc=0;
@@ -49,7 +50,9 @@ static int refused;
 static void play(int k){ int t=tot-1-k; if(t<0||t>=(int)strlen(sc))return; char c=sc[t];
  if(c=='H')refused+=rx(H,5)!=0; if(c=='R')rx(R,5); if(c=='P'){rx(R,5);rx(R,5);rx(H,5);} if(c=='k')rx(KA,4); if(c=='B')s_ble_gen++; if(c=='U')s_usb_gen++; if(c=='x')fail=100000; if(c=='o')fail=0; if(c=='1')fail=1; if(c=='n')s_radio=false; if(c=='b')s_radio=true; }
 static void go(const char*x){init(); refused=0; sc=x; tot=strlen(x)+30; hook=play; run(tot);}
+static void rel(void){rx(R,5);rx(KA,4);}
 int main(void){
+ during=rel; go("H"); ok("relache pendant l'envoi d'un maintenu : passe avant la file",is("HRk"));
  go("H");            ok("maintenu transmis",is("H"));
  go("RH");           ok("nouvel appui : relache puis maintenu",is("RH"));
  go("P");            ok("relache et maintenu dans le meme instant : ordre garde",is("RH"));
