@@ -1,6 +1,6 @@
 import sys,zlib;B=sys.argv[1];sys.argv=['x',B,'Z']
 exec(open('tools/k1r_emu/tests.py').read())
-AP=B.replace('/build/Fusion','')+'/archive/apps/v8.0.0/'
+AP=B.replace('/build/Fusion','')+'/archive/apps/v8.0.1/'
 def install(fl,app,slot,first):
     d=open(AP+app,'rb').read(); code=struct.unpack('<I',d[8:12])[0]; flags=struct.unpack('<H',d[18:20])[0]
     asz=struct.unpack('<H',d[60:62])[0]; log=0

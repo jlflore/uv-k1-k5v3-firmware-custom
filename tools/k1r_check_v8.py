@@ -32,7 +32,7 @@ if "MENU_IsUnavailable(id)" not in op01: errors.append("op 0x01 : menus « N/A �
 overlay = (root / "App/apps/app_overlay.c").read_text(encoding="utf-8")
 if "    k1r_app_poll();" not in overlay: errors.append("app_get_key n'appelle plus k1r_app_poll")
 crc = int(re.search(r"K1R_SPECTRUM_CRC\s+0x([0-9A-F]+)u", overlay)[1], 16)
-published = root / "archive/apps/v8.0.0/Spectrum.app"
+published = root / "archive/apps/v8.0.1/Spectrum.app"
 if int.from_bytes(published.read_bytes()[12:16], "little") != crc:
     errors.append("Spectrum.app publiée : empreinte différente, relever à nouveau les décalages K1R_SP_*")
 if errors:

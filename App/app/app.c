@@ -2154,7 +2154,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "35"
+#define K1R_REVISION "36"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2701,6 +2701,33 @@ void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
     K5VIEWER_SendReply(r, sizeof(r));
 }
 
+/* r36 — op 0x0C « couleur de l'écran », UV-K10 Pro seulement (menu SetRGB).
+ *   0C            -> 0C 0 R V B : couleur affichée
+ *   0C R V B m    -> 0C statut  : m = 0 aperçu (perdu à l'extinction), m = 1 enregistrée
+ * Statuts : 0 fait, 1 trame trop courte, 2 couleur noire ou mode inconnu, 5 éditeur SetRGB ouvert sur la
+ * radio, 6 émission en cours. En furtif, la couleur change mais rien ne s'allume. */
+static void K1R_Rgb(const uint8_t *c, uint8_t n)
+{
+    uint8_t r[5] = { 0x0C, 0 };
+    if (n == 1) {
+        BACKLIGHT_GetRGB(&r[2], &r[3], &r[4]);
+        K5VIEWER_SendReply(r, 5);
+        return;
+    }
+    if (n < 5)                                        r[1] = 1;
+    else if (c[4] > 1 || (c[1] | c[2] | c[3]) == 0)   r[1] = 2;
+    else if (gRgbMenuEditorActive)                    r[1] = 5;
+    else if (gCurrentFunction == FUNCTION_TRANSMIT)   r[1] = 6;
+    else {
+        BACKLIGHT_SetRGB(c[1], c[2], c[3]);
+        if (c[4] == 1)
+            SETTINGS_K10SaveRgb(c[1], c[2], c[3]);
+        if (!gK1R_Stealth)
+            BACKLIGHT_TurnOn();                       // pour voir le résultat ; s'éteint comme d'habitude
+    }
+    K5VIEWER_SendReply(r, 2);
+}
+
 static void K1R_RunCommand(void)
 {
     if (k1rCommitAfterApp) {             // réglage reçu pendant une appli externe : enregistré ici
@@ -2873,6 +2900,9 @@ static void K1R_RunCommand(void)
         }
         case 0x09:
             K1R_SendStatus();      // état de la radio, contrat 0x09 v1 (r28)
+            return;
+        case 0x0C:
+            K1R_Rgb(c, n);            // couleur de l'écran (r36, UV-K10 Pro)
             return;
         case 0x0A:
             K1R_ReadSettings(c, n);   // lecture de réglages, contrat 0x0A v2.1 (r32)

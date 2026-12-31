@@ -138,8 +138,14 @@ static void K10_RGB_Set(uint8_t brightness)
 
 // UV-K10 Pro keypad LEDs: separate from the LCD backlight, on PA13. That pin has
 // no timer channel, so they are on or off, as in the stock firmware.
+extern volatile bool gK1R_Stealth;
+
 static void K10_KeypadLed_Set(bool on)
 {
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (gK1R_Stealth)   // furtif complet (K1 Remote) : clavier éteint aussi (r36, éclairage ajouté en v8.0.1)
+        on = false;
+#endif
     if (on)
         GPIO_SetOutputPin(GPIO_PIN_KEYPAD_LED);
     else
@@ -318,8 +324,6 @@ bool BACKLIGHT_IsOn()
 {
     return backlightOn;
 }
-
-extern volatile bool gK1R_Stealth;
 
 static void BACKLIGHT_SetHardwareBrightness(uint8_t brightness)
 {
