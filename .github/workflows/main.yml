@@ -24,7 +24,7 @@ jobs:
     - name: Compile firmware
       run: |
         chmod +x compile-firmware.sh compile-app.sh
-        ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT r34"
+        ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT r35"
 
     - name: Contrôle des positions de menu (firmware compilé et appli)
       run: |

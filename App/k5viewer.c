@@ -172,6 +172,8 @@ enum {
     K5VIEWER_FLAG_FLASHLIGHT = 1 << 3,
 };
 
+extern volatile bool gK1R_Stealth;   // app.c
+
 static uint8_t K5VIEWER_StateFlags(void)
 {
     uint8_t flags = 0;
@@ -181,10 +183,13 @@ static uint8_t K5VIEWER_StateFlags(void)
         flags |= K5VIEWER_FLAG_DEEP_SLEEP;
 #endif
 
-    if (BK4819_IsGpioOutSet(BK4819_GPIO5_PIN1_RED))
+    // K1 Remote (r35) : le témoin d'émission suit l'étage d'émission, pas le voyant rouge, qui reste
+    // éteint en furtif (depuis la r34) et clignote pour d'autres raisons (batterie). Comme sur le K10 Pro.
+    if (BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE))
         flags |= K5VIEWER_FLAG_LED_RED;
 
-    if (BK4819_IsGpioOutSet(BK4819_GPIO6_PIN2_GREEN))
+    // K1 Remote (r35) : en furtif, les voyants restent éteints ; la réception est lue à la source.
+    if (BK4819_IsGpioOutSet(BK4819_GPIO6_PIN2_GREEN) || (gK1R_Stealth && g_SquelchLost))
         flags |= K5VIEWER_FLAG_LED_GREEN;
 
 #ifdef ENABLE_FLASHLIGHT
