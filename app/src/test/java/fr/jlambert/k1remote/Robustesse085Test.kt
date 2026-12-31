@@ -71,6 +71,7 @@ class Robustesse085Test {
             base.setChannel(200, ChannelEdit(name = "SUPPR", rxHz = 146_000_000))
             val want = base.channel(from)!!.raw.toList()
             val draft = base.copy(); draft.moveChannel(from, to); draft.deleteChannel(200)
+            if (from == 99) draft.setChannel(99, ChannelEdit(name = "NOUVEAU", rxHz = 144_800_000))   // ancienne case réutilisée
             val radio = base.copy()
             for ((off, d) in draft.blocks(base)) {
                 d.copyInto(radio.image, off)
@@ -83,6 +84,7 @@ class Robustesse085Test {
     @Test fun decalage() {
         assertEquals(600_000L, RadioMemory.parseShift("0,6")); assertEquals(7_600_000L, RadioMemory.parseShift("7.6"))
         assertNull(RadioMemory.parseShift("")); assertNull(RadioMemory.parseShift("-0,6")); assertNull(RadioMemory.parseShift("abc"))
+        assertNull("sous le pas de la radio", RadioMemory.parseShift("0,000001")); assertEquals(290_000_000L, RadioMemory.parseShift("290"))
     }
 
     @Test fun modeleInconnuEcriture() {

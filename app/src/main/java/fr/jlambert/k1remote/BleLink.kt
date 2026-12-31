@@ -141,13 +141,19 @@ class BleLink(
     private val writeDone = Semaphore(0)
     /** Accusé pas encore arrivé d'une écriture dont l'attente est dépassée (protégé par [writeLock]). */
     private var owed = false
+    private var owedSince = 0L
+
+    private fun late() { owed = true; owedSince = android.os.SystemClock.elapsedRealtime() }
 
     /**
      * Avant une écriture : l'accusé en retard de la précédente doit être arrivé. Sinon il validerait la
-     * suivante à tort (0.85). Toujours rien : la liaison ne suit plus, l'écriture est ratée.
+     * suivante à tort (0.85). Toujours rien : l'écriture est ratée, et après 2 s la liaison est rouverte.
      */
     private fun settled(): Boolean {
-        if (owed && !writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) return false
+        if (owed && !writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) {
+            if (android.os.SystemClock.elapsedRealtime() - owedSince > 2_000) fail("Le boîtier ne répond plus")
+            return false
+        }
         owed = false
         writeDone.drainPermits()
         return true
@@ -297,7 +303,7 @@ class BleLink(
                 }
                 if (!sent) return false
                 // Pas d'accusé de la pile Bluetooth en 300 ms : l'écriture est considérée comme ratée
-                if (!writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) { owed = true; return false }
+                if (!writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) { late(); return false }
                 if (lastWriteStatus != BluetoothGatt.GATT_SUCCESS) return false
                 off += n
             }
@@ -321,7 +327,7 @@ class BleLink(
                 val ok = if (Build.VERSION.SDK_INT >= 33)
                     g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
                 else { c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; c.value = v; g.writeCharacteristic(c) }
-                if (ok && !writeDone.tryAcquire(1, TimeUnit.SECONDS)) owed = true
+                if (ok && !writeDone.tryAcquire(1, TimeUnit.SECONDS)) late()
             }
         }, "k1-ble-led").start()
     }

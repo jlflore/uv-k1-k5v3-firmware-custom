@@ -237,9 +237,9 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             return if (hz in 18_000_000..1_300_000_000) hz else null
         }
 
-        /** Décalage relais en MHz (« 0,6 », « 7,6 ») → Hz ; null si illisible ou hors de 0 à 100 MHz. */
-        fun parseShift(s: String): Long? = s.trim().replace(',', '.').toDoubleOrNull()
-            ?.takeIf { it >= 0.0 && it <= 100.0 }?.let { Math.round(it * 1_000_000) }
+        /** Décalage relais en MHz (« 0,6 », « 7,6 ») → Hz, au pas de 10 Hz de la radio ; null si illisible ou nul. */
+        fun parseShift(s: String): Long? = s.trim().replace(" ", "").replace(',', '.').toDoubleOrNull()
+            ?.takeIf { it > 0.0 && it < 1_000.0 }?.let { Math.round(it * 100_000) * 10 }?.takeIf { it > 0 }
 
         private val MODES = listOf("FM", "AM", "USB", "BYP", "RAW")
         private val POWERS = listOf("USER", "LOW 1", "LOW 2", "LOW 3", "LOW 4", "LOW 5", "MID", "HIGH")
@@ -392,18 +392,22 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
     }
 
     /**
-     * Blocs à écrire dans la radio, dans l'ordre : d'abord les canaux créés, déplacés ou modifiés, ensuite
-     * seulement les canaux effacés (0.85). Un envoi interrompu pendant un déplacement laisse donc le canal
-     * à l'un des deux endroits, ou aux deux, jamais nulle part.
+     * Blocs à écrire dans la radio, dans l'ordre (0.85) : d'abord les cases vides à remplir, ensuite les
+     * canaux modifiés, enfin les canaux effacés. Un envoi interrompu pendant un déplacement laisse donc le
+     * canal à l'un des deux endroits, ou aux deux, même si son ancienne case est réutilisée. (Un échange
+     * complet de deux canaux n'a pas de case libre : la sauvegarde faite avant l'envoi le couvre.)
      */
     fun blocks(base: RadioMemory): List<Pair<Int, ByteArray>> {
-        val mid = copy()
-        for (i in 0 until CHANNELS) if (channel(i) == null && base.channel(i) != null) {
-            base.image.copyInto(mid.image, i * 16, i * 16, i * 16 + 16)
-            base.image.copyInto(mid.image, 0x4000 + i * 16, 0x4000 + i * 16, 0x4000 + i * 16 + 16)
-            base.image.copyInto(mid.image, 0x8000 + i * 2, 0x8000 + i * 2, 0x8000 + i * 2 + 2)
+        fun with(from: RadioMemory, take: (Int) -> Boolean) = from.copy().also { m ->
+            for (i in 0 until CHANNELS) if (take(i)) {
+                image.copyInto(m.image, i * 16, i * 16, i * 16 + 16)
+                image.copyInto(m.image, 0x4000 + i * 16, 0x4000 + i * 16, 0x4000 + i * 16 + 16)
+                image.copyInto(m.image, 0x8000 + i * 2, 0x8000 + i * 2, 0x8000 + i * 2 + 2)
+            }
         }
-        return mid.diff(base) + diff(mid)
+        val filled = with(base) { base.channel(it) == null && channel(it) != null }
+        val changed = with(filled) { channel(it) != null }
+        return filled.diff(base) + changed.diff(filled) + diff(changed)
     }
 
     private fun u8(a: Int) = image[a].toInt() and 0xFF

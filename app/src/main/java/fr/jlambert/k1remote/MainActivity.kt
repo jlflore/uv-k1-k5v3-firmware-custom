@@ -276,6 +276,7 @@ class MainActivity : Activity() {
                 tries++
                 if (cdc !== c || gen != linkGen) return@run
                 if (r != null && r.size >= 5 && r[0].toInt() == 4 && r[2] == 'K'.code.toByte()) {
+                    radioModel = RadioModel.of(r)      // avant « direct » : aucune écriture sans modèle connu
                     direct = true
                     Journal.add("Radio reconnue : Fusion PTT " + (if (r.size > 7) String(r, 7, r.size - 7) else "") +
                         (RadioModel.of(r)?.let { " · " + it.label } ?: ""))
@@ -291,7 +292,6 @@ class MainActivity : Activity() {
                     startWatcher(c)
                     // Protocole 2 : modèle et version du firmware
                     val model = RadioModel.of(r)
-                    radioModel = model
                     val ver = if (r.size > 7) String(r, 7, r.size - 7) else ""
                     fwRevision = Regex("""r(\d+)""").find(ver)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
@@ -449,12 +449,12 @@ class MainActivity : Activity() {
      *  5. enregistre l'état final (« Après écriture ») et renvoie ce fichier.
      * Hors du fil principal.
      */
-    private fun writeRadioMemory(c: RadioLink, base: RadioMemory, draft: RadioMemory,
+    private fun writeRadioMemory(c: RadioLink, gen: Int, base: RadioMemory, draft: RadioMemory,
                                  cancelled: () -> Boolean, step: (String, Int) -> Unit,
                                  /** Passage atomique à l'écriture ; faux = annulation demandée juste avant (revue 0.76). */
                                  beginWriting: () -> Boolean = { !cancelled() }): File {
         val blocks = draft.blocks(base)
-        val gen = linkGen                           // une autre radio derrière le même boîtier : on s'arrête (0.85)
+        // [gen] : une autre radio derrière le même boîtier depuis la demande, et on s'arrête (0.85)
         if (blocks.isEmpty()) error("Aucune modification à envoyer")
         if (c is BleLink) {
             c.requestProgramming(true)
@@ -566,6 +566,7 @@ class MainActivity : Activity() {
             Sheet.message(act, title, msg, onClose = then)
         }
         val c = cdc
+        val gen = linkGen
         if (c == null || !direct || (c is BleLink && !relayRadio)) {
             info("Radio non connectée", "Connectez la radio (firmware Fusion PTT) à l'appli, puis renvoyez les modifications. " +
                 "Elles restent dans l'écran « Mes canaux » tant que vous ne le quittez pas.") { done(false, null) }
@@ -595,7 +596,7 @@ class MainActivity : Activity() {
         }.show()
         Thread {
             try {
-                val f = writeRadioMemory(c, base, draft, { state.get() == 2 }, { msg, pct ->
+                val f = writeRadioMemory(c, gen, base, draft, { state.get() == 2 }, { msg, pct ->
                     ui.post {
                         if (!alive()) return@post
                         sheet.update(msg, pct)
@@ -1813,14 +1814,13 @@ class MainActivity : Activity() {
     }
 
     private fun disconnect(msg: String?) {
-        val talking = ptt.asking
         ptt.cut(PttController.Stop.LINK_LOST)
         CallLog.rxEnd(); CallLog.txEnd()
         ui.removeCallbacks(keepAlive)
-        // 0.85 : « relâché » vient d'être mis en file ; la liaison se ferme après lui, sur le même fil
-        // (sauf si la liaison est déjà morte, ses essais échouent alors tout de suite)
+        // 0.85 : la liaison se ferme sur le fil du PTT, donc après tout « relâché » encore en file
+        // (doigt levé ou appli quittée juste avant). Leurs essais sont comptés : l'attente est bornée.
         cdc?.let { old ->
-            if (!talking || runCatching { pttExec.execute { runCatching { old.close() } } }.isFailure) old.close()
+            if (runCatching { pttExec.execute { runCatching { old.close() } } }.isFailure) old.close()
         }
         cdc = null
         pendingBle?.close()
