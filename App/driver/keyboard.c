@@ -1,3 +1,5 @@
+#include <string.h>
+#include "scheduler.h"
 /* Copyright 2025 muzkr https://github.com/muzkr
  * Copyright 2023 Manuel Jinger
  * Copyright 2023 Dual Tachyon
@@ -43,6 +45,14 @@ bool       gWasFKeyPressed  = false;
 #define SERIAL_KEY_TYPE         0x03
 #define SERIAL_KEY_TYPE_LONG    0x04
 #define SERIAL_GPS_TYPE         0x07
+// K1 Remote — PTT à distance : AA 55 06 v (v ^ 0xA5), v = 1 maintenu, 0 relâché.
+// Le téléphone répète « maintenu » toutes les 200 ms ; sans nouvelle pendant
+// REMOTE_PTT_IDLE_10MS, ou au bout de REMOTE_PTT_MAX_10MS, l'émission s'arrête.
+#define SERIAL_PTT_TYPE         0x06
+// K1 Remote — commande directe : AA 55 08 len data[len] chk, chk = 08 ^ len ^ data…
+#define SERIAL_CMD_TYPE         0x08
+#define REMOTE_PTT_IDLE_10MS    90      // 0,9 s
+#define REMOTE_PTT_MAX_10MS     3000    // 30 s
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER
 #define SERIAL_FEATURE_TYPE     0x05
 #endif
@@ -52,17 +62,124 @@ volatile KEY_Code_t gKeyFromSerial      = KEY_INVALID;
 volatile uint8_t    gSerialViewerFeatures = 0;
 #endif
 static   uint8_t    gSerialKeyHoldCount = 0;
+volatile bool       gRemotePttActive    = false;
+static volatile uint16_t gRemotePttIdle = 0;
+static volatile uint8_t  gSerialQuiet10ms = 0;
+static uint8_t           gCmdBuf[9];
+static volatile uint8_t  gCmdLen = 0;        // > 0 : commande prête
+
+bool KEYBOARD_SerialQuiet(void) { return gSerialQuiet10ms > 0 || gKeyFromSerial != KEY_INVALID; }
+
+bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len)
+{
+    if (!gCmdLen) return false;
+    *len = gCmdLen;
+    memcpy(buf, gCmdBuf, gCmdLen);
+    gCmdLen = 0;
+    return true;
+}
+static volatile uint16_t gRemotePttHeld = 0;
+// Après les 30 s maximum, une perte de liaison ou un changement de contexte, les « maintenu »
+// suivants sont ignorés jusqu'à un relâchement explicite.
+static volatile bool gRemotePttExpired = false;
+static volatile bool gRemotePttBlocked = false;   // appli externe autre que le spectre
+// Après un démarrage, un silence de la liaison ou une appli externe : un « maintenu » reçu dans la
+// demi-seconde vient d'un appui déjà en cours (le téléphone répète toutes les 200 ms), pas d'un nouveau.
+#define REMOTE_PTT_SETTLE_10MS  50
+#define REMOTE_LINK_SILENT_10MS 300u
+static volatile uint8_t gRemotePttSettle = REMOTE_PTT_SETTLE_10MS;
+static uint32_t gSerialLastByte = 0;
+static bool gSerialSeen = false;                  // premier octet reçu depuis le démarrage
+static bool gTxByRemote = false;                  // émission en cours demandée par le téléphone
+static volatile bool gTxRemoteLost = false;       // son autorisation a expiré : mémorisé jusqu'à l'émission suivante
+
+// Appelé au début de chaque émission par PTT (app.c)
+void KEYBOARD_RemoteTxStart(void)
+{
+    gTxRemoteLost = false;
+    gTxByRemote   = gRemotePttActive && GPIO_IsInputPinSet(GPIO_PIN_PTT);
+}
+
+// Vrai si l'émission en cours, demandée par le téléphone, a perdu son autorisation (30 s, liaison
+// perdue) : ni code DTMF ni tonalité de fin ne doivent alors la prolonger.
+bool KEYBOARD_RemoteTxExpired(void)
+{
+    return gTxByRemote && (gTxRemoteLost || gRemotePttExpired);
+}
+
+// Vrai si le téléphone ne demande plus l'émission (relâché ou expiré) : interrompt le code de début.
+bool KEYBOARD_RemoteTxReleased(void)
+{
+    return gTxByRemote && !gRemotePttActive;
+}
+
+void KEYBOARD_RemotePttTick10ms(void)
+{
+    if (gSerialQuiet10ms) gSerialQuiet10ms--;
+    if (gRemotePttSettle) gRemotePttSettle--;
+    if (!gRemotePttActive)
+        return;
+    // En mode « une pression » (SetPTT), app.c traite quand même le PTT à distance
+    // en « maintenir pour émettre ».
+    // r34 : durée maximale atteinte OU plus de nouvelles du téléphone, même règle : il faut un
+    // relâchement puis un nouvel appui. Un « maintenu » arrivé en retard ne relance rien.
+    if (++gRemotePttHeld > REMOTE_PTT_MAX_10MS || ++gRemotePttIdle > REMOTE_PTT_IDLE_10MS)
+    {
+        gRemotePttActive  = false;
+        gRemotePttExpired = true;
+    }
+}
+
+// La transition est indivisible vis-à-vis de SysTick, qui peut expirer le PTT à tout moment.
+static void KEYBOARD_RemotePtt(uint8_t v)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    if (v != 1) {
+        if (gRemotePttExpired)
+            gTxRemoteLost = true;      // un relâché tardif ne rend pas l'autorisation à l'émission en cours
+        gRemotePttActive  = false;
+        gRemotePttExpired = false;
+        gRemotePttSettle  = 0;         // relâchement explicite : l'appui suivant est forcément nouveau
+    } else if (gRemotePttBlocked || (gRemotePttSettle && !gRemotePttActive)) {
+        gRemotePttActive  = false;
+        gRemotePttExpired = true;
+    } else if (!gRemotePttExpired) {
+        if (!gRemotePttActive)
+            gRemotePttHeld = 0;
+        gRemotePttIdle   = 0;
+        gRemotePttActive = true;
+    }
+    __set_PRIMASK(primask);
+}
+
+// Entrée ou sortie d'une appli externe : un PTT tenu ne passe jamais d'un écran à l'autre.
+void KEYBOARD_RemotePttContext(bool blocked)
+{
+    const uint32_t primask = __get_PRIMASK();
+    __disable_irq();
+    gRemotePttBlocked = blocked;
+    gRemotePttSettle  = REMOTE_PTT_SETTLE_10MS;
+    if (gRemotePttActive) {
+        gRemotePttActive  = false;
+        gRemotePttExpired = true;
+    }
+    __set_PRIMASK(primask);
+}
 static   uint8_t    gSerialKeyLong      = 0;  // 0 = short press, 1 = long press
 
 // Inject a short or long press from serial (UART or VCP).
 // KEY_PTT is explicitly blocked — PTT release cannot be guaranteed over serial.
-static inline void KEYBOARD_InjectKey(uint8_t keyCode, bool keyLong)
+static inline bool KEYBOARD_InjectKey(uint8_t keyCode, bool keyLong)
 {
     if (keyCode < KEY_INVALID && keyCode != KEY_PTT) {
         gKeyFromSerial      = (KEY_Code_t)keyCode;
+        gSerialQuiet10ms    = 120;     // touche du téléphone : pas de bip (appui et relâchement)
         gSerialKeyHoldCount = 0;
         gSerialKeyLong      = keyLong;
+        return true;
     }
+    return false;
 }
 
 static int32_t KEYBOARD_ReadI32Le(const uint8_t *bytes)
@@ -82,6 +199,14 @@ void KEYBOARD_ResetProtocolParser(ParseState_t *state)
 
 bool KEYBOARD_ProcessProtocolByte(ParseState_t *state, uint8_t b)
 {
+    {
+        const uint32_t now = SCHEDULER_GetTick10ms();
+        if (!gSerialSeen || now - gSerialLastByte > REMOTE_LINK_SILENT_10MS)
+            gRemotePttSettle = REMOTE_PTT_SETTLE_10MS;     // la liaison (re)commence
+        gSerialLastByte = now;
+        gSerialSeen     = true;
+    }
+
     bool connected = false;
 
     switch (state->state)
@@ -135,6 +260,10 @@ bool KEYBOARD_ProcessProtocolByte(ParseState_t *state, uint8_t b)
                 state->state = STATE_KEY_3;
             } else if (b == SERIAL_KEY_TYPE_LONG) {
                 state->state = STATE_KEY_3L;
+            } else if (b == SERIAL_CMD_TYPE) {
+                state->state = STATE_CMD_LEN;
+            } else if (b == SERIAL_PTT_TYPE) {
+                state->state = STATE_PTT_1;
             } else if (b == SERIAL_GPS_TYPE) {
                 state->state = STATE_GPS;
                 state->payload_pos = 0;
@@ -145,10 +274,50 @@ bool KEYBOARD_ProcessProtocolByte(ParseState_t *state, uint8_t b)
             
         case STATE_KEY_3:
         case STATE_KEY_3L:
-            KEYBOARD_InjectKey(b, state->state == STATE_KEY_3L);
-            connected = true;
+            // Seule une touche acceptée compte comme activité de l'appli
+            connected = KEYBOARD_InjectKey(b, state->state == STATE_KEY_3L);
             state->state = STATE_IDLE;
             break;
+
+        case STATE_PTT_1:
+            state->payload[0] = b;
+            state->state = STATE_PTT_2;
+            break;
+
+        case STATE_PTT_2:
+            if (b == (uint8_t)(state->payload[0] ^ 0xA5u) && state->payload[0] <= 1u) {
+                KEYBOARD_RemotePtt(state->payload[0]);
+                connected = true;
+            } else {
+                gRemotePttActive = false;       // trame douteuse : sécurité d'abord
+            }
+            KEYBOARD_ResetProtocolParser(state);
+            break;
+
+        case STATE_CMD_LEN:
+            if (b == 0 || b > sizeof(state->payload)) { KEYBOARD_ResetProtocolParser(state); break; }
+            state->payload_pos = 0;
+            state->payload[sizeof(state->payload) - 1u] = b;   // longueur gardée à la fin
+            state->len = b;
+            state->state = STATE_CMD_DATA;
+            break;
+
+        case STATE_CMD_DATA:
+            state->payload[state->payload_pos++] = b;
+            if (state->payload_pos >= state->len) state->state = STATE_CMD_CHK;
+            break;
+
+        case STATE_CMD_CHK: {
+            uint8_t chk = SERIAL_CMD_TYPE ^ state->len;
+            for (uint8_t i = 0; i < state->len; i++) chk ^= state->payload[i];
+            if (chk == b && gCmdLen == 0) {
+                memcpy(gCmdBuf, state->payload, state->len);
+                gCmdLen = state->len;
+                connected = true;
+            }
+            KEYBOARD_ResetProtocolParser(state);
+            break;
+        }
 
         case STATE_GPS:
             state->payload[state->payload_pos++] = b;
@@ -283,6 +452,13 @@ KEY_Code_t KEYBOARD_Poll(void)
     }
 #endif
 
+    return KEYBOARD_PollHardware();
+}
+
+// Clavier physique seul (K1 Remote : la sortie de secours du furtif profond ne doit
+// pas pouvoir être masquée par des touches envoyées par le téléphone).
+KEY_Code_t KEYBOARD_PollHardware(void)
+{
     KEY_Code_t Key = KEY_INVALID;
 
     // Scan all 5 columns - never break early to avoid GPIO state issues

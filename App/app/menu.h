@@ -37,6 +37,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax);
  * value and the N/A badge, but not editable. */
 bool MENU_IsUnavailable(uint8_t menu_id);
 void MENU_AcceptSetting(void);
+void MENU_AcceptSettingId(uint8_t menu_id);
 void MENU_ShowCurrentSetting(void);
 void MENU_StartCssScan(void);
 void MENU_CssScanFound(void);

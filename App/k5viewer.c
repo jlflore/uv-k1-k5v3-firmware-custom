@@ -67,6 +67,7 @@ static uint16_t previousHash[K5VIEWER_GROUP_COUNT];
 static uint8_t previousStateFlags = 0xFF;
 static uint8_t forcedGroup = 0;
 static uint8_t keepAlive = 3;
+void K1R_LinkAlive(void);   // app.c : la liaison avec l'appli est vivante
 static bool hasConnectionPing = false;
 static bool wasConnected = false;
 static int32_t gpsLatitudeCas;
@@ -138,6 +139,7 @@ void K5VIEWER_ParseInput(void)
 #ifdef ENABLE_UART
     if (UART_IsCableConnected()) {
         keepAlive = 15;
+        K1R_LinkAlive();
         hasConnectionPing = true;
         gUSB_K5ViewerEnabled = false;
         return;
@@ -147,6 +149,7 @@ void K5VIEWER_ParseInput(void)
 #ifdef ENABLE_USB
     if (VCP_K5ViewerPing()) {
         keepAlive = 15;
+        K1R_LinkAlive();
         hasConnectionPing = true;
         gUSB_K5ViewerEnabled = true;
     }
@@ -256,6 +259,27 @@ static void K5VIEWER_SendRfLogHistory(void)
     K5VIEWER_SendRfLogFrameEnd();
 }
 #endif
+
+static void K5VIEWER_Send(const uint8_t *buf, uint16_t len);
+
+// K1 Remote : l'appli vient de se (re)connecter et a effacé son image : renvoyer
+// l'écran entier à la prochaine mise à jour (sinon la radio, qui se croit toujours
+// connectée, ne renvoie qu'un morceau d'écran par mise à jour : affichage ligne à ligne).
+void K5VIEWER_ForceFullFrame(void)
+{
+    wasConnected = false;
+}
+
+void K5VIEWER_SendReply(const uint8_t *data, uint8_t len)
+{
+    if (!hasConnectionPing)
+        return;
+    uint8_t header[5] = { 0xAA, 0x55, 0x09, 0x00, len };
+    K5VIEWER_Send(header, 5);
+    K5VIEWER_Send(data, len);
+    uint8_t end = 0x0A;
+    K5VIEWER_Send(&end, 1);
+}
 
 bool K5VIEWER_HasPendingStateChange(void)
 {
@@ -370,6 +394,8 @@ void K5VIEWER_Update(bool force)
 
     // Skip transmission if a key is currently pressed
     // UART_Send is blocking - would freeze the main loop and lose keypresses
+    // K1 Remote r5 : retour au comportement d'Armel. Envoyer l'écran pendant que le
+    // PTT est maintenu bloquait la boucle principale pendant l'émission.
     if (gKeyReading0 != KEY_INVALID)
         return;
 

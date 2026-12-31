@@ -36,6 +36,7 @@
 #include "driver/bk4819.h"
 #include "driver/py25q16.h"
 #include "driver/gpio.h"
+#include "driver/keyboard.h"
 #include "driver/system.h"
 #include "frequencies.h"
 #include "functions.h"
@@ -316,6 +317,7 @@ void RADIO_InitInfo(VFO_Info_t *pInfo, const uint16_t ChannelSave, const uint32_
     pInfo->CHANNEL_SAVE             = ChannelSave;
     pInfo->FrequencyReverse         = false;
     pInfo->TX_LOCK                  = true;
+    pInfo->RX_ONLY                  = false;
     pInfo->OUTPUT_POWER             = OUTPUT_POWER_LOW1;
     pInfo->freq_config_RX.Frequency = Frequency;
     pInfo->freq_config_TX.Frequency = Frequency;
@@ -470,13 +472,16 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
         RADIO_ValidateAndSetCode(&pVfo->freq_config_RX, data[0]);
         RADIO_ValidateAndSetCode(&pVfo->freq_config_TX, data[1]);
 
-        if (data[4] == 0xFF)
+        // K1 Remote (r34) : 0xFF est aussi une valeur valable (écoute seule + cinq autres options).
+        // Un enregistrement écrit n'a jamais 0xFF à l'octet suivant : c'est lui qui dit « effacé ».
+        if (data[4] == 0xFF && data[5] == 0xFF)
         {
             pVfo->FrequencyReverse  = false;
             pVfo->CHANNEL_BANDWIDTH = BK4819_FILTER_BW_WIDE;
             pVfo->OUTPUT_POWER      = OUTPUT_POWER_LOW1;
             pVfo->BUSY_CHANNEL_LOCK = false;
             pVfo->TX_LOCK = true;
+            pVfo->RX_ONLY = false;
         }
         else
         {
@@ -486,6 +491,7 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
             pVfo->OUTPUT_POWER      =   ((d4 >> 2) & 7u);
             pVfo->BUSY_CHANNEL_LOCK = !!((d4 >> 5) & 1u);
             pVfo->TX_LOCK           = !!((d4 >> 6) & 1u);
+            pVfo->RX_ONLY           = !!((d4 >> 7) & 1u);
         }
 
         if (data[5] == 0xFF)
@@ -1131,6 +1137,10 @@ void RADIO_SetupRegisters(bool switchToForeground)
  * re-locks the PLL and keys the PA itself. */
 static void RADIO_SetTxParametersEx(bool fm)
 {
+    // K1 Remote (r34) : dernier barrage, commun à la radio et aux applis externes
+    if (gCurrentVfo->RX_ONLY)
+        return;
+
     BK4819_FilterBandwidth_t Bandwidth = gCurrentVfo->CHANNEL_BANDWIDTH;
 
     #ifdef ENABLE_FEAT_F4HWN_NARROWER
@@ -1393,11 +1403,11 @@ void RADIO_PrepareTX(void)
 
     RADIO_SelectCurrentVfo();
 
-    if(TX_freq_check(gCurrentVfo->pTX->Frequency) != 0
+    if(gCurrentVfo->RX_ONLY || (TX_freq_check(gCurrentVfo->pTX->Frequency) != 0
 #ifdef ENABLE_FEAT_F4HWN
         && gCurrentVfo->TX_LOCK == true
 #endif
-    ){
+    )){
         // TX frequency not allowed
         State = VFO_STATE_TX_DISABLE;
         gVfoConfigureMode = VFO_CONFIGURE;
@@ -1527,6 +1537,13 @@ void RADIO_SendEndOfTransmission(void)
         }
     #endif
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    // K1 Remote (r34) : autorisation du téléphone perdue, on coupe sans roger ni code de fin
+    if (KEYBOARD_RemoteTxExpired()) {
+        RADIO_SetupRegisters(false);
+        return;
+    }
+#endif
     BK4819_PlayRoger(Bandwidth);
     DTMF_SendEndOfTransmission();
 

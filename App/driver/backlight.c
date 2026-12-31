@@ -307,8 +307,14 @@ bool BACKLIGHT_IsOn()
     return backlightOn;
 }
 
+extern volatile bool gK1R_Stealth;
+
 static void BACKLIGHT_SetHardwareBrightness(uint8_t brightness)
 {
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (gK1R_Stealth)   // furtif complet (K1 Remote) : aucun éclairage
+        brightness = 0;
+#endif
     K10_RGB_Set(brightness);
 }
 

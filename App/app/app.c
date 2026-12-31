@@ -72,6 +72,7 @@
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
+#include "app/k1r_upcode.h"
 
 #if defined(ENABLE_OVERLAY)
     #include "sram-overlay.h"
@@ -90,6 +91,8 @@
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
+void K1R_DtmfChar(char c);   // K1R : code DTMF reçu, transmis à l'appli (r26)
+
 static void FullWatchPromoteCurrentBackground(void);
 #endif
 
@@ -1193,6 +1196,9 @@ static void CheckRadioInterrupts(void)
             const char c = DTMF_GetCharacter(BK4819_GetDTMF_5TONE_Code()); // save the RX'ed DTMF character
             if (c != 0xff) {
                 if (gCurrentFunction != FUNCTION_TRANSMIT) {
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+                    K1R_DtmfChar(c);
+#endif
                     if (gSetting_live_DTMF_decoder) {
                         size_t len = strlen(gDTMF_RX_live);
                         if (len >= sizeof(gDTMF_RX_live) - 1) { // make room
@@ -1909,6 +1915,11 @@ void StopTransmitting(void) {
 }
 
 // called every 10ms
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+void K1R_TxLoopAlive(void);     // scheduler.c
+void K1R_SetStealth(bool on);   // plus bas (furtif profond K1 Remote)
+#endif
+
 void CheckKeys(void)
 {
 #ifdef ENABLE_DTMF_CALLING
@@ -1932,8 +1943,24 @@ void CheckKeys(void)
     const bool isPressed = !GPIO_CheckBit(&GPIOC->DATA, GPIOC_PIN_PTT) && !serialConfigInProgress;
 #endif
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    // K1 Remote : le PTT à distance fonctionne toujours en « maintenir pour émettre »,
+    // même si la radio est en PTT « une pression » (SetPTT ou touche latérale PTT).
+    static bool remoteClassic = false;
+    if (gRemotePttActive && !remoteClassic) {
+        remoteClassic = true;
+        gPttOnePushCounter = 0;
+    } else if (remoteClassic && !gRemotePttActive && !gPttIsPressed) {
+        remoteClassic = false;
+    }
+#endif
+
 #ifdef ENABLE_FEAT_F4HWN
-    if (gSetting_set_ptt_session)
+    if (gSetting_set_ptt_session
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+        && !remoteClassic
+#endif
+       )
     {
         if (serialConfigInProgress)
         {
@@ -1957,6 +1984,9 @@ void CheckKeys(void)
                     boot_counter_10ms   = 0;
                     gPttIsPressed       = true;
                     gPttOnePushCounter = 1;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+                    KEYBOARD_RemoteTxStart();
+#endif
                     ProcessKey(KEY_PTT, true, false);
                 } 
                 else if (gPttOnePushCounter == 3)
@@ -1996,6 +2026,9 @@ void CheckKeys(void)
                 boot_counter_10ms   = 0;
                 gPttDebounceCounter = 0;
                 gPttIsPressed       = true;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+                KEYBOARD_RemoteTxStart();
+#endif
                 ProcessKey(KEY_PTT, true, false);
             }
         }
@@ -2014,6 +2047,27 @@ void CheckKeys(void)
     // after which the TX key path would swallow (notably) a short MENU press.
     if (Key != KEY_INVALID)
         VoxSuspendForUserInput();
+#endif
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    // Sortie de secours du furtif profond, sans téléphone : une touche physique (hors PTT)
+    // maintenue 2 s rallume l'afficheur. Une touche envoyée par l'appli ne dure jamais
+    // plus de 0,4 s : seul un appui réel peut déclencher cette sortie.
+    {
+        // Touche dédiée : EXIT, lue sur le clavier physique (les touches du téléphone ne peuvent
+        // ni la masquer ni la simuler). En furtif profond, EXIT physique ne fait rien d'autre :
+        // on la retire du traitement normal pour ne déclencher aucune autre fonction.
+        static uint16_t stealthHold_10ms = 0;
+        if (gK1R_Stealth && KEYBOARD_PollHardware() == KEY_EXIT) {
+            if (gKeyFromSerial == KEY_INVALID)
+                Key = KEY_INVALID;
+            if (++stealthHold_10ms >= 200) {
+                stealthHold_10ms = 0;
+                K1R_SetStealth(false);
+            }
+        } else {
+            stealthHold_10ms = 0;
+        }
+    }
 #endif
 
     if (Key != KEY_INVALID) // any key pressed
@@ -2079,9 +2133,803 @@ void CheckKeys(void)
     }
 }
 
+// Furtif complet K1 Remote (lu aussi par st7565.c et bk4819.c, d'où une définition hors option)
+volatile bool gK1R_Stealth = false;
+
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+// =====================================================================
+// K1 Remote — commandes directes envoyées par le téléphone
+//   01 n lo hi : réglage n° n du menu (liste « All ») = valeur (lo | hi << 8)
+//   02 f0 f1 f2 f3 : fréquence de la ligne active, en pas de 10 Hz (mode fréquence)
+//   03 c… : code DTMF « UP » (menu 45 UPCode), 1 à 8 caractères 0-9 A-D * #
+//   04 : présence (réponse « K1R » + version)
+// Réponse : AA 55 09 00 len [op, état, …] 0A ; état 0 = fait.
+// =====================================================================
+#include "app/menu.h"
+#include "k5viewer.h"
+#include "driver/py25q16.h"
+#include "fw_assets.h"
+#include "ui/menu.h"
+
+// Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
+// r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
+#ifndef K1R_REVISION
+#define K1R_REVISION "34"
+#endif
+
+// Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
+// ProcessKey() après chaque touche (étiquette Skip). Sans cela, le réglage restait
+// en attente jusqu'à la touche suivante : un passage A/B l'appliquait alors à
+// l'autre ligne et la ligne réglée revenait à son ancien état.
+extern volatile uint16_t gK1R_LastCmdId;
+extern volatile uint8_t  gK1R_LastCmdPort;
+
+// Furtif complet (op 07) : afficheur LCD éteint et voyants coupés. L'image continue d'être
+// calculée et envoyée à l'appli. Sécurité : sans nouvelles de l'appli pendant 6 s, l'afficheur
+// se rallume tout seul (une radio sans aucun affichage et sans téléphone serait inutilisable).
+// r34 : échéance absolue, pour rester juste même si l'on est appelé rarement (applis externes).
+#define K1R_LINK_LOST_10MS 600u
+static uint32_t gK1R_LinkTick = 0;
+
+void K1R_LinkAlive(void)
+{
+    gK1R_LinkTick = SCHEDULER_GetTick10ms();
+}
+
+static void K1R_StealthTick(void)
+{
+    if (gK1R_Stealth && SCHEDULER_GetTick10ms() - gK1R_LinkTick >= K1R_LINK_LOST_10MS)
+        K1R_SetStealth(false);   // liaison perdue : l'afficheur revient
+}
+
+// Pendant une appli externe, à chaque lecture de touche, même si l'appli s'est réservé le port série
+// (le téléphone ne peut alors plus donner signe de vie : l'afficheur revient au bout de 6 s).
+// EXIT physique maintenu 2 s rallume aussi l'afficheur, comme sur l'écran principal.
+void K1R_OverlayStealthTick(void)
+{
+    static uint32_t exitSince = 0;
+    static bool     exitDown  = false;
+    if (!gK1R_Stealth) {
+        exitDown = false;
+        return;
+    }
+    K1R_StealthTick();
+    if (KEYBOARD_PollHardware() != KEY_EXIT) {
+        exitDown = false;
+    } else if (!exitDown) {
+        exitDown  = true;
+        exitSince = SCHEDULER_GetTick10ms();
+    } else if (gK1R_Stealth && SCHEDULER_GetTick10ms() - exitSince >= 200u) {
+        K1R_SetStealth(false);
+    }
+}
+
+// Appelé toutes les 500 ms (boucle principale, et aussi depuis le spectre)
+/* Code DTMF reçu (identifiant de l'appelant) : capté quels que soient l'écran affiché, le
+ * verrou du clavier, la double veille, le furtif ou le réglage D Live, puis envoyé à l'appli
+ * une seconde après le dernier caractère : AA 55 09 00 len [08 00 n code…] 0A. */
+static char    k1rDtmf[12];
+static uint8_t k1rDtmfLen = 0;
+static uint8_t k1rDtmfIdle = 0;
+
+void K1R_DtmfChar(char c)
+{
+    if (k1rDtmfLen < sizeof(k1rDtmf)) k1rDtmf[k1rDtmfLen++] = c;
+    k1rDtmfIdle = 0;
+}
+
+void K1R_Tick500ms(void)
+{
+    if (k1rDtmfLen > 0 && ++k1rDtmfIdle >= 2) {
+        uint8_t d[3 + sizeof(k1rDtmf)] = { 0x08, 0, k1rDtmfLen };
+        for (uint8_t i = 0; i < k1rDtmfLen; i++) d[3 + i] = (uint8_t)k1rDtmf[i];
+        K5VIEWER_SendReply(d, (uint8_t)(3 + k1rDtmfLen));
+        k1rDtmfLen = 0;
+    }
+    K1R_StealthTick();
+}
+
+void K1R_SetStealth(bool on)
+{
+    gK1R_Stealth = on;
+    if (on) {
+        BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, false);
+        BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN, false);
+        BACKLIGHT_TurnOff();         // matériel forcé à 0 tant que le furtif dure
+        K1R_LinkAlive();
+    } else {
+        // Voyants recalculés selon l'état réel (et non l'ancien état) : rouge en émission,
+        // vert si le squelch est ouvert ; éclairage normal rétabli
+        BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, gCurrentFunction == FUNCTION_TRANSMIT);
+        BK4819_ToggleGpioOut(BK4819_GPIO6_PIN2_GREEN, g_SquelchLost);   // même règle que l'interruption squelch
+        BACKLIGHT_TurnOn();
+    }
+    ST7565_ApplyDisplayOnOff();
+}
+
+static void K1R_Commit(void)
+{
+    if (gRequestSaveSettings) {
+        SETTINGS_SaveSettings();
+        gRequestSaveSettings = false;
+        gUpdateStatus        = true;
+    }
+
+    if (gRequestSaveVFO) {
+        gRequestSaveVFO = false;
+        SETTINGS_SaveVfoIndices();
+    }
+
+    if (gRequestSaveChannel > 0) {
+        SETTINGS_SaveChannel(gTxVfo->CHANNEL_SAVE, gEeprom.TX_VFO, gTxVfo, gRequestSaveChannel);
+        if (!SCANNER_IsScanning() && gVfoConfigureMode == VFO_CONFIGURE_NONE)
+            gVfoConfigureMode = VFO_CONFIGURE;
+        gRequestSaveChannel = 0;
+    }
+
+    if (gVfoConfigureMode != VFO_CONFIGURE_NONE) {
+        if (gFlagResetVfos) {
+            RADIO_ConfigureChannel(0, gVfoConfigureMode);
+            RADIO_ConfigureChannel(1, gVfoConfigureMode);
+        }
+        else
+            RADIO_ConfigureChannel(gEeprom.TX_VFO, gVfoConfigureMode);
+
+        gFlagReconfigureVfos = true;
+        gVfoConfigureMode    = VFO_CONFIGURE_NONE;
+        gFlagResetVfos       = false;
+    }
+
+    if (gFlagReconfigureVfos) {
+#ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
+        APP_FullWatchReset();
+#endif
+        RADIO_SelectVfos();
+        RADIO_SetupRegisters(true);
+        gVFO_RSSI_bar_level[0] = 0;
+        gVFO_RSSI_bar_level[1] = 0;
+        gFlagReconfigureVfos   = false;
+    }
+
+    gUpdateDisplay = true;
+}
+
+/* =====================================================================
+ *  K1R r28 : commande 0x09 « état de la radio », format v1 (32 octets).
+ *  Contrat figé le 23 novembre 2026 (projet Radios, contrat-etat-radio-0x09-v1).
+ *  Lecture seule. Toutes les valeurs sont traduites vers les énumérations du protocole :
+ *  l'appli ne dépend jamais des valeurs internes de F4HWN. Valeur inconnue : 0xFF (octet),
+ *  0xFFFF (16 bits), 0xFFFFFFFF (32 bits). Exécuté dans la boucle principale, comme toute
+ *  modification de l'état radio : l'instantané est cohérent sans verrou.
+ * ===================================================================== */
+static void K1R_StatusLine(uint8_t *o, uint8_t i)
+{
+    const VFO_Info_t *v = &gEeprom.VfoInfo[i];
+    const uint16_t ch = gEeprom.ScreenChannel[i];
+    uint16_t num = 0xFFFF;
+    uint8_t kind;
+    if (IS_MR_CHANNEL(ch))        { kind = 0; num = (uint16_t)(ch - MR_CHANNEL_FIRST + 1); }
+    else if (IS_FREQ_CHANNEL(ch)) { kind = 1; num = (uint16_t)(ch - FREQ_CHANNEL_FIRST + 1); }
+#ifdef ENABLE_NOAA
+    else if (IS_NOAA_CHANNEL(ch)) { kind = 2; num = (uint16_t)(ch - NOAA_CHANNEL_FIRST + 1); }
+#endif
+    else {                        // type inconnu : bloc à ignorer par l'appli
+        memset(o, 0, 12);
+        o[0] = 0xFF;
+        return;
+    }
+    const uint32_t f = v->freq_config_RX.Frequency;          // déjà en unités de 10 Hz
+    uint8_t mod;
+    switch (v->Modulation) {
+        case MODULATION_FM:  mod = 0; break;
+        case MODULATION_AM:  mod = 1; break;
+        case MODULATION_USB: mod = 2; break;
+        default:             mod = (v->Modulation < MODULATION_UKNOWN) ? 3 : 0xFF; break;
+    }
+    uint8_t width = 0xFF;                                      // AM : filtre propre à l'AM
+    if (v->Modulation != MODULATION_AM) {
+        if (v->CHANNEL_BANDWIDTH == BANDWIDTH_WIDE) width = 0;
+        else if (v->CHANNEL_BANDWIDTH == BANDWIDTH_NARROW) {
+            width = 1;
+#ifdef ENABLE_FEAT_F4HWN_NARROWER
+            if (gSetting_set_nfm) width = 2;
+#endif
+        }
+    }
+    const uint8_t power = (v->OUTPUT_POWER <= OUTPUT_POWER_HIGH) ? (uint8_t)v->OUTPUT_POWER : 0xFF;
+    const uint8_t flags = (v->RX_ONLY ? 0x01 : 0) | (v->TX_LOCK ? 0x02 : 0) |
+        ((v->TX_OFFSET_FREQUENCY_DIRECTION != 0 && v->TX_OFFSET_FREQUENCY != 0) ? 0x04 : 0) |
+        (v->FrequencyReverse ? 0x08 : 0);
+    uint8_t list = 0;
+    if (kind == 0)
+        list = (v->SCANLIST_PARTICIPATION <= SCAN_LIST_MODE_ALL) ? v->SCANLIST_PARTICIPATION : 0xFF;
+
+    o[0] = kind;
+    o[1] = (uint8_t)num;  o[2] = (uint8_t)(num >> 8);
+    o[3] = (uint8_t)f;    o[4] = (uint8_t)(f >> 8);  o[5] = (uint8_t)(f >> 16);  o[6] = (uint8_t)(f >> 24);
+    o[7] = power; o[8] = mod; o[9] = width; o[10] = flags; o[11] = list;
+}
+
+/* Sous-canal (r29, format 2) : type 0 aucun, 1 CTCSS, 2 DCS N, 3 DCS I, 0xFF inconnu ;
+ * valeur CTCSS en dixièmes de Hz, DCS = code octal pris comme entier (D023 → 0x0013).
+ * L'indice est vérifié AVANT toute lecture de table. */
+static void K1R_StatusTone(uint8_t *o, const FREQ_Config_t *fc)
+{
+    uint8_t  type = 0xFF;
+    uint16_t val  = 0xFFFF;
+    switch (fc->CodeType) {
+        case CODE_TYPE_OFF:
+            type = 0; val = 0;
+            break;
+        case CODE_TYPE_CONTINUOUS_TONE:
+            type = 1;
+            if (fc->Code < ARRAY_SIZE(CTCSS_Options)) val = CTCSS_Options[fc->Code];
+            break;
+        case CODE_TYPE_DIGITAL:
+        case CODE_TYPE_REVERSE_DIGITAL:
+            type = (fc->CodeType == CODE_TYPE_DIGITAL) ? 2 : 3;
+            if (fc->Code < DCS_OPTION_COUNT) val = DCS_GetOption(fc->Code);
+            break;
+        default:
+            break;
+    }
+    o[0] = type;
+    o[1] = (uint8_t)val; o[2] = (uint8_t)(val >> 8);
+}
+
+/* Construit la réponse 0x09 au format 2 (48 octets) ; les 32 premiers ont le sens du format 1.
+ * Contexte explicite : inSpectrum = appelé depuis la boucle du spectre (APP_RunSpectrum). */
+void K1R_BuildStatus(uint8_t *d, bool inSpectrum)
+{
+    memset(d, 0, 48);
+    d[0] = 0x09; d[1] = 0; d[2] = 2;
+    d[3] = gEeprom.TX_VFO ? 1 : 0;
+
+    uint8_t flags = 0;
+    if (gEeprom.KEY_LOCK) flags |= 0x01;
+    if (gEeprom.DUAL_WATCH != DUAL_WATCH_OFF) flags |= 0x02;
+    if (gEeprom.CROSS_BAND_RX_TX != CROSS_BAND_OFF) flags |= 0x04;
+#ifdef ENABLE_FEAT_F4HWN_NARROWER
+    if (gSetting_set_nfm) flags |= 0x08;
+#endif
+    if (gK1R_Stealth) flags |= 0x10;
+#ifdef ENABLE_FEAT_F4HWN_SLEEP
+    if (gWakeUp) flags |= 0x20;
+#endif
+    d[4] = flags;
+
+    uint8_t fn;
+    switch (gCurrentFunction) {
+        case FUNCTION_FOREGROUND: fn = 0; break;               // veille, squelch fermé
+        case FUNCTION_TRANSMIT:   fn = 1; break;
+        case FUNCTION_INCOMING:                                // signal détecté
+        case FUNCTION_RECEIVE:    fn = 2; break;               // r34 : son ouvert (APP_StartListening)
+        case FUNCTION_MONITOR:    fn = 3; break;
+        case FUNCTION_POWER_SAVE: fn = 4; break;
+        case FUNCTION_BAND_SCOPE: fn = 5; break;
+        default:                  fn = 0xFF; break;
+    }
+    if ((fn == 0 || fn == 4) && gScanStateDir != SCAN_OFF)
+        fn = 5;                                                // balayage en cours
+    if (inSpectrum)
+        fn = 5;                                                // appli spectre : information sûre
+    d[5] = fn;
+
+    K1R_StatusLine(&d[6], 0);
+    K1R_StatusLine(&d[18], 1);
+
+    // Ligne en réception : d'après l'adresse réelle de la ligne écoutée (gRxVfo), pas RX_VFO,
+    // que la veille étendue et les applis en surimpression peuvent rendre trompeur.
+    uint8_t rx = 0xFF;
+    if (!inSpectrum && (fn == 2 || fn == 3)) {
+        if (gRxVfo == &gEeprom.VfoInfo[0]) rx = 0;
+        else if (gRxVfo == &gEeprom.VfoInfo[1]) rx = 1;
+#ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
+        else if (gRxVfo != NULL && (gRxVfo == gFullWatchForegroundVfo ||
+                 gRxVfo == gFullWatchBackgroundVfo[0] || gRxVfo == gFullWatchBackgroundVfo[1])) rx = 2;
+#endif
+    }
+    d[30] = rx;
+    d[31] = 0;
+
+    // ---- Format 2 ----
+    // Octet 32 : bit 0 réservé (radio FM : appli en surimpression dans Fusion, non observable),
+    //            bit 1 = appli spectre active.
+    d[32] = inSpectrum ? 0x02 : 0x00;
+    for (uint8_t i = 0; i < 2; i++) {
+        uint8_t *o = &d[33 + i * 6];
+        if (d[6 + i * 12] == 0xFF) {            // ligne de type inconnu : sous-canaux inconnus
+            o[0] = 0xFF; o[1] = 0xFF; o[2] = 0xFF; o[3] = 0xFF; o[4] = 0xFF; o[5] = 0xFF;
+            continue;
+        }
+        K1R_StatusTone(&o[0], &gEeprom.VfoInfo[i].freq_config_RX);
+        K1R_StatusTone(&o[3], &gEeprom.VfoInfo[i].freq_config_TX);
+    }
+    // 45 à 47 : réservés, 0
+}
+
+static void K1R_SendStatus(void)
+{
+    uint8_t d[48];
+    K1R_BuildStatus(d, false);
+    K5VIEWER_SendReply(d, sizeof(d));
+}
+
+/* UV-K10 Pro : l'appli désigne les menus par leur position sur l'UV-K1. Le K10 en a de plus
+ * (F3, GPS, KeyMap, SetRGB…), qui décaleraient les suivants : ils sont sautés ici, dans les deux sens.
+ * Une appli prévue pour le K1 règle donc le bon menu ; ceux du K10 ne sont pas accessibles par numéro. */
+static bool K1R_MenuK10Only(uint8_t id)
+{
+    switch (id) {
+        case MENU_F3SHRT: case MENU_F3LONG:  case MENU_GPS:     case MENU_GPS_TZ:
+        case MENU_GPS_DST: case MENU_KEYMAP: case MENU_KEYHELP: case MENU_SET_RGB:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Position K1 (1 = premier) -> menu ; 0xFF si elle n'existe pas
+static uint8_t K1R_MenuAt(uint8_t pos)
+{
+    for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++)
+        if (!K1R_MenuK10Only(MenuListId[i]) && --pos == 0)
+            return MenuListId[i];
+    return 0xFF;
+}
+
+static uint8_t K1R_MenuCount(void)
+{
+    uint8_t n = 0;
+    for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++)
+        if (!K1R_MenuK10Only(MenuListId[i])) n++;
+    return n;
+}
+
+// Menu -> position K1 ; 0 pour un menu propre au K10
+static uint8_t K1R_MenuPos(uint8_t id)
+{
+    uint8_t n = 0;
+    if (K1R_MenuK10Only(id)) return 0;
+    for (uint8_t i = 0; i < 0xFE && MenuListId[i] != 0xFF; i++) {
+        if (!K1R_MenuK10Only(MenuListId[i])) n++;
+        if (MenuListId[i] == id) return n;
+    }
+    return 0;
+}
+
+/* r30 — op 0x0A « lire des réglages » (contrat K1R-contrat-lecture-reglages-0x0A.md v1.2).
+ * Lecture seule : ne touche ni gSubMenuSelection, ni gMenuCursor, ni gScanUseCssResult ;
+ * aucune écriture, aucune reconfiguration radio, aucun rafraîchissement d'écran.
+ * Liste blanche fermée de 13 réglages (contrat v2.1, r32) ; tout autre menu répond s = 3, len = 0.
+ * Renvoie le nombre d'octets de valeur écrits dans out (au plus 16), ou -1 si non lisible. */
+static int8_t K1R_ReadSetting(uint8_t id, uint8_t *out)
+{
+    // Réglages de ligne lus sur le VFO annoncé dans la réponse (v = TX_VFO), et non via gTxVfo :
+    // même indice pour l'identifiant renvoyé et pour les valeurs (revue r30, point a).
+    const VFO_Info_t *vfo = &gEeprom.VfoInfo[gEeprom.TX_VFO < 2 ? gEeprom.TX_VFO : 0];
+    uint16_t v;
+    switch (id) {
+        case MENU_SQL:        v = gEeprom.SQUELCH_LEVEL; break;
+        // r31 : éclairage (témoin « Écran éteint » de l'appli). ABR lu comme le menu l'affiche :
+        // le réglage d'origine si l'éclairage est surchargé temporairement (gBackLight).
+#ifdef ENABLE_FEAT_F4HWN
+        case MENU_ABR:        v = gBackLight ? gBacklightTimeOriginal : gEeprom.BACKLIGHT_TIME; break;
+#else
+        case MENU_ABR:        v = gEeprom.BACKLIGHT_TIME; break;
+#endif
+        case MENU_ABR_ON_TX_RX: v = gSetting_backlight_on_tx_rx; break;
+        // r32 : liste de scan par défaut (raccourci Scan de l'appli, appui long)
+        case MENU_S_LIST:     v = gEeprom.SCAN_LIST_DEFAULT; break;
+        case MENU_BEEP:       v = gEeprom.BEEP_CONTROL; break;
+#ifdef ENABLE_FEAT_F4HWN_SLEEP
+        case MENU_SET_OFF:    v = gSetting_set_off; break;            // veille (SetOff, minutes)
+#endif
+        case MENU_D_ST:       v = gEeprom.DTMF_SIDE_TONE; break;
+        case MENU_D_PRE:      v = gEeprom.DTMF_PRELOAD_TIME / 10; break;  // même unité que le menu
+#ifdef ENABLE_FEAT_F4HWN_NARROWER
+        case MENU_SET_NFM:    v = gSetting_set_nfm; break;
+#endif
+        case MENU_STEP:       v = FREQUENCY_GetSortedIdxFromStepIdx(vfo->STEP_SETTING); break;
+        case MENU_PTT_ID:     v = (uint16_t)vfo->DTMF_PTT_ID_TX_MODE; break;
+        case MENU_D_LIVE_DEC: v = gSetting_live_DTMF_decoder; break;
+        case MENU_UPCODE:
+            return (int8_t)K1R_CopyUpCode(gEeprom.DTMF_UP_CODE, sizeof(gEeprom.DTMF_UP_CODE), out);
+        default:
+            return -1;
+    }
+    out[0] = (uint8_t)v;
+    out[1] = (uint8_t)(v >> 8);
+    return 2;
+}
+
+static void K1R_ReadSettings(const uint8_t *c, uint8_t n)
+{
+    // Pire cas : 4 + 7 × (3 + 16) = 137 octets (7 demandes du code d'appel)
+    uint8_t r[4 + 7 * (3 + K1R_UPCODE_MAX)];
+    _Static_assert(sizeof(r) >= 4 + 7 * (3 + 16), "tampon 0x0A trop petit pour le pire cas");
+    r[0] = 0x0A;
+    const uint8_t count = (n >= 2) ? c[1] : 0;
+    if (n < 2 || count < 1 || count > 7 || n != (uint8_t)(count + 2)) {
+        r[1] = 1;                                   // trame mal formée : exactement 2 octets
+        K5VIEWER_SendReply(r, 2);
+        return;
+    }
+    uint8_t menus = 0;
+    menus = K1R_MenuCount();   // borné, comme l'op 01
+    r[1] = 0;
+    r[2] = gEeprom.TX_VFO < 2 ? gEeprom.TX_VFO : 0; // VFO des réglages de ligne (STEP, PTT ID)
+    r[3] = count;
+    uint8_t off = 4;
+    for (uint8_t i = 0; i < count; i++) {
+        const uint8_t p = c[2 + i];
+        uint8_t val[16];
+        int8_t len = -1;
+        uint8_t st;
+        if (p < 1 || p > menus) st = 2;
+        else {
+            len = K1R_ReadSetting(K1R_MenuAt(p), val);
+            st = (len < 0) ? 3 : 0;
+        }
+        if (st != 0) len = 0;
+        if ((uint16_t)off + 3 + (uint16_t)len > sizeof(r)) {
+            // Impossible par construction (assertion ci-dessus). Jamais de réponse qui annoncerait
+            // n entrées sans les contenir : on répond « commande non traitée » sur 2 octets.
+            r[1] = 1;
+            K5VIEWER_SendReply(r, 2);
+            return;
+        }
+        r[off++] = p;
+        r[off++] = st;
+        r[off++] = (uint8_t)len;
+        for (int8_t k = 0; k < len; k++) r[off++] = val[k];
+    }
+    K5VIEWER_SendReply(r, off);
+}
+
+/* r33 — réglages d'éclairage et de bip acceptés pendant une appli externe (spectre compris).
+ * Même liste blanche fermée, mêmes bornes et mêmes statuts que r29 (contrat 0x09, format 2).
+ * AUCUNE écriture en flash ici : l'appli s'exécute dans le tampon de secteur de PY25Q16, qu'une
+ * écriture écraserait. L'enregistrement est fait au retour dans la boucle principale. */
+static bool k1rCommitAfterApp = false;
+
+static uint8_t K1R_OverlaySetting(const uint8_t *c, uint8_t n)
+{
+    if (n < 4)
+        return 1;
+    uint8_t count = 0;
+    count = K1R_MenuCount();
+    if (c[1] < 1 || c[1] > count)
+        return 2;
+    const uint8_t id = K1R_MenuAt(c[1]);
+    switch (id) {
+        case MENU_ABR:
+        case MENU_ABR_MAX:
+        case MENU_ABR_ON_TX_RX:
+        case MENU_BEEP:
+        case MENU_SET_INV:
+            break;
+        default:
+            return 4;
+    }
+    const int32_t v = (int32_t)(c[2] | (c[3] << 8));
+    int32_t mn = 0, mx = 0;
+    if (MENU_GetLimits(id, &mn, &mx) != 0 || v < mn || v > mx)
+        return 2;
+    gSubMenuSelection = v;
+    MENU_AcceptSettingId(id);
+    k1rCommitAfterApp = true;
+
+    if (id == MENU_SET_INV) {
+        ST7565_ContrastAndInv();
+        ST7565_ApplyDisplayOnOff();      // ne rallume pas l'écran en furtif profond
+    } else if (id != MENU_BEEP) {
+        BACKLIGHT_TurnOn();
+        if (gEeprom.BACKLIGHT_TIME == 0)
+            BACKLIGHT_SetBrightness(0);  // « Écran éteint » : vraiment noir, pas BACKLIGHT_MIN
+    }
+    return 0;
+}
+
+/* Réponse 0x04 : « K1R », protocole, modèle, version (24 octets au plus). */
+static void K1R_SendPresence(void)
+{
+    // protocole 7 : 0x0A + liste de scan (r32) ; 6 : 0x0A + éclairage (r31) ; 5 : op 0x0A (r30) ; 4 : 0x09 format 2 (r29)
+    uint8_t reply[24] = { 0x04, 0, 'K', '1', 'R', 7, 2 };   // 2 = UV-K10 Pro
+    uint8_t len = 7;
+    for (const char *v = VERSION_STRING_2 " r" K1R_REVISION; *v && len < sizeof(reply); v++) reply[len++] = (uint8_t)*v;
+    K5VIEWER_SendReply(reply, len);
+}
+
+/* r33 — appelé par app_get_key() (app_overlay.c) à chaque lecture de touche d'une appli externe :
+ * la boucle principale ne tourne pas pendant ce temps. Les réponses partent par le même chemin que
+ * l'écran (K5VIEWER_Send) : câble USB et boîtier ESP32 se comportent de la même façon.
+ *  - spectrum : l'appli en cours est le spectre (raccourci F+5) ;
+ *  - ctx : ses 22 octets de contexte pour l'op 0x06, ou NULL si sa version n'est pas connue.
+ * Dans une autre appli, 0x09 répond 4 (« radio occupée ») : l'appli du téléphone n'envoie alors que
+ * des touches simples, jamais une séquence de réglage qui tomberait dans l'appli externe. */
+void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
+{
+    static uint32_t last = 0;
+    const uint32_t now = SCHEDULER_GetTick10ms();
+    if (now - last >= 50u) {
+        last = now;
+        K1R_Tick500ms();                 // sécurité du furtif profond
+    }
+
+    uint8_t c[9], n = 0;
+    if (!KEYBOARD_TakeCommand(c, &n))
+        return;
+    K1R_LinkAlive();
+
+    uint8_t r[2] = { c[0], 4 };
+    switch (c[0]) {
+        // 0x04 (présence) : refusée (4) comme pendant le spectre depuis r15. L'appli attend alors la
+        // fermeture ; une présence acceptée lui ferait envoyer ses touches en attente DANS l'appli externe.
+        case 0x01:
+            r[1] = K1R_OverlaySetting(c, n);
+            break;
+        case 0x07:
+            if (n < 2) { r[1] = 1; break; }
+            K1R_SetStealth(c[1] != 0);
+            r[1] = 0;
+            break;
+        case 0x09:
+            if (spectrum) {
+                uint8_t d[48];
+                K1R_BuildStatus(d, true);
+                K5VIEWER_SendReply(d, sizeof(d));
+                return;
+            }
+            break;
+        case 0x06:
+            if (spectrum && ctx != NULL) {
+                uint8_t d[24] = { 0x06, 0 };
+                memcpy(&d[2], ctx, 22);
+                K5VIEWER_SendReply(d, sizeof(d));
+                return;
+            }
+            break;
+        default:
+            break;
+    }
+    K5VIEWER_SendReply(r, sizeof(r));
+}
+
+static void K1R_RunCommand(void)
+{
+    if (k1rCommitAfterApp) {             // réglage reçu pendant une appli externe : enregistré ici
+        k1rCommitAfterApp = false;
+        K1R_Commit();
+    }
+
+    uint8_t c[9], n = 0, status = 0;
+    if (!KEYBOARD_TakeCommand(c, &n))
+        return;
+    K1R_LinkAlive();
+
+    // r34 : aucune écriture de réglage pendant une émission (statut 6), elle pourrait la couper
+    if (gCurrentFunction == FUNCTION_TRANSMIT && c[0] >= 0x01 && c[0] <= 0x03) {
+        const uint8_t busy[2] = { c[0], 6 };
+        K5VIEWER_SendReply(busy, sizeof(busy));
+        return;
+    }
+
+    switch (c[0]) {
+        case 0x01: {
+            if (n < 4) { status = 1; break; }
+            uint8_t count = 0;
+            count = K1R_MenuCount();   // borné
+            if (c[1] < 1 || c[1] > count) { status = 2; break; }
+            const uint8_t id = K1R_MenuAt(c[1]);
+            // r32 (revue) : la liste de scan est consultée pendant le balayage (NextMemChannel) ;
+            // la changer en plein scan fausserait la séquence. Statut 5 = refusé pendant un scan.
+            if (id == MENU_S_LIST && gScanStateDir != SCAN_OFF) { status = 5; break; }
+            const int32_t value = (int32_t)(c[2] | (c[3] << 8));
+            // Sécurité : jamais par commande directe ce qui efface la radio, la calibre, change
+            // les bandes autorisées en émission ou touche aux mémoires (réservé au clavier).
+            switch (id) {
+                case MENU_RESET:   case MENU_F_LOCK:  case MENU_350EN:
+#ifdef ENABLE_F_CAL_MENU
+                case MENU_F_CALI:
+#endif
+#ifndef ENABLE_FEAT_F4HWN
+                case MENU_200TX:   case MENU_350TX:   case MENU_500TX:
+#endif
+                // MENU_MEM_CH (enregistrer la ligne active dans un canal) est permis depuis r27 :
+                // c'est exactement ce que font les touches MENU 1 5, déjà pilotables à distance,
+                // et la configuration d'équipe doit rester discrète.
+                case MENU_DEL_CH:  case MENU_MEM_NAME:
+                case MENU_TX_LOCK:          // contournerait le plan de bandes en émission
+                case MENU_BATCAL:           // étalonnage de la batterie
+                // r33 (F4HWN v8) : MyCall enregistre le tampon de saisie du clavier, pas une valeur ;
+                // AprsAk et AprsBn feraient émettre la radio toute seule.
+                case MENU_MY_CALL:
+                case MENU_APRS_ACK:
+                case MENU_APRS_BCN:
+#ifdef ENABLE_FEAT_F4HWN_MULTIBOOT
+                case MENU_SET_CFG:          // changement de banque de configuration (canaux)
+#endif
+                    status = 3;
+                    break;
+                default:
+                    break;
+            }
+            if (MENU_IsUnavailable(id)) status = 3;              // r33 : menu « N/A » de la v8
+            if (status) break;
+            // r34 : une valeur hors bornes est refusée ; avant, elle était ramenée à la limite et
+            // annoncée comme réussie (ChSave aurait écrit dans le dernier canal).
+            int32_t mn = 0, mx = 0;
+            const bool limits = MENU_GetLimits(id, &mn, &mx) == 0;
+            if (!limits && id != MENU_OFFSET) { status = 3; break; }   // menu sans valeur numérique
+            if (limits && (value < mn || value > mx)) { status = 2; break; }
+            gSubMenuSelection = value;                           // seulement après autorisation
+            MENU_AcceptSettingId(id);
+            // Réglage direct : rien ne « sort du menu », il faut appliquer soi-même ce que la
+            // radio applique d'habitude à la sortie (éclairage, inversion/contraste de l'écran).
+            switch (id) {
+                case MENU_ABR:
+                case MENU_ABR_MIN:
+                case MENU_ABR_MAX:
+                    BACKLIGHT_TurnOn();      // ABR = 0 : éteint tout de suite, sinon niveau MAX
+                    break;
+                #ifdef ENABLE_FEAT_F4HWN
+                case MENU_SET_INV:
+                case MENU_SET_CTR:
+                    ST7565_ContrastAndInv();
+                    ST7565_ApplyDisplayOnOff();   // la réinitialisation ne doit pas rallumer en furtif
+                    break;
+                #endif
+                default:
+                    break;
+            }
+            // r34 : reconfigurer la radio coupe la réception un instant ; inutile pour les réglages
+            // qui ne la concernent pas.
+            switch (id) {
+                case MENU_ABR:     case MENU_ABR_MIN:  case MENU_ABR_MAX:  case MENU_ABR_ON_TX_RX:
+                case MENU_BEEP:    case MENU_S_LIST:   case MENU_SET_OFF:
+                case MENU_SET_INV: case MENU_SET_CTR:
+                case MENU_D_ST:    case MENU_D_PRE:    case MENU_D_LIVE_DEC:
+                    break;
+                default:
+                    gFlagReconfigureVfos = true;
+                    break;
+            }
+            gUpdateDisplay = true;
+            break;
+        }
+        case 0x02: {
+            if (n < 5) { status = 1; break; }
+            if (!IS_FREQ_CHANNEL(gTxVfo->CHANNEL_SAVE)) { status = 3; break; }   // ligne en mode canal
+            uint32_t f = (uint32_t)c[1] | ((uint32_t)c[2] << 8) | ((uint32_t)c[3] << 16) | ((uint32_t)c[4] << 24);
+            if (f < frequencyBandTable[0].lower || f > frequencyBandTable[BAND_N_ELEM - 1].upper ||
+                (f >= BX4819_band1.upper && f < BX4819_band2.lower)) { status = 4; break; }
+            const uint8_t Vfo = gEeprom.TX_VFO;
+            const FREQUENCY_Band_t band = FREQUENCY_GetBand(f);
+            if (gTxVfo->Band != band) {
+                gTxVfo->Band               = band;
+                gEeprom.ScreenChannel[Vfo] = band + FREQ_CHANNEL_FIRST;
+                gEeprom.FreqChannel[Vfo]   = band + FREQ_CHANNEL_FIRST;
+                SETTINGS_SaveVfoIndices();
+                RADIO_ConfigureChannel(Vfo, VFO_CONFIGURE_RELOAD);
+            }
+            // Fréquence exacte : pas d'arrondi au pas (le téléphone choisit)
+            gTxVfo->freq_config_RX.Frequency = f;
+            gRequestSaveChannel = 1;
+            gUpdateDisplay = true;
+            break;
+        }
+        case 0x03: {
+            char code[16];
+            memset(code, 0, sizeof(code));
+            if (n < 2) { status = 1; break; }
+            for (uint8_t i = 1; i < n && i <= 8; i++) {
+                const char ch = (char)c[i];
+                if (!((ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'D') || ch == '*' || ch == '#')) { status = 5; break; }
+                code[i - 1] = ch;
+            }
+            if (status) break;
+            memcpy(gEeprom.DTMF_UP_CODE, code, sizeof(gEeprom.DTMF_UP_CODE));
+            PY25Q16_WriteBuffer(0x00A0F8 + 0x18, code, sizeof(code), false);
+            break;
+        }
+        case 0x07:
+            // Furtif complet : 07 1 = afficheur et voyants éteints, 07 0 = rétablis
+            if (n < 2) { status = 1; break; }
+            K1R_SetStealth(c[1] != 0);
+            break;
+        case 0x04:
+            K5VIEWER_ForceFullFrame();     // connexion de l'appli : écran complet tout de suite
+            break;
+        case 0x06: {
+            // Écran affiché (pour l'aide contextuelle de l'appli) :
+            // 06 0 écran niveauMenu sousMenu n°(liste All) sélLo sélHi nom[7]
+            uint8_t d[15] = { 0x06, 0, (uint8_t)gScreenToDisplay, 0xFF, gIsInSubMenu, 0, 0, 0 };
+            if (gScreenToDisplay == DISPLAY_MENU) {
+#ifdef ENABLE_FEAT_F4HWN_MENU_CAT
+                d[3] = gMenuLevel;
+                if (gMenuLevel == MENU_LEVEL_ITEMS)
+#else
+                d[3] = 1;
+#endif
+                {
+                    const uint8_t idx = UI_MENU_GetMenuIdx(UI_MENU_GetCurrentMenuId());
+                    d[5] = K1R_MenuPos(MenuListId[idx]);
+                    d[6] = (uint8_t)gSubMenuSelection;
+                    d[7] = (uint8_t)(gSubMenuSelection >> 8);
+                    char name[MENU_NAME_SIZE];
+                    FW_ASSETS_STRCPY(name, MenuListName, idx);
+                    memcpy(&d[8], name, MENU_NAME_SIZE);
+                }
+            }
+            K5VIEWER_SendReply(d, sizeof(d));
+            return;
+        }
+        case 0x09:
+            K1R_SendStatus();      // état de la radio, contrat 0x09 v1 (r28)
+            return;
+        case 0x0A:
+            K1R_ReadSettings(c, n);   // lecture de réglages, contrat 0x0A v2.1 (r32)
+            return;
+        case 0x05: {
+            // Diagnostic : état d'émission vu par la radio
+            const uint32_t f = gTxVfo->pTX->Frequency;
+            uint8_t d[43] = { 0x05, 0,
+                (uint8_t)VfoState[0], (uint8_t)VfoState[1], gSetting_F_LOCK, gTxVfo->TX_LOCK,
+                (uint8_t)gSerialConfigCountDown_500ms,
+#ifdef ENABLE_TX1750
+                gTx1750Active,
+#else
+                0,
+#endif
+                (uint8_t)gCurrentFunction, gBatteryDisplayLevel,
+                (uint8_t)f, (uint8_t)(f >> 8), (uint8_t)(f >> 16), (uint8_t)(f >> 24),
+                (uint8_t)gTxVfo->Modulation, gEeprom.TX_TIMEOUT_TIMER,
+                gEeprom.KEY_1_SHORT_PRESS_ACTION, gEeprom.KEY_1_LONG_PRESS_ACTION,
+                gEeprom.KEY_2_SHORT_PRESS_ACTION, gEeprom.KEY_2_LONG_PRESS_ACTION,
+                gEeprom.KEY_M_LONG_PRESS_ACTION, gSetting_set_ptt_session,
+                gEeprom.DTMF_SIDE_TONE, (uint8_t)gTxVfo->DTMF_PTT_ID_TX_MODE,
+                !GPIO_IsInputPinSet(GPIO_PIN_PTT), gRemotePttActive, gPttIsPressed,
+                (uint8_t)gTxTimerCountdown_500ms,
+                (uint8_t)gK1R_LastCmdId, (uint8_t)(gK1R_LastCmdId >> 8), gK1R_LastCmdPort,
+                0,0, 0,0, 0,0, 0,0, 0,0, 0,0 };
+            // Registres du BK4819 (puce radio) : générateur de tonalité, sortie audio, chaîne TX
+            static const uint8_t regs[6] = { 0x70, 0x71, 0x47, 0x30, 0x50, 0x31 };
+            for (uint8_t i = 0; i < 6; i++) {
+                const uint16_t v = BK4819_ReadRegister((BK4819_REGISTER_t)regs[i]);
+                d[31 + 2 * i] = (uint8_t)v;
+                d[32 + 2 * i] = (uint8_t)(v >> 8);
+            }
+            K5VIEWER_SendReply(d, sizeof(d));
+            return;
+        }
+        default:
+            status = 9;
+    }
+
+    if (status == 0 && (c[0] == 0x01 || c[0] == 0x02 || c[0] == 0x03))
+        K1R_Commit();
+
+    // Présence : « K1R », version du protocole, modèle (selon SetNav : 0 = UV-K1, 1 = UV-K5 V3),
+    // puis la version du firmware (ex. « v8.0.0 r33 »)
+    if (c[0] == 0x04) {
+        K1R_SendPresence();
+        return;
+    }
+    // Autres commandes : même accusé qu'avant (op, statut)
+    const uint8_t reply[2] = { c[0], status };
+    K5VIEWER_SendReply(reply, sizeof(reply));
+}
+#endif
+
 void APP_TimeSlice10ms(void)
 {
     gNextTimeslice = false;
+
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    K1R_TxLoopAlive();       // garde d'émission (scheduler.c)
+    K1R_RunCommand();
+#endif
 
     SETTINGS_SaveVfoIndicesFlush();
 
@@ -2270,6 +3118,9 @@ void APP_TimeSlice500ms(void)
 
 #ifdef ENABLE_FEAT_K10_GPS
     GPS_Tick500ms();
+#endif
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    K1R_Tick500ms();
 #endif
 #ifdef ENABLE_FEAT_F4HWN_ACTION_PICKER
     if (gActionPickerKey != 0 && gActionPickerTimeout_500ms > 0 &&

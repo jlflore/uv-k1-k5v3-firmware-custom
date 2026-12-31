@@ -33,6 +33,16 @@
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 #include "k5viewer.h"
+#include "driver/keyboard.h"
+// K1 Remote (app.c) : liaison avec l'appli et furtif profond, aussi pendant le spectre
+void K1R_LinkAlive(void);
+void K1R_Tick500ms(void);
+void K1R_SetStealth(bool on);
+void K1R_BuildStatus(uint8_t *d, bool inSpectrum);
+extern volatile bool gK1R_Stealth;
+#include "app/menu.h"
+#include "ui/menu.h"
+#include "driver/st7565.h"
 #endif
 
 #ifdef ENABLE_FEAT_F4HWN_SPECTRUM
@@ -1163,7 +1173,9 @@ static void ToggleBacklight()
     else
     {
         // BACKLIGHT_TurnOff();
-        BACKLIGHT_SetBrightness(gEeprom.BACKLIGHT_MIN);
+        // r29 : avec « Écran éteint » (BLTime = OFF), la position éteinte est vraiment noire,
+        // et non le minimum réglé. Allumer par SIDE2 reste une action manuelle volontaire.
+        BACKLIGHT_SetBrightness(gEeprom.BACKLIGHT_TIME == 0 ? 0 : gEeprom.BACKLIGHT_MIN);
     }
 }
 
@@ -2476,16 +2488,118 @@ static void UpdateListening()
     redrawStatus = true;
 }
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+// K1 Remote : pendant le spectre, la boucle principale ne tourne plus. On répond ici à
+// l'appli : op 06 décrit le spectre affiché (pour l'aide contextuelle), op 07 garde le
+// furtif profond ; les autres commandes sont refusées (statut 4 : spectre en cours).
+/* r29 : réglage de menu reçu pendant le spectre. Liste blanche fermée, par identifiant MENU_*
+ * (pas par position) : éclairage (36 BLTime, 38 BLMax, 39 BLTxRx), inversion (60 SetInv) et
+ * bip (40 Beep). Bornes contrôlées, refus hors bornes (jamais de correction silencieuse).
+ * Statuts : 0 accepté, 1 trame trop courte, 2 n° ou valeur hors bornes, 4 menu refusé pendant le
+ * spectre. L'enregistrement en EEPROM est différé : MENU_AcceptSettingId lève gRequestSaveSettings,
+ * que la boucle principale traite au retour du spectre. */
+static uint8_t K1R_SpectrumSetting(const uint8_t *c, uint8_t n)
+{
+    if (n < 4)
+        return 1;
+    uint8_t count = 0;
+    while (count < 0xFE && MenuListId[count] != 0xFF) count++;
+    if (c[1] < 1 || c[1] > count)
+        return 2;
+    const uint8_t id = MenuListId[c[1] - 1];
+    switch (id) {
+        case MENU_ABR:
+        case MENU_ABR_MAX:
+        case MENU_ABR_ON_TX_RX:
+        case MENU_BEEP:
+#ifdef ENABLE_FEAT_F4HWN
+        case MENU_SET_INV:
+#endif
+            break;
+        default:
+            return 4;
+    }
+    const int32_t v = (int32_t)(c[2] | (c[3] << 8));
+    int32_t mn = 0, mx = 0;
+    if (MENU_GetLimits(id, &mn, &mx) != 0 || v < mn || v > mx)
+        return 2;
+    gSubMenuSelection = v;
+    MENU_AcceptSettingId(id);
+
+    // Effets propres au spectre : il gère lui-même son éclairage (settings.backlightState).
+    // « Écran éteint » (BLTime = OFF) : luminosité vraiment à 0, et pas BACKLIGHT_MIN, qui peut ne
+    // pas être nul (BACKLIGHT_TurnOff n'est volontairement pas modifiée). Furtif profond prioritaire.
+    if (id == MENU_ABR || id == MENU_ABR_MAX || id == MENU_ABR_ON_TX_RX) {
+        settings.backlightState = gEeprom.BACKLIGHT_TIME != 0;
+        BACKLIGHT_SetBrightness((settings.backlightState && !gK1R_Stealth) ? gEeprom.BACKLIGHT_MAX : 0);
+    }
+#ifdef ENABLE_FEAT_F4HWN
+    if (id == MENU_SET_INV) {
+#if defined(ENABLE_FEAT_F4HWN_CTR) || defined(ENABLE_FEAT_F4HWN_INV)
+        ST7565_ContrastAndInv();
+#endif
+        ST7565_ApplyDisplayOnOff();      // ne rallume pas l'écran en furtif profond
+    }
+#endif
+    return 0;
+}
+
+static void K1R_SpectrumCommand(void)
+{
+    uint8_t c[9], n = 0;
+    if (!KEYBOARD_TakeCommand(c, &n))
+        return;
+    K1R_LinkAlive();
+    if (c[0] == 0x06) {
+        const uint32_t f  = currentFreq;
+        const uint32_t pf = peak.f;
+        const uint16_t st = GetScanStep();
+        const uint16_t cnt = GetStepsCount();
+        // 06 0 F0 état manuel écoute modulation bandeÉcoute | f(4) | pas(2) | points(2) | pic(4) | dbMin dbMax | seuil(2)
+        const uint8_t d[24] = { 0x06, 0, 0xF0, (uint8_t)currentState, manualSetFlag, isListening,
+            (uint8_t)settings.modulationType, (uint8_t)settings.listenBw,
+            (uint8_t)f, (uint8_t)(f >> 8), (uint8_t)(f >> 16), (uint8_t)(f >> 24),
+            (uint8_t)st, (uint8_t)(st >> 8), (uint8_t)cnt, (uint8_t)(cnt >> 8),
+            (uint8_t)pf, (uint8_t)(pf >> 8), (uint8_t)(pf >> 16), (uint8_t)(pf >> 24),
+            (uint8_t)(int8_t)settings.dbMin, (uint8_t)(int8_t)settings.dbMax,
+            (uint8_t)settings.rssiTriggerLevel, (uint8_t)(settings.rssiTriggerLevel >> 8) };
+        K5VIEWER_SendReply(d, sizeof(d));
+        return;
+    }
+    if (c[0] == 0x01) {
+        // r29 : réglages d'éclairage pendant le spectre (Écran éteint, Furtif de K1 Remote)
+        const uint8_t r1[2] = { 0x01, K1R_SpectrumSetting(c, n) };
+        K5VIEWER_SendReply(r1, sizeof(r1));
+        return;
+    }
+    if (c[0] == 0x09) {
+        // r29 : état de la radio aussi pendant le spectre (fonction 5, octet 32 bit 1)
+        uint8_t d[48];
+        K1R_BuildStatus(d, true);
+        K5VIEWER_SendReply(d, sizeof(d));
+        return;
+    }
+    uint8_t r[2] = { c[0], 4 };
+    if (c[0] == 0x07 && n >= 2) { K1R_SetStealth(c[1] != 0); r[1] = 0; }
+    K5VIEWER_SendReply(r, sizeof(r));
+}
+#endif
+
 static void Tick()
 {
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
     // Parse incoming packets on every tick so serial keys are never missed,
     // regardless of whether the screen needs redrawing.
     K5VIEWER_ParseInput();
+    K1R_SpectrumCommand();
 #endif
 
     if (gNextTimeslice)
     {
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+        static uint8_t k1r10ms = 0;
+        if (++k1r10ms >= 50) { k1r10ms = 0; K1R_Tick500ms(); }   // sécurité du furtif profond
+#endif
         gNextTimeslice = false;
         BACKLIGHT_Update();
     }

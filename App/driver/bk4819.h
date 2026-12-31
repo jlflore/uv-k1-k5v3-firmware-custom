@@ -77,6 +77,7 @@ void     BK4819_WriteU16(uint16_t Data);
 void     BK4819_SetAGC(bool enable);
 void     BK4819_InitAGC(bool amModulation);
 
+void     BK4819_EmergencyTxOff(void);   // K1 Remote : garde d'émission seulement
 void     BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet);
 bool     BK4819_IsGpioOutSet(BK4819_GPIO_PIN_t Pin);
 // UV-K10 Pro supply enables on the old LED outputs (see bk4829.c).

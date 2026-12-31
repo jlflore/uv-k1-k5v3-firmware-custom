@@ -28,6 +28,13 @@
 
 #include "driver/backlight.h"
 #include "driver/gpio.h"
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+#include "driver/keyboard.h"
+#include "driver/bk4819.h"
+#include "driver/system.h"
+#include "k5viewer.h"
+#include "py32f0xx.h"
+#endif
 
 #define DECREMENT(cnt) \
     do {               \
@@ -52,9 +59,70 @@ uint32_t SCHEDULER_GetTick10ms(void)
 #endif
 
 // we come here every 10ms
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+/* K1 Remote (r34) : garde d'émission. Les délais du PTT à distance (0,9 s et 30 s) et la durée
+ * maximale (TOT) sont appliqués par la boucle principale. Si celle-ci se fige pendant une émission,
+ * rien ne couperait la porteuse. Ici, dans l'interruption d'horloge : 4 s sans passage de la boucle
+ * en émission coupent l'étage d'émission, puis redémarrent la radio. Une attente voulue (tonalités
+ * DTMF) appelle K1R_TxLoopAlive(). Limite : sans effet si les interruptions sont elles-mêmes
+ * bloquées ; HardFault_Handler couvre le cas d'une erreur matérielle. */
+#define K1R_TX_STALL_10MS 400u
+static volatile uint16_t k1rTxStall = 0;
+
+void K1R_TxLoopAlive(void)
+{
+    k1rTxStall = 0;
+}
+
+// Attente pendant une émission (codes DTMF) : la garde est réarmée, et les trames du téléphone
+// continuent d'être lues ; sans cela, un code de plus de 0,9 s ferait expirer le PTT à distance.
+bool gK1R_TxStartCode = false;         // code de début en cours (dtmf.c) : un relâché l'interrompt
+
+bool K1R_TxCodeStopped(void)
+{
+    return KEYBOARD_RemoteTxExpired() || (gK1R_TxStartCode && KEYBOARD_RemoteTxReleased());
+}
+
+void K1R_TxDelayMs(uint32_t ms)
+{
+    while (ms > 0u && !K1R_TxCodeStopped()) {
+        const uint32_t part = ms > 20u ? 20u : ms;
+        SYSTEM_DelayMs(part);
+        ms -= part;
+        k1rTxStall = 0;
+        K5VIEWER_ParseInput();
+    }
+}
+
+void K1R_TxEmergencyReset(void)
+{
+    __disable_irq();
+    BK4819_EmergencyTxOff();
+    NVIC_SystemReset();
+}
+
+extern volatile bool gK1R_PaMayBeOn;   // bk4829.c
+static void K1R_TxGuardTick10ms(void)
+{
+    // Étage d'émission déjà coupé (durée maximale atteinte, PTT encore tenu) : rien à protéger, et
+    // une longue opération en mémoire flash ne doit pas provoquer de redémarrage.
+    if (gCurrentFunction != FUNCTION_TRANSMIT || !gK1R_PaMayBeOn)
+        k1rTxStall = 0;
+    else if (++k1rTxStall > K1R_TX_STALL_10MS)
+        K1R_TxEmergencyReset();
+}
+#endif
+
 void SysTick_Handler(void)
 {
     gGlobalSysTickCounter++;
+
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    K1R_TxGuardTick10ms();
+    // K1 Remote : relâche le PTT à distance faute de nouvelles (dans l'interruption,
+    // donc aussi pendant les applis et tous les écrans)
+    KEYBOARD_RemotePttTick10ms();
+#endif
     
     gNextTimeslice = true;
 
