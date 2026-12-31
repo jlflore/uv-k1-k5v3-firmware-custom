@@ -175,6 +175,8 @@ static void K5VIEWER_Send(const uint8_t *buf, uint16_t len)
 #endif
 }
 
+extern volatile bool gK1R_Stealth;   // app.c
+
 static uint8_t K5VIEWER_StateFlags(void)
 {
     uint8_t flags = 0;
@@ -190,7 +192,8 @@ static uint8_t K5VIEWER_StateFlags(void)
     if (BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE))
         flags |= K5VIEWER_FLAG_LED_RED;
 
-    if (BK4819_IsGpioOutSet(BK4819_K10_RX_LED))
+    // K1 Remote (r35) : en furtif, les voyants restent éteints ; la réception est lue à la source.
+    if (BK4819_IsGpioOutSet(BK4819_K10_RX_LED) || (gK1R_Stealth && g_SquelchLost))
         flags |= K5VIEWER_FLAG_LED_GREEN;
 
     return flags;
