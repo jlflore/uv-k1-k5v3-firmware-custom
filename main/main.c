@@ -60,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.5"
+#define FW_VERSION      "1.6"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -81,8 +81,8 @@ static volatile uint8_t s_sleep_min = 10;      // veille après N minutes sans r
 static volatile int64_t s_radio_gone_at = 0;   // depuis quand la radio est absente (µs)
 static volatile int64_t s_pair_until = 0;      // fin de la fenêtre d'appairage (µs)
 static int s_bonds_at_connect = 0;
-static volatile int64_t s_connected_at = 0;
-static volatile uint32_t s_passkey = 0;        // code d'association affiché sur l'écran (0 = aucun)    // début de la connexion en cours (µs)
+static volatile int64_t s_connected_at = 0;    // début de la connexion en cours (µs)
+static volatile uint32_t s_passkey = 0;        // code d'association affiché sur l'écran (0 = aucun)
 static volatile uint32_t s_rx_bytes = 0;       // radio -> téléphone
 static volatile uint32_t s_tx_bytes = 0;       // téléphone -> radio
 static uint16_t s_conn = BLE_HS_CONN_HANDLE_NONE;
@@ -91,9 +91,13 @@ static uint16_t s_tx_handle, s_state_handle;
 
 static cdc_acm_dev_hdl_t s_cdc = NULL;
 static SemaphoreHandle_t s_cdc_gone;
-static SemaphoreHandle_t s_cdc_lock;
+static SemaphoreHandle_t s_cdc_lock;           // protège s_cdc : pas de fermeture pendant une émission USB
 static volatile uint32_t s_usb_gen = 0;        // génération de session USB (change à chaque débranchement)
 static volatile uint32_t s_ble_gen = 0;        // génération de connexion téléphone (change à chaque déconnexion)
+static volatile bool s_ptt_held = false;       // un « maintenu » a été transmis pendant cette connexion (1.6). Pas
+                                               // effacé par un « relâché » : il peut être encore en file quand le
+                                               // téléphone disparaît. Un « relâché » de trop est sans effet.
+static volatile bool s_ptt_release = false;    // « relâché » à envoyer avant tout le reste (1.6)
 static volatile uint32_t s_drop_to_phone = 0;  // morceaux radio -> téléphone perdus (buffer plein)
 static volatile uint32_t s_drop_to_radio = 0;  // écritures téléphone -> radio refusées (buffer plein)
 static StreamBufferHandle_t s_to_phone;        // radio -> BLE
@@ -195,28 +199,56 @@ static void radio_task(void *arg)
     }
 }
 
-/* Téléphone -> radio */
+/* Envoi à la radio, sous verrou. [gen] : session USB d'où vient la commande ; une commande lue avant
+ * un débranchement ne part jamais vers la radio rebranchée entre-temps. */
+static bool radio_send(const uint8_t *buf, size_t n, uint32_t gen)
+{
+    bool ok = false;
+    xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
+    cdc_acm_dev_hdl_t h = s_cdc;
+    if (gen == s_usb_gen && h && s_radio && cdc_acm_host_data_tx_blocking(h, buf, n, 500) == ESP_OK) {
+        s_tx_bytes += n;
+        ok = true;
+    }
+    xSemaphoreGive(s_cdc_lock);
+    return ok;
+}
+
+/* Téléphone -> radio.
+ * 1.6 : quand le téléphone se déconnecte, ses commandes encore en file sont jetées et la radio reçoit
+ * « relâché » si un « maintenu » a été transmis. Même chemin quand un « relâché » trouve la file pleine. */
 static void to_radio_task(void *arg)
 {
+    static const uint8_t PTT_OFF[5] = { 0xAA, 0x55, 0x06, 0x00, 0xA5 };
     uint8_t buf[256];
-    uint32_t gen = s_usb_gen;
+    uint32_t gen = s_usb_gen, phone = s_ble_gen;
     while (1) {
-        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(100));
+        size_t n = xStreamBufferReceive(s_to_radio, buf, sizeof buf, pdMS_TO_TICKS(50));
         if (gen != s_usb_gen) {
             /* Radio débranchée depuis : rien de l'ancienne session ne doit partir vers la nouvelle */
             gen = s_usb_gen;
             xStreamBufferReset(s_to_radio);   // personne n'attend dessus : la remise à zéro aboutit
+            s_ptt_held = false;
+            s_ptt_release = false;
             continue;
         }
-        if (!n) continue;
-        xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
-        cdc_acm_dev_hdl_t h = s_cdc;
-        /* Revérifié sous le verrou : une commande lue avant un débranchement ne part jamais
-         * vers la radio rebranchée entre-temps */
-        if (gen == s_usb_gen && h && s_radio && cdc_acm_host_data_tx_blocking(h, buf, n, 500) == ESP_OK) {
-            s_tx_bytes += n;
+        if (phone != s_ble_gen) {
+            phone = s_ble_gen;
+            if (s_ptt_held) s_ptt_release = true;
+            xStreamBufferReset(s_to_radio);   // commandes de l'ancienne connexion, « maintenu » compris
+            n = 0;
         }
-        xSemaphoreGive(s_cdc_lock);
+        if (s_ptt_release) {
+            /* Prioritaire, et répété jusqu'à ce que l'USB l'ait pris ou que la radio soit débranchée.
+             * Entre-temps, le filtre refuse tout « maintenu ». */
+            if (radio_send(PTT_OFF, sizeof PTT_OFF, gen)) {
+                xStreamBufferReset(s_to_radio);   // un « maintenu » mis en file juste avant ne repart pas
+                s_ptt_held = false;
+                s_ptt_release = false;
+            } else vTaskDelay(pdMS_TO_TICKS(20));
+            continue;
+        }
+        if (n) radio_send(buf, n, gen);
     }
 }
 
@@ -481,8 +513,19 @@ static int gatt_access(uint16_t conn, uint16_t attr, struct ble_gatt_access_ctxt
             // Trame complète et autorisée : tout ou rien (50 ms au plus pour que le buffer se vide)
             for (int k = 0; k < 10 && xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r; k++)
                 vTaskDelay(pdMS_TO_TICKS(5));
+            const bool ptt = F.kind == 2 && F.buf[2] == 0x06;
+            if (ptt && F.buf[3] == 1 && s_ptt_release) {          // « relâché » pas encore parti
+                rc = BLE_ATT_ERR_INSUFFICIENT_RES;
+                filter_reset();
+                continue;
+            }
+            if (ptt && F.buf[3] == 1) s_ptt_held = true;          // avant l'envoi : une coupure ensuite relâche
             if (xStreamBufferSpacesAvailable(s_to_radio) < (size_t)r ||
-                xStreamBufferSend(s_to_radio, F.buf, r, 0) != (size_t)r) { s_drop_to_radio++; rc = BLE_ATT_ERR_INSUFFICIENT_RES; }
+                xStreamBufferSend(s_to_radio, F.buf, r, 0) != (size_t)r) {
+                s_drop_to_radio++;
+                if (ptt && F.buf[3] != 1) s_ptt_release = true;   // un « relâché » n'est jamais perdu
+                else rc = BLE_ATT_ERR_INSUFFICIENT_RES;
+            }
             filter_reset();
         }
         return rc;
