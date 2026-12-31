@@ -521,7 +521,7 @@ class ChannelsActivity : Activity() {
                         e.shiftHz = RadioMemory.parseMHz(sEdit.text.toString())?.let { it }
                             ?: (sEdit.text.toString().replace(',', '.').toDoubleOrNull()?.let { Math.round(it * 1_000_000) } ?: 0)
                         if (e.shiftHz == 0L) e.shiftDir = 0
-                        if (target != i && existing != null) mem.deleteChannel(i)   // déplacement
+                        if (target != i && existing != null) mem.moveChannel(i, target)   // garde tous les attributs
                         mem.setChannel(target, e)
                         refresh()
                         true

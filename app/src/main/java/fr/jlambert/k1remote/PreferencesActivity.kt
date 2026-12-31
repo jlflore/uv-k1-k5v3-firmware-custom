@@ -224,10 +224,13 @@ class PreferencesActivity : Activity() {
 
         // Touches latérales de la radio (menus 23 à 27), écrites en clair
         col.addView(section("TOUCHES LATÉRALES DE LA RADIO"))
-        val lastRead = RadioMemory.list(this).firstOrNull()?.let { f -> runCatching { RadioMemory.load(f) }.getOrNull() }
+        val model = prefs.lastModel
+        val functions = SideKeys.functions(model)
+        // Une sauvegarde d'avant le changement de poste vient d'une autre radio : ses numéros ne valent pas ici
+        val lastRead = RadioMemory.list(this).firstOrNull()?.takeIf { it.lastModified() >= prefs.lastModelSince }?.let { f -> runCatching { RadioMemory.load(f) }.getOrNull() }
         val known = prefs.sideKeys.split(',').mapNotNull { it.trim().toIntOrNull() }
         val current = SideKeys.KEYS.mapIndexed { i, (k, def) ->
-            known.getOrNull(i) ?: lastRead?.let { SideKeys.fromMemory(it, k.third) } ?: def
+            known.getOrNull(i) ?: lastRead?.let { SideKeys.fromMemory(it, k.third, model) } ?: SideKeys.default(def, model)
         }
         col.addView(text("Choisissez ce que fait chaque touche ; le réglage part tout de suite vers la radio (firmware Fusion PTT, radio connectée). " +
             (if (known.size == 5) "Valeurs : vos derniers choix dans l'appli."
@@ -237,14 +240,14 @@ class PreferencesActivity : Activity() {
         val sk = card()
         SideKeys.KEYS.forEachIndexed { i, (k, _) ->
             if (i > 0) sk.addView(divider())
-            sk.addView(pickRow(k.second, "Menu ${k.first}", SideKeys.FUNCTIONS, current[i]) { v ->
+            sk.addView(pickRow(k.second, "Menu ${k.first}", functions, current[i]) { v ->
                 val err = MemoryBridge.menuSender?.invoke(listOf(k.first to v))
                     ?: if (MemoryBridge.menuSender == null) "Ouvrez d'abord l'écran principal, radio connectée" else null
                 if (err != null) {
                     android.widget.Toast.makeText(this, "Non envoyé : $err", android.widget.Toast.LENGTH_LONG).show()
                 } else {
                     prefs.sideKeys = current.toMutableList().also { it[i] = v }.joinToString(",")
-                    android.widget.Toast.makeText(this, "${k.second} : ${SideKeys.FUNCTIONS[v]}", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(this, "${k.second} : ${functions[v]}", android.widget.Toast.LENGTH_SHORT).show()
                     build()
                 }
             })

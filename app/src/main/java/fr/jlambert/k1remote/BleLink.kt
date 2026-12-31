@@ -139,6 +139,8 @@ class BleLink(
     @Volatile private var payload = 20
     private val writeLock = Any()
     private val writeDone = Semaphore(0)
+    /** Caractéristique de l'écriture en cours : seul son accusé compte. */
+    @Volatile private var writing: UUID? = null
     private val descDone = Semaphore(0)
     @Volatile private var lastWriteStatus = BluetoothGatt.GATT_SUCCESS
     @Volatile private var lastDescStatus = BluetoothGatt.GATT_SUCCESS
@@ -227,6 +229,7 @@ class BleLink(
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
+            if (c.uuid != writing) return    // accusé en retard d'une autre écriture (0.85)
             lastWriteStatus = status   // GATT_SUCCESS = 0 ; tout autre statut fait échouer write()
             writeDone.release()
         }
@@ -265,10 +268,13 @@ class BleLink(
             while (off < bytes.size) {
                 val n = minOf(payload, bytes.size - off)
                 val chunk = bytes.copyOfRange(off, off + n)
-                writeDone.drainPermits()
-                lastWriteStatus = BluetoothGatt.GATT_SUCCESS
+                writing = RX
                 var sent = false
                 for (attempt in 0 until 5) {
+                    // Vidé à chaque essai : après un délai dépassé, l'accusé en retard arrive pendant que la
+                    // pile est encore occupée ; il ne doit pas valider l'écriture suivante (0.85)
+                    writeDone.drainPermits()
+                    lastWriteStatus = BluetoothGatt.GATT_SUCCESS
                     sent = if (Build.VERSION.SDK_INT >= 33) {
                         g.writeCharacteristic(c, chunk, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == 0
                     } else {
@@ -301,6 +307,7 @@ class BleLink(
         val c = ctl ?: return
         Thread({
             synchronized(writeLock) {
+                writing = CTL
                 writeDone.drainPermits()
                 val ok = if (Build.VERSION.SDK_INT >= 33)
                     g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0

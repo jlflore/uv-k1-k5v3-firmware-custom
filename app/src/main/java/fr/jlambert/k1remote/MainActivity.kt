@@ -49,6 +49,7 @@ class MainActivity : Activity() {
         private const val VID = 0x36B7
         private const val REQ_BLE = 41
         private const val KEEPALIVE_MS = 250L
+        private var crashReporterInstalled = false
         private const val STEP_MS = 280L        // pause après un appui court
         private const val LONG_STEP_MS = 700L   // pause après un appui long
         private const val WAIT_MS = 900L
@@ -151,6 +152,9 @@ class MainActivity : Activity() {
             } finally { synchronized(waiting) { if (waiting[op] === q) waiting.remove(op) } }
         }
     }
+    /** Poste annoncé par la radio (0.85) ; null = pas encore reconnu, ou firmware sans Fusion PTT. */
+    @Volatile private var radioModel: RadioModel? = null
+
     /** Firmware « Fusion PTT » détecté : réglages par commandes directes. */
     @Volatile private var direct = false
     private val parser = K5ViewerParser(onReply = { r ->
@@ -274,7 +278,7 @@ class MainActivity : Activity() {
                 if (r != null && r.size >= 5 && r[0].toInt() == 4 && r[2] == 'K'.code.toByte()) {
                     direct = true
                     Journal.add("Radio reconnue : Fusion PTT " + (if (r.size > 7) String(r, 7, r.size - 7) else "") +
-                        (if (r.size >= 7) (if (r[6].toInt() == 1) " · UV-K5 V3" else " · UV-K1") else ""))
+                        (RadioModel.of(r)?.let { " · " + it.label } ?: ""))
                     // 0.72 (revue) : capacités du firmware et verrou de démarrage établis AVANT de lancer
                     // la surveillance, pour qu'aucune commande de l'appli ne passe avant le verrou.
                     fwProtocol = if (r.size >= 6) r[5].toInt() and 0xFF else 0
@@ -285,8 +289,9 @@ class MainActivity : Activity() {
                         ui.post { if (cdc === c && startupReading) setStartupReading(true) }   // affichage
                     }
                     startWatcher(c)
-                    // Protocole 2 : modèle (réglage SetNav) et version du firmware
-                    val model = if (r.size >= 7) (if (r[6].toInt() == 1) "UV-K5 V3" else "UV-K1") else null
+                    // Protocole 2 : modèle et version du firmware
+                    val model = RadioModel.of(r)
+                    radioModel = model
                     val ver = if (r.size > 7) String(r, 7, r.size - 7) else ""
                     fwRevision = Regex("""r(\d+)""").find(ver)?.groupValues?.get(1)?.toIntOrNull() ?: 0
 
@@ -294,10 +299,11 @@ class MainActivity : Activity() {
                     // Réponse pleine et un seul chiffre : c'est au moins la dizaine (r2 → r20 et plus).
                     if (r.size == 16 && fwRevision in 1..9) fwRevision *= 10
                     ui.post {
-                        radioInfo = listOfNotNull(model, "Fusion PTT" + (if (ver.isNotEmpty()) " $ver" else "")).joinToString(" · ")
+                        radioInfo = listOfNotNull(model?.label, "Fusion PTT" + (if (ver.isNotEmpty()) " $ver" else "")).joinToString(" · ")
                         // Les flèches de l'appli suivent le réglage SetNav de la radio
-                        if (model != null) prefs.k1Arrows = model == "UV-K1"
-                        toast("$radioInfo reconnu : réglages directs et silencieux")
+                        if (model != null && model.known) { prefs.k1Arrows = model.k1Arrows; prefs.rememberModel(model) }
+                        toast(if (model == RadioModel.UNKNOWN) "Radio d'un modèle inconnu de cette version de l'appli : pilotage possible, écriture des canaux désactivée"
+                              else "$radioInfo reconnu : réglages directs et silencieux")
                         if (editor == null) buildUi()
                         applyPendingChannel()
                     }
@@ -564,9 +570,14 @@ class MainActivity : Activity() {
             return
         }
         if (pttOn) { info("PTT", "Relâchez le PTT d'abord.") { done(false, null) }; return }
+        if (radioModel == RadioModel.UNKNOWN) {
+            info("Modèle de radio inconnu", "Cette version de l'appli ne connaît pas l'organisation de la mémoire de cette radio. " +
+                "Rien n'est écrit. Mettez l'appli à jour, ou utilisez UV Studio.") { done(false, null) }
+            return
+        }
         if (c is BleLink && !c.canProgram) {
             info("Boîtier à mettre à jour", "L'écriture des canaux par Bluetooth demande K1 Relais 1.5 ou plus " +
-                "(boîtier actuel : ${c.relayVersion ?: "ancienne version"}). Flashez k1-relais-v1.5.bin, " +
+                "(boîtier actuel : ${c.relayVersion ?: "ancienne version"}). Flashez la dernière version de K1 Relais (1.6), " +
                 "ou branchez la radio directement au téléphone en USB.") { done(false, null) }
             return
         }
@@ -731,11 +742,15 @@ class MainActivity : Activity() {
 
     /** En cas de plantage, garde le rapport pour l'afficher au lancement suivant. */
     private fun installCrashReporter() {
+        if (crashReporterInstalled) return             // 0.85 : une fois par lancement, pas à chaque écran recréé
+        crashReporterInstalled = true
+        val app = applicationContext
+        val version = appVersion
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
             runCatching {
-                getSharedPreferences("k1remote", Context.MODE_PRIVATE).edit()
-                    .putString("lastCrash", "UV-Kx OPS $appVersion · Android " + Build.VERSION.RELEASE + " · " + Build.MODEL + "\n\n" +
+                app.getSharedPreferences("k1remote", Context.MODE_PRIVATE).edit()
+                    .putString("lastCrash", "UV-Kx OPS $version · Android " + Build.VERSION.RELEASE + " · " + Build.MODEL + "\n\n" +
                         android.util.Log.getStackTraceString(e))
                     .commit()
             }
@@ -817,7 +832,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        pttStop()
+        ptt.abandon()
         resumed = false
         ui.removeCallbacks(minuteTick)
     }
@@ -825,6 +840,7 @@ class MainActivity : Activity() {
     // Rotation : on recompose l'écran sans recréer l'activité, la liaison USB reste ouverte
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        ptt.abandon()
         buildUi()
     }
 
@@ -844,6 +860,12 @@ class MainActivity : Activity() {
         }
     }
 
+    // Une fenêtre passe devant (message, volet des notifications…) : le doigt n'est plus suivi
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) ptt.abandon()
+    }
+
     override fun onDestroy() {
         // Seul l'écran qui a inscrit les fonctions peut les effacer (une instance recréée les a déjà reprises)
         if (MemoryBridge.owner === this) {
@@ -855,6 +877,7 @@ class MainActivity : Activity() {
         disconnect(null)
         runCatching { unregisterReceiver(usbReceiver) }
         sender.shutdownNow()
+        pttExec.shutdown()                             // laisse partir un « relâché » déjà en file
         super.onDestroy()
     }
 
@@ -1004,6 +1027,7 @@ class MainActivity : Activity() {
     private fun onRelayRadio(on: Boolean) {
         val was = relayRadio
         relayRadio = on
+        if (!on) ptt.cut(PttController.Stop.LINK_LOST)
         if (on) {
             if (!was) { lcd.placeholder = "Connexion…"; setLink(Link.WAITING, "Radio détectée, attente de l'écran") }
         } else {
@@ -1013,7 +1037,7 @@ class MainActivity : Activity() {
             // La radio a pu redémarrer sur un autre emplacement Multiboot (autre firmware) :
             // on vérifiera de nouveau son firmware à la première image.
             direct = false
-            radioInfo = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false
+            radioInfo = null; radioModel = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false
         lightsReadAt = 0L; setStartupReading(false); radioScanList = null; scanRequested = null; scanTracker.reset(); linkGen++; spectrumKeys = false
             lastProbeAt = 0L
             watcherFor = null
@@ -1058,6 +1082,10 @@ class MainActivity : Activity() {
             onError = { msg -> ui.post { setLink(Link.OFF, msg) } }
         )
         if (!ok) return
+        if (!link.dtrOk) {
+            Journal.add("USB : la radio n'a pas accepté l'ouverture du port (DTR)")
+            toast("La radio n'a pas confirmé l'ouverture USB. Si l'écran reste vide, débranchez puis rebranchez.")
+        }
         cdc = link
         linkGen++
         lastFrameAt = 0L
@@ -1093,7 +1121,8 @@ class MainActivity : Activity() {
         sb.append("\n1750 Hz ").append(if (u(7) == 1) "ACTIF" else "non").append(" · prog. PC ").append(if (u(6) > 0) "EN COURS" else "non")
             .append(" · batterie ").append(u(9))
         if (r.size >= 28) {
-            fun a(i: Int) = dActions.getOrElse(u(i)) { "n°${u(i)}" }
+            val names = if (radioModel == RadioModel.K10PRO) dActions - "lampe" + listOf("GPS", "écran GPS", "APRS") else dActions
+            fun a(i: Int) = names.getOrElse(u(i)) { "n°${u(i)}" }
             sb.append("\nPTT physique ").append(if (u(24) == 1) "APPUYÉ" else "relâché").append(" · à distance ")
                 .append(if (u(25) == 1) "ACTIF" else "non").append(" · vu ").append(if (u(26) == 1) "appuyé" else "relâché")
             sb.append("\nSetPTT ").append(if (u(21) == 1) "UNE PRESSION" else "classique").append(" · PTT ID ")
@@ -1641,44 +1670,62 @@ class MainActivity : Activity() {
     // =====================================================================
 
     private val pttExec = java.util.concurrent.Executors.newSingleThreadExecutor()
-    @Volatile private var pttOn = false
-    private val pttHoldQueued = java.util.concurrent.atomic.AtomicBoolean(false)
-    private var pttSince = 0L
     private var pttView: TextView? = null
+    private var pttPointer = -1
 
-    private val pttRepeat = object : Runnable {
-        override fun run() {
-            if (!pttOn) return
-            // Sécurité côté téléphone aussi : 30 s au maximum
-            if (System.currentTimeMillis() - pttSince > 30_000) { pttStop(); toast("Émission coupée après 30 s"); return }
-            val c = cdc
-            if (c == null) { pttStop(); return }
-            // Maintien coalescé : au plus un en attente, et abandonné si le bouton a été relâché
-            if (pttHoldQueued.compareAndSet(false, true)) pttExec.execute {
-                pttHoldQueued.set(false)
-                if (pttOn) c.write(K5ViewerProtocol.ptt(true))
+    private val ptt = PttController(
+        exec = { job -> runCatching { pttExec.execute(job) } },          // appli fermée : exécuteur arrêté
+        later = { ms, job -> ui.postDelayed(job, ms) },
+        now = { android.os.SystemClock.elapsedRealtime() },
+        askRadio = { s, answer ->
+            // Hors du fil PTT : cette requête ne doit jamais retarder un relâchement
+            Thread {
+                val tx = PttController.transmitting(request(s.link, K5ViewerProtocol.command(0x05), 800))
+                ui.post { answer(tx) }
+            }.start()
+        },
+        onChange = ::onPttChange)
+
+    /** L'appli demande l'émission (confirmée ou non par la radio). */
+    private val pttOn get() = ptt.asking
+
+    private fun onPttChange(state: PttController.State, why: PttController.Stop?) {
+        val held = android.os.SystemClock.elapsedRealtime() - ptt.since
+        watchKick = true
+        when (state) {
+            PttController.State.ASKED -> Journal.add("Appli : bouton PTT appuyé")
+            PttController.State.ON_AIR -> Journal.add("Appli : émission confirmée par la radio ($held ms)")
+            PttController.State.NO_TX -> if (direct) explainNoTx()
+            PttController.State.IDLE -> Journal.add("Appli : bouton PTT relâché ($held ms)")
+            PttController.State.CUT -> {
+                val msg = when (why) {
+                    PttController.Stop.TIME_LIMIT -> "Émission coupée après 30 s"
+                    PttController.Stop.LINK_LOST -> "Émission coupée : liaison avec la radio perdue"
+                    PttController.Stop.WRITE_FAILED -> "Émission coupée : la radio ne reçoit plus l'appli"
+                    PttController.Stop.RADIO_STOPPED -> "La radio a arrêté l'émission"
+                    PttController.Stop.NOT_CONFIRMED -> "Émission non confirmée par la radio : demande arrêtée"
+                    PttController.Stop.SCREEN, null -> null                 // geste de l'utilisateur, évident
+                }
+                Journal.add("Appli : PTT coupé — " + (msg ?: "bouton sorti de l'écran") + " ($held ms)")
+                if (msg != null) toast("$msg. Relevez le doigt avant de rappuyer.")
             }
-            ui.postDelayed(this, 200)
         }
+        pttView?.isPressed = ptt.held
+        refreshPttBar()
     }
 
     private fun pttStart() {
-        if (pttOn) return
+        if (ptt.held) return
         if (longSequenceRunning) { toast("Émission bloquée : réglage de la radio en cours"); return }
         if (progSession) { toast("Émission bloquée : lecture des canaux en cours"); return }
         if (startupReading) { toast("Patientez : lecture de l'état de la radio"); return }
-        if (cdc == null) { toast("Radio non connectée"); return }
-        pttOn = true
-        pttSince = System.currentTimeMillis()
-        Journal.add("Appli : bouton PTT appuyé")
-        watchKick = true
-        pttView?.isPressed = true
-        refreshPttBar()
+        val c = cdc ?: run { toast("Radio non connectée"); return }
+        if (c is BleLink && !relayRadio) { toast("Boîtier connecté, mais la radio n'y est pas branchée"); return }
+        val gen = linkGen
+        // La r34 de l'UV-K1 éteint aussi le témoin d'émission en furtif : pas de confirmation possible (corrigé en r35)
+        val confirms = !(prefs.stealth && fwRevision == 34 && radioModel != RadioModel.K10PRO)
+        ptt.press(PttController.Session(c, confirms) { cdc === c && linkGen == gen })
         window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
-        ui.post(pttRepeat)
-        // Si la radio n'émet pas au bout de 0,8 s, on lui demande pourquoi (firmware r6 ou plus)
-        val since = pttSince
-        ui.postDelayed({ if (pttOn && pttSince == since && lastFlags and 0x02 == 0 && direct) explainNoTx() }, 800)
     }
 
     /** La radio refuse le PTT à distance : lire son état (commande 05) et le dire clairement. */
@@ -1703,29 +1750,22 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun pttStop() {
-        if (!pttOn) return
-        Journal.add("Appli : bouton PTT relâché (" + (System.currentTimeMillis() - pttSince) + " ms)")
-        watchKick = true
-        pttOn = false
-        ui.removeCallbacks(pttRepeat)
-        val c = cdc
-        if (c != null) pttExec.execute { repeat(2) { c.write(K5ViewerProtocol.ptt(false)) } }
-        refreshPttBar()
-    }
-
     private fun refreshPttBar() {
         val v = pttView ?: return
         // En réception d'un appelant identifié, le bouton dit qui parle
-        val talking = !pttOn && callerActive && lastCaller != null && (lastFlags and 0x04 != 0)
-        v.text = when {
-            pttOn -> "● ÉMISSION…  relâchez pour écouter"
-            talking -> "◉  $lastCaller parle"
-            else -> "Maintenir pour émettre (PTT)"
+        val talking = !ptt.held && callerActive && lastCaller != null && (lastFlags and 0x04 != 0)
+        val onAir = ptt.state == PttController.State.ON_AIR
+        v.text = when (ptt.state) {
+            // « ÉMISSION » seulement quand la radio le confirme (0.85)
+            PttController.State.ON_AIR -> "● ÉMISSION…  relâchez pour écouter"
+            PttController.State.ASKED -> "PTT demandé…  attente de la radio"
+            PttController.State.NO_TX -> "La radio n'émet pas"
+            PttController.State.CUT -> "Émission coupée : relevez le doigt"
+            PttController.State.IDLE -> if (talking) "◉  $lastCaller parle" else "Maintenir pour émettre (PTT)"
         }
-        v.setTextColor(if (pttOn) p.txOnText else if (talking) p.rxOnText else p.text)
-        v.background = Ui.shape(this, if (pttOn) p.txOnBg else if (talking) p.rxOnBg else p.surface, 16f,
-            if (pttOn) p.txOnBorder else if (talking) p.rxOnBorder else p.border, 2f)
+        v.setTextColor(if (onAir) p.txOnText else if (talking) p.rxOnText else p.text)
+        v.background = Ui.shape(this, if (onAir) p.txOnBg else if (talking) p.rxOnBg else p.surface, 16f,
+            if (ptt.held) p.txOnBorder else if (talking) p.rxOnBorder else p.border, 2f)
     }
 
     /**
@@ -1756,19 +1796,22 @@ class MainActivity : Activity() {
         textSize = 17f
         typeface = Typeface.DEFAULT_BOLD
         contentDescription = "PTT à distance : maintenir pour émettre"
+        ptt.abandon()                                  // l'ancien bouton disparaît avec le doigt posé dessus
         pttView = this
         refreshPttBar()
         setOnTouchListener { _, e ->
             when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> pttStart()
-                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> pttStop()
+                android.view.MotionEvent.ACTION_DOWN -> { pttPointer = e.getPointerId(0); pttStart() }
+                // Plusieurs doigts : c'est celui qui a lancé l'émission qui compte
+                android.view.MotionEvent.ACTION_POINTER_UP -> if (e.getPointerId(e.actionIndex) == pttPointer) ptt.release()
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> ptt.release()
             }
             true
         }
     }
 
     private fun disconnect(msg: String?) {
-        pttStop()
+        ptt.cut(PttController.Stop.LINK_LOST)
         CallLog.rxEnd(); CallLog.txEnd()
         ui.removeCallbacks(keepAlive)
         cdc?.close()
@@ -1779,7 +1822,7 @@ class MainActivity : Activity() {
         direct = false
         synchronized(rstate) { rstate.reset() }
         lastStatusAt = 0L
-        radioInfo = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false
+        radioInfo = null; radioModel = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false
         lightsReadAt = 0L; setStartupReading(false); radioScanList = null; scanRequested = null; scanTracker.reset(); linkGen++; spectrumKeys = false
         lastProbeAt = 0L
         parser.reset()
@@ -1811,6 +1854,7 @@ class MainActivity : Activity() {
             lastFlags = flags; refreshLeds()
             watchKick = true
         }
+        ptt.onRadio(flags and 0x02 != 0)
         val r = ScreenReader.read(px)
         val fw = synchronized(rstate) { if (rstate.usesFirmware) rstate.reading() else null }
         // État du firmware (0x09) prioritaire : les pixels ne servent plus qu'au code DTMF
@@ -1884,6 +1928,11 @@ class MainActivity : Activity() {
                 (if (lockedNow) listOf(KeyStep("F", true)) else emptyList())
         else steps0
         val long = steps.size > 12
+        if (steps.isEmpty()) { toast("Réglage illisible : rien n'a été envoyé"); return false }
+        // 0.85 : la suite appartient à la liaison du moment. Radio débranchée du boîtier ou autre liaison :
+        // elle s'arrête, au lieu de finir dans la radio suivante.
+        val gen = linkGen
+        fun sameLink() = cdc === c && linkGen == gen
         if (long) longSequenceRunning = true
         sender.execute {
             val rxNow = { lastFlags and 0x04 != 0 }
@@ -1891,7 +1940,7 @@ class MainActivity : Activity() {
             fun waitQuiet() {
                 val until = System.currentTimeMillis() + 120_000
                 var calmSince = 0L
-                while (System.currentTimeMillis() < until) {
+                while (System.currentTimeMillis() < until && sameLink()) {
                     if (rxNow()) calmSince = 0L
                     else if (calmSince == 0L) calmSince = System.currentTimeMillis()
                     else if (System.currentTimeMillis() - calmSince > 1500) return
@@ -1910,29 +1959,18 @@ class MainActivity : Activity() {
                     // Reprise : si le clavier a déjà été déverrouillé, on ne refait pas l'appui long sur F
                     val run = if (attempt > 0 && lockedNow && !live.locked) steps.drop(2) else steps
                     for (st in run) {
+                        if (!sameLink()) {
+                            Journal.add("Appli : suite interrompue — la liaison a changé")
+                            ui.post { toast("Réglage interrompu : la radio a été débranchée") }
+                            break@run
+                        }
                         if (long && rxNow()) { disturbed = true; break }
                         if (st.keyId == KeyStep.WAIT) { Thread.sleep(WAIT_MS); continue }
                         if (st.cmd != null) {
                             val r = request(c, st.cmd, 1200)
                             if (r == null || r.size < 2 || r[1].toInt() != 0) {
                                 val op = st.cmd.getOrNull(4)?.toInt()
-                                val why = when (r?.getOrNull(1)?.toInt()) {
-                                    null -> "pas de réponse de la radio"
-                                    3 -> if (op == 0x01) "réglage réservé au clavier de la radio (sécurité du firmware)"
-                                         else "la ligne active n'est pas en mode fréquence"
-                                    // 4 : « spectre en cours » pour toute commande refusée pendant le spectre ;
-                                    // « hors des bandes » seulement pour un changement de fréquence (op 02) hors spectre
-                                    4 -> if (op == 0x02 && !spectrumOpen()) "fréquence hors des bandes de la radio"
-                                         else "spectre ouvert sur la radio : quittez-le (EXIT), puis réessayez"
-                                    // 5 dépend de l'op : liste de scan pendant un scan (op 01, r32) ou
-                                    // caractère refusé dans un code (op 03 / 08) — revue 0.74
-                                    5 -> when (op) {
-                                        0x01 -> "scan en cours sur la radio : arrêtez le scan avant de changer de liste"
-                                        0x03 -> "code d'appel invalide (0-9, A-D, * et # seulement)"
-                                        else -> "réglage refusé (code 5)"
-                                    }
-                                    else -> "réglage refusé (code ${r[1]})"
-                                }
+                                val why = RadioRefusal.text(op, r?.getOrNull(1)?.toInt()?.and(0xFF), spectrumOpen())
                                 // Refus prouvé par l'accusé (statut non nul) : la commande attendue est refusée
                                 r?.getOrNull(1)?.toInt()?.let { st -> if (st != 0) synchronized(rstate) { rstate.onAck(st) } }
                                 Journal.add("Appli : réglage interrompu — $why")
@@ -3243,7 +3281,8 @@ class MainActivity : Activity() {
 
     /** Réglages de menu : commandes directes si le firmware les comprend, sinon touches. */
     private fun settingSteps(items: List<Pair<Int, String>>): List<KeyStep> =
-        if (direct) items.map { (menu, v) -> KeyStep("CMD", false, K5ViewerProtocol.setMenu(menu, v.toIntOrNull() ?: 0)) }
+        // Valeur illisible : rien ne part (avant la 0.85, elle devenait 0)
+        if (direct) items.map { (menu, v) -> KeyStep("CMD", false, K5ViewerProtocol.setMenu(menu, v.toIntOrNull() ?: return emptyList())) }
         else Shortcut.multiSettingSteps(items)
 
     private fun warnStealthUnplugged() {
@@ -3363,7 +3402,7 @@ class MainActivity : Activity() {
         }
         // Réglage simple : en direct si possible (sauf réglages qui attendent un n° de canal)
         val menuNo = s.menu.toIntOrNull()
-        if (s.type == "setting" && menuNo != null) MenuNumbers.refusal(menuNo, fwRevision)?.let { toast(it); return }
+        if (s.type == "setting" && menuNo != null) MenuNumbers.refusal(menuNo, fwRevision, s.value.toIntOrNull(), radioModel)?.let { toast(it); return }
         val steps = if (direct && s.type == "setting" && menuNo != null && menuNo !in MenuNumbers.keypadOnly(fwRevision) &&
                         s.value.toIntOrNull() != null) settingSteps(listOf(menuNo to s.value))
                     else s.steps()

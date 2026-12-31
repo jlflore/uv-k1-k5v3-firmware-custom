@@ -24,6 +24,9 @@ class UsbCdc(private val manager: UsbManager, val device: UsbDevice) : RadioLink
     @Volatile private var running = false
     private var reader: Thread? = null
     private val writeLock = Any()
+    /** La radio a accepté l'ouverture du port (DTR). */
+    var dtrOk = false
+        private set
 
     fun open(onData: (ByteArray, Int) -> Unit, onError: (String) -> Unit): Boolean {
         for (i in 0 until device.interfaceCount) {
@@ -59,7 +62,8 @@ class UsbCdc(private val manager: UsbManager, val device: UsbDevice) : RadioLink
         )
         conn.controlTransfer(0x21, 0x20, 0, ctrlIndex, lineCoding, lineCoding.size, 500)
         // SET_CONTROL_LINE_STATE : DTR + RTS
-        conn.controlTransfer(0x21, 0x22, 0x03, ctrlIndex, null, 0, 500)
+        // Sans DTR la radio n'envoie rien : trois essais, et l'échec est signalé (0.85)
+        dtrOk = (0 until 3).any { conn.controlTransfer(0x21, 0x22, 0x03, ctrlIndex, null, 0, 500) >= 0 }
 
         running = true
         reader = Thread({

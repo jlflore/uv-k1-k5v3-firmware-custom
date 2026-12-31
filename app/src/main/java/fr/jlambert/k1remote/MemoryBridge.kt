@@ -48,10 +48,20 @@ object SideKeys {
         "Réception sur A (RxA)", "Journal RF", "Beam (envoi du canal)", "Puissance HIGH",
         "Ignorer le décalage", "Chasse au renard", "Balise", "Appel par tonalité")
 
+    /**
+     * Fonctions dans l'ordre du poste (0.85). L'UV-K10 Pro n'a pas « Lampe torche » : tous les numéros
+     * suivants y sont décalés d'un cran, et le GPS s'ajoute à la fin.
+     */
+    fun functions(model: RadioModel?): List<String> =
+        if (model == RadioModel.K10PRO) FUNCTIONS - "Lampe torche" + listOf("GPS marche / arrêt", "Écran GPS") else FUNCTIONS
+
+    /** Réglage d'usine d'une touche, dans la numérotation du poste. */
+    fun default(value: Int, model: RadioModel?): Int = if (model == RadioModel.K10PRO && value > 1) value - 1 else value
+
     /** Valeur lue dans une sauvegarde (zone 0xA0A8) : MENU long est dans les bits 1-7 de l'octet 0. */
-    fun fromMemory(m: RadioMemory, byte: Int): Int? {
+    fun fromMemory(m: RadioMemory, byte: Int, model: RadioModel? = null): Int? {
         val v = m.image[0xA0A8 + byte].toInt() and 0xFF
         val x = if (byte == 0) v shr 1 else v
-        return x.takeIf { it < FUNCTIONS.size }
+        return x.takeIf { it < functions(model).size }
     }
 }

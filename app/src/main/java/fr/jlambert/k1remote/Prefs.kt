@@ -143,6 +143,21 @@ class Prefs(ctx: Context) {
     // ---- Mode furtif (réglages envoyés à la radio) ----
 
     /** Fonctions choisies pour les touches latérales (menus 23 à 27), « 3,0,4,0,0 » ; vide = inconnues. */
+    /** Dernier poste reconnu et depuis quand (0.85) : les numéros des touches latérales en dépendent. */
+    val lastModel: RadioModel? get() = sp.getString("lastModel", null)?.let { n -> RadioModel.entries.firstOrNull { it.name == n } }
+    val lastModelSince: Long get() = sp.getLong("lastModelSince", 0L)
+
+    fun rememberModel(m: RadioModel) {
+        val before = lastModel
+        if (before == m) return
+        val e = sp.edit().putString("lastModel", m.name)
+        // Les choix de touches d'un UV-K1 ne veulent pas dire la même chose sur un UV-K10 Pro, et inversement
+        if ((before == RadioModel.K10PRO) != (m == RadioModel.K10PRO)) {
+            e.remove("sideKeys").putLong("lastModelSince", System.currentTimeMillis())
+        }
+        e.apply()
+    }
+
     var sideKeys: String
         get() = sp.getString("sideKeys", "") ?: ""
         set(v) { sp.edit().putString("sideKeys", v).apply() }

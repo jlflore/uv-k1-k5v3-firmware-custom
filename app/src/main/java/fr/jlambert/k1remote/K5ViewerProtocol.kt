@@ -75,6 +75,8 @@ class K5ViewerParser(
     private val chunks = ByteArray(128 * 8)
     private var flags = 0
 
+    private companion object { const val MAX_LEN = 4096 }
+
     private enum class S { IDLE, H1, TYPE, LEN_H, LEN_L, PAYLOAD, END }
     private var state = S.IDLE
     private var type = 0
@@ -116,6 +118,9 @@ class K5ViewerParser(
             S.LEN_L -> {
                 len = len or b
                 pos = 0
+                // 0.85 : aucune trame de la radio n'approche cette taille (écran complet : 1 152 octets).
+                // Longueur absurde = octets perdus : on se resynchronise au lieu d'attendre 64 Ko.
+                if (len > MAX_LEN) { state = S.IDLE; return }
                 if (len > payload.size) payload = ByteArray(len)
                 state = if (len == 0) S.END else S.PAYLOAD
             }

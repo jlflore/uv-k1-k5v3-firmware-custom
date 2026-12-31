@@ -268,6 +268,8 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             else -> null
         }
 
+        private val SAVE_LOCK = Any()
+
         fun dir(ctx: Context) = File(ctx.filesDir, "sauvegardes").apply { mkdirs() }
 
         fun list(ctx: Context): List<File> =
@@ -341,6 +343,19 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
         val attr = (band and 7) or (attrOld and 0xF8) or (list shl 8)
         image[0x8000 + i * 2] = attr.toByte()
         image[0x8000 + i * 2 + 1] = (attr shr 8).toByte()
+    }
+
+    /**
+     * Déplace un canal tel quel vers une case vide : enregistrement, nom et attributs (0.85). Avant, le
+     * canal était recréé et perdait ce que l'éditeur n'affiche pas : TX Lock, canal occupé, inversion,
+     * compander, exclusion du scan.
+     */
+    fun moveChannel(from: Int, to: Int) {
+        require(from != to && channel(to) == null) { "La case d'arrivée doit être vide" }
+        image.copyInto(image, to * 16, from * 16, from * 16 + 16)
+        image.copyInto(image, 0x4000 + to * 16, 0x4000 + from * 16, 0x4000 + from * 16 + 16)
+        image.copyInto(image, 0x8000 + to * 2, 0x8000 + from * 2, 0x8000 + from * 2 + 2)
+        deleteChannel(from)
     }
 
     /** Efface un canal comme le firmware : enregistrement à FF, nom à 0, bande 7 (vide). */
@@ -444,11 +459,25 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
         }
     }
 
-    fun save(ctx: Context): File {
+    fun save(ctx: Context): File = saveIn(dir(ctx))
+
+    /**
+     * 0.85 : jamais deux sauvegardes sous le même nom (celle d'avant une écriture et celle d'après peuvent
+     * tomber dans la même seconde), et jamais de fichier à moitié écrit : fichier temporaire, puis renommage.
+     */
+    fun saveIn(folder: File): File = synchronized(SAVE_LOCK) {
         val stamp = SimpleDateFormat("yyyy-MM-dd_HHmmss", Locale.FRANCE).format(Date(date))
-        val f = File(dir(ctx), "$stamp.k1r")
-        f.outputStream().use { write(it) }
-        return f
+        val f = generateSequence(1) { it + 1 }.map { File(folder, if (it == 1) "$stamp.k1r" else "${stamp}_$it.k1r") }
+            .first { !it.exists() }
+        val tmp = File(folder, f.name + ".tmp")
+        try {
+            java.io.FileOutputStream(tmp).use { out -> write(object : java.io.FilterOutputStream(out) {
+                override fun write(b: ByteArray, off: Int, len: Int) = out.write(b, off, len)
+                override fun close() { out.flush(); out.fd.sync(); super.close() }
+            }) }
+            if (!tmp.renameTo(f)) error("Sauvegarde impossible : espace de stockage indisponible")
+        } finally { tmp.delete() }
+        f
     }
 
     /** Export lisible (colonnes proches de CHIRP). */

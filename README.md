@@ -1,4 +1,18 @@
-# K1 Remote Essai · version 0.84-essai (firmware Fusion PTT r32 ou r33)
+# K1 Remote Essai · version 0.85-essai (firmware Fusion PTT r32 à r35)
+
+## 0.85-essai — poste reconnu, PTT plus sûr
+
+- **Poste reconnu à la connexion** : UV-K1, UV-K5 V3 ou UV-K10 Pro, d'après la réponse de présence du firmware Fusion PTT. Modèle inconnu : pilotage permis, écriture des canaux refusée (`RadioModel.kt`).
+- UV-K10 Pro : fonctions des touches latérales dans sa propre numérotation (pas de « Lampe torche », GPS en plus) ; réglages passant par le clavier refusés à partir du menu 28, dont les numéros diffèrent.
+- **PTT à distance** réécrit (`PttController.kt`, testé sans radio) :
+  - « ÉMISSION » ne s'affiche que lorsque la radio confirme qu'elle émet ;
+  - chaque appui commence par un « relâché » réussi ; un envoi en retard d'un ancien appui est jeté ;
+  - une émission arrêtée (30 s, liaison perdue, arrêt par la radio, émission non confirmée) ne reprend jamais sans un nouvel appui ;
+  - le PTT est lâché quand l'appli passe derrière une fenêtre, quand l'écran tourne, ou quand le doigt qui a lancé l'émission se lève, même si un autre reste posé.
+- Réglages : valeur illisible ou hors limites refusée avant l'envoi ; refus de la radio expliqués en clair ; une suite de réglages s'arrête si la radio change ou se débranche.
+- Canaux : déplacer un canal garde tous ses attributs (verrou d'émission, canal occupé, inversion, compander, exclusion du scan). Sauvegardes : jamais deux sous le même nom, jamais de fichier à moitié écrit.
+- Liaison : accusé Bluetooth en retard ignoré, réponse de longueur absurde écartée, refus d'ouverture USB signalé.
+- Conseillé : firmware r35 (la r34 cache au téléphone les réceptions en furtif) et K1 Relais 1.6.
 
 ## 0.84-essai — firmware F4HWN v8 (Fusion PTT r33)
 
