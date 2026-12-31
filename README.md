@@ -12,7 +12,8 @@ Carte : ESP32-S3 DevKitC-1 N16R8, deux ports USB-C.
 - Téléphone déconnecté : les commandes en attente sont jetées et « relâché » part en priorité vers la radio,
   répété jusqu'à ce que l'USB l'accepte ou que la radio change.
 - Tant que ce « relâché » n'est pas parti, tout « maintenu » est refusé.
-- Un « relâché » n'est jamais perdu, même quand la file est pleine.
+- Un « relâché » n'est jamais perdu, même quand la file est pleine ou que l'USB le refuse.
+- L'autorisation d'écrire les canaux (appui sur BOOT) se ferme si la radio est débranchée ou remplacée.
 
 ## Compiler
 ESP-IDF 5.3.2 (GCC 13.2.0_20240530) :

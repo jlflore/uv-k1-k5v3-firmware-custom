@@ -27,7 +27,7 @@ static jmp_buf stop; static int steps; static void (*hook)(int);
 static size_t xStreamBufferReceive(int b,void*d,size_t n,int t){ if(steps--<=0)longjmp(stop,1); if(hook)hook(steps); if(n>qn)n=qn;memcpy(d,q,n);memmove(q,q+n,qn-n);qn-=n;return n;}
 static void vTaskDelay(int t){now+=t*1000;}
 static void xSemaphoreTake(int a,int b){} static void xSemaphoreGive(int a){}
-static int s_cdc=1,s_cdc_lock; static volatile bool s_radio=true,s_ptt_held,s_ptt_release; static volatile uint32_t s_usb_gen,s_ble_gen,s_tx_bytes,s_drop_to_radio,s_denied;
+static int s_cdc=1,s_cdc_lock; static volatile bool s_radio=true,s_ptt_held,s_ptt_release,s_ptt_want; static volatile uint32_t s_usb_gen,s_ble_gen,s_tx_bytes,s_drop_to_radio,s_denied;
 static uint8_t out[8192]; static size_t on; static int fail;
 static int cdc_acm_host_data_tx_blocking(int h,const uint8_t*b,size_t n,int t){if(fail){fail--;return 1;}memcpy(out+on,b,n);on+=n;return 0;}
 static bool prog_open(void){return false;}
@@ -39,7 +39,7 @@ static void run(int k){steps=k; if(!setjmp(stop))to_radio_task(0);}
 static const uint8_t H[]={0xAA,0x55,6,1,0xA4},R[]={0xAA,0x55,6,0,0xA5},KA[]={0x55,0xAA,0,0};
 static int bad; static void ok(const char*n,bool c){printf("%s %s\n",c?"OK   ":"ECHEC",n);bad+=!c;}
 static bool last(const uint8_t*f,size_t n){return on>=n&&!memcmp(out+on-n,f,n);}
-static void init(void){qn=on=0;s_ptt_held=s_ptt_release=false;s_radio=true;fail=0;hook=0;filter_reset();}
+static void init(void){qn=on=0;s_ptt_held=s_ptt_release=s_ptt_want=false;s_radio=true;fail=0;hook=0;filter_reset();}
 static size_t at; static void unplug(int k){ if(k==6){ s_usb_gen++; at=on; } if(k<6&&on!=at){ printf("fuite\n"); bad++; } }
 static int rx(const uint8_t*,uint16_t); static void gone2(int k){ static const uint8_t r[]={0xAA,0x55,6,0,0xA5}; if(k==3){ rx(r,5); s_ble_gen++; } }
 static void gone(int k){ if(k==3) s_ble_gen++; }
@@ -57,6 +57,9 @@ int main(void){
  init(); rx(H,5); rx(R,5); hook=gone; run(6); ok("telephone perdu apres un relache : la radio finit relachee",last(R,5));
  init(); rx(H,5); s_ptt_held=false; while(xStreamBufferSpacesAvailable(0)>=5) rx(KA,4),rx(KA,4); s_ptt_held=false; rx(R,5); run(4); ok("relache initial sur file pleine : envoye",last(R,5));
  init(); rx(H,5); fail=25; s_ble_gen++; { steps=40; s_ptt_release=true; if(!setjmp(stop)) to_radio_task(0); } ok("USB bloque longtemps : relache garde jusqu'au succes",last(R,5)&&!s_ptt_release);
+ init(); rx(H,5); run(2); rx(R,5); fail=1; run(6); ok("relache ordinaire refuse par l'USB : renvoye",last(R,5)&&!s_ptt_release);
+ init(); rx(H,5); fail=1; run(4); ok("maintenu refuse par l'USB, doigt pose : pas de relache parasite",on==0);
+ init(); { uint32_t p=s_ble_gen; s_ble_gen++; ok("telephone perdu entre lecture et envoi : maintenu non transmis",!radio_send(H,5,s_usb_gen,p)&&on==0); }
  init(); s_ptt_release=true; ok("maintenu refuse tant que le relache n'est pas parti",rx(H,5)!=0&&qn==0);
  uint8_t w[]={0xAA,0x55,8,4,1,40,0,0,0}; init(); rx(w,9); run(2); ok("commande directe inchangee",on==9);
  return bad; }
