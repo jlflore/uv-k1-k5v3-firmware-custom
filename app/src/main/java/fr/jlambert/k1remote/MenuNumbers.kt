@@ -40,6 +40,8 @@ object MenuNumbers {
 
     /** Message si un raccourci de réglage ne doit pas être envoyé à cette radio ; null = envoi permis. */
     fun refusal(menu: Int, revision: Int, value: Int? = null, model: RadioModel? = null): String? = when {
+        // ChSave, ChDele, ChName : écriture des canaux, interdite sur un modèle que l'appli ne connaît pas
+        model == RadioModel.UNKNOWN && menu in 15..17 -> "Menu $menu : écriture des canaux désactivée sur ce modèle de radio, inconnu de l'appli."
         !isV8(revision) -> null
         menu in 75..78 -> "Menu $menu : ce numéro a changé avec le firmware v8 (MyCall et APRS). Modifiez ce raccourci."
         menu >= 80 -> "Menu $menu : réglage caché, déplacé par le firmware v8. Faites-le au clavier de la radio."

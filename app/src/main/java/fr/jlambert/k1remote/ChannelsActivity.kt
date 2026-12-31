@@ -515,11 +515,13 @@ class ChannelsActivity : Activity() {
                     target !in 0 until RadioMemory.CHANNELS -> { numEdit.error = "Numéro de 1 à 1 024"; false }
                     hz == null -> { fEdit.error = "Fréquence illisible ou hors de la plage (18 à 1 300 MHz)"; false }
                     target != i && mem.channel(target) != null -> { numEdit.error = "Canal ${target + 1} déjà occupé"; false }
+                    // Sans valeur, le canal perdait son décalage sans le dire et émettait sur la sortie du relais (0.85)
+                    e.shiftDir != 0 && (RadioMemory.parseShift(sEdit.text.toString()) ?: 0L) <= 0L -> {
+                        sEdit.error = "Indiquez le décalage en MHz, ou choisissez « Aucun »"; false }
                     else -> {
                         e.name = nameEdit.text.toString().trim()
                         e.rxHz = hz
-                        e.shiftHz = RadioMemory.parseMHz(sEdit.text.toString())?.let { it }
-                            ?: (sEdit.text.toString().replace(',', '.').toDoubleOrNull()?.let { Math.round(it * 1_000_000) } ?: 0)
+                        e.shiftHz = RadioMemory.parseShift(sEdit.text.toString()) ?: 0L
                         if (e.shiftHz == 0L) e.shiftDir = 0
                         if (target != i && existing != null) mem.moveChannel(i, target)   // garde tous les attributs
                         mem.setChannel(target, e)

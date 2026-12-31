@@ -352,6 +352,7 @@ class MainActivity : Activity() {
      */
     private fun readRadioMemory(c: RadioLink, progress: (Int, Int) -> Unit): RadioMemory {
         val replies = java.util.concurrent.LinkedBlockingQueue<Pair<Int, ByteArray>>()
+        val gen = linkGen                           // une autre radio derrière le même boîtier : on s'arrête (0.85)
         progSession = true
         try {
             Thread.sleep(400)                       // laisse passer la fin des trames d'écran
@@ -373,7 +374,7 @@ class MainActivity : Activity() {
             for (range in RadioMemory.RANGES) {
                 var off = range.first
                 while (off <= range.last) {
-                    if (cdc !== c) error("Liaison avec la radio perdue")
+                    if (cdc !== c || linkGen != gen) error("Liaison avec la radio perdue")
                     val size = minOf(ProgProtocol.MAX_READ, range.last + 1 - off)
                     var got: ByteArray? = null
                     for (attempt in 0 until 4) {
@@ -452,7 +453,8 @@ class MainActivity : Activity() {
                                  cancelled: () -> Boolean, step: (String, Int) -> Unit,
                                  /** Passage atomique à l'écriture ; faux = annulation demandée juste avant (revue 0.76). */
                                  beginWriting: () -> Boolean = { !cancelled() }): File {
-        val blocks = draft.diff(base)
+        val blocks = draft.blocks(base)
+        val gen = linkGen                           // une autre radio derrière le même boîtier : on s'arrête (0.85)
         if (blocks.isEmpty()) error("Aucune modification à envoyer")
         if (c is BleLink) {
             c.requestProgramming(true)
@@ -465,7 +467,7 @@ class MainActivity : Activity() {
                 while (!c.progOpen) {
                     if (++polls % 8 == 0) c.refreshState()      // toutes les 2 s, si les notifications manquent
                     if (cancelled()) throw WriteCancelled()
-                    if (cdc !== c) error("Liaison avec le boîtier perdue")
+                    if (cdc !== c || linkGen != gen) error("Liaison avec le boîtier perdue")
                     val left = ((end - System.currentTimeMillis()) / 1000).toInt()
                     if (left <= 0) error("Pas d'appui sur BOOT dans les 30 secondes : rien n'a été écrit")
                     step("Appuyez brièvement sur le bouton BOOT du boîtier\n(lumière orange clignotante) — $left s", -1)
@@ -493,7 +495,7 @@ class MainActivity : Activity() {
             for (range in RadioMemory.RANGES) {
                 var off = range.first
                 while (off <= range.last) {
-                    if (cdc !== c) error("Liaison avec la radio perdue")
+                    if (cdc !== c || linkGen != gen) error("Liaison avec la radio perdue")
                     if (cancelled()) throw WriteCancelled()
                     val size = minOf(ProgProtocol.MAX_READ, range.last + 1 - off)
                     System.arraycopy(progRead(c, q, ts, off, size), 0, img, off, size)
@@ -520,7 +522,7 @@ class MainActivity : Activity() {
             for ((off, data) in blocks) {
                 var ok = false
                 for (attempt in 0 until 3) {
-                    if (cdc !== c) error("Liaison avec la radio perdue")
+                    if (cdc !== c || linkGen != gen) error("Liaison avec la radio perdue")
                     if (c is BleLink && !c.progOpen)
                         error("Autorisation d'écriture refermée sur le boîtier (10 minutes écoulées ou BOOT pressé)")
                     q.clear()
@@ -1811,10 +1813,15 @@ class MainActivity : Activity() {
     }
 
     private fun disconnect(msg: String?) {
+        val talking = ptt.asking
         ptt.cut(PttController.Stop.LINK_LOST)
         CallLog.rxEnd(); CallLog.txEnd()
         ui.removeCallbacks(keepAlive)
-        cdc?.close()
+        // 0.85 : « relâché » vient d'être mis en file ; la liaison se ferme après lui, sur le même fil
+        // (sauf si la liaison est déjà morte, ses essais échouent alors tout de suite)
+        cdc?.let { old ->
+            if (!talking || runCatching { pttExec.execute { runCatching { old.close() } } }.isFailure) old.close()
+        }
         cdc = null
         pendingBle?.close()
         pendingBle = null
@@ -3362,6 +3369,8 @@ class MainActivity : Activity() {
             }
             val t = s.team ?: return
             t.problem()?.let { toast(it); return }
+            // Un profil d'équipe s'enregistre dans un canal (ChSave)
+            if (radioModel == RadioModel.UNKNOWN) { toast("Modèle de radio inconnu : l'écriture des canaux est désactivée, équipe non envoyée"); return }
             // 0.69 : la radio affiche déjà les réglages de l'équipe (témoin allumé) → on demande
             // avant de tout renvoyer (≈ quelques secondes de radio occupée pour rien).
             if (!force && teamActive(s)) {

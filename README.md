@@ -11,6 +11,8 @@
   - le PTT est lâché quand l'appli passe derrière une fenêtre, quand l'écran tourne, ou quand le doigt qui a lancé l'émission se lève, même si un autre reste posé.
 - Réglages : valeur illisible ou hors limites refusée avant l'envoi ; refus de la radio expliqués en clair ; une suite de réglages s'arrête si la radio change ou se débranche.
 - Canaux : déplacer un canal garde tous ses attributs (verrou d'émission, canal occupé, inversion, compander, exclusion du scan). Sauvegardes : jamais deux sous le même nom, jamais de fichier à moitié écrit.
+- Envoi des canaux : les canaux créés ou déplacés sont écrits avant d'effacer les anciens ; un envoi interrompu ne perd plus un canal. L'envoi s'arrête si une autre radio est branchée au boîtier.
+- Décalage relais : la valeur est obligatoire quand + ou − est choisi (avant, le décalage disparaissait sans le dire).
 - Liaison : accusé Bluetooth en retard ignoré, réponse de longueur absurde écartée, refus d'ouverture USB signalé.
 - Conseillé : firmware r35 (la r34 cache au téléphone les réceptions en furtif) et K1 Relais 1.6.
 

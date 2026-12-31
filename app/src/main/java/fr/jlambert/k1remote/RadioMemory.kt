@@ -237,6 +237,10 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             return if (hz in 18_000_000..1_300_000_000) hz else null
         }
 
+        /** Décalage relais en MHz (« 0,6 », « 7,6 ») → Hz ; null si illisible ou hors de 0 à 100 MHz. */
+        fun parseShift(s: String): Long? = s.trim().replace(',', '.').toDoubleOrNull()
+            ?.takeIf { it >= 0.0 && it <= 100.0 }?.let { Math.round(it * 1_000_000) }
+
         private val MODES = listOf("FM", "AM", "USB", "BYP", "RAW")
         private val POWERS = listOf("USER", "LOW 1", "LOW 2", "LOW 3", "LOW 4", "LOW 5", "MID", "HIGH")
         // Ordre de l'énumération STEP_Setting_t du firmware (frequencies.h), en centièmes de kHz
@@ -385,6 +389,21 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             }
         }
         return out
+    }
+
+    /**
+     * Blocs à écrire dans la radio, dans l'ordre : d'abord les canaux créés, déplacés ou modifiés, ensuite
+     * seulement les canaux effacés (0.85). Un envoi interrompu pendant un déplacement laisse donc le canal
+     * à l'un des deux endroits, ou aux deux, jamais nulle part.
+     */
+    fun blocks(base: RadioMemory): List<Pair<Int, ByteArray>> {
+        val mid = copy()
+        for (i in 0 until CHANNELS) if (channel(i) == null && base.channel(i) != null) {
+            base.image.copyInto(mid.image, i * 16, i * 16, i * 16 + 16)
+            base.image.copyInto(mid.image, 0x4000 + i * 16, 0x4000 + i * 16, 0x4000 + i * 16 + 16)
+            base.image.copyInto(mid.image, 0x8000 + i * 2, 0x8000 + i * 2, 0x8000 + i * 2 + 2)
+        }
+        return mid.diff(base) + diff(mid)
     }
 
     private fun u8(a: Int) = image[a].toInt() and 0xFF

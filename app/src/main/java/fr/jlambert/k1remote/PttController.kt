@@ -127,25 +127,31 @@ class PttController(
             failures >= MAX_FAILURES -> { cut(Stop.WRITE_FAILED); return }
             // Pendant un long code DTMF de début, la radio n'envoie aucune image : on attend 12 s
             s.confirms && state == State.ASKED && t - since >= ASK_MS -> { cut(Stop.NOT_CONFIRMED); return }
-            state == State.NO_TX && t - since >= REFUSED_MS -> { cut(Stop.NOT_CONFIRMED); return }
+            // « N'émet pas » depuis 4 s : une image en retard peut tromper, on demande à la radio avant de couper
+            state == State.NO_TX && t - since >= ASK_MS -> { cut(Stop.NOT_CONFIRMED); return }
+            state == State.NO_TX && t - since >= REFUSED_MS && !checking && t >= nextCheck -> check(g, s, Stop.NOT_CONFIRMED)
             // Témoin éteint pendant l'émission : une image peut être en retard, on demande à la radio
-            state == State.ON_AIR && noTxSince != 0L && t - noTxSince >= CUT_MS && !checking && t >= nextCheck -> {
-                checking = true
-                askRadio(s) { tx ->
-                    if (g == gesture && asking) {
-                        checking = false
-                        nextCheck = now() + CUT_MS
-                        when (tx) {
-                            true -> noTxSince = 0L
-                            false -> if (noTxSince != 0L) cut(Stop.RADIO_STOPPED)
-                            null -> {}                    // inconnu : on garde l'état et on redemandera
-                        }
-                    }
+            state == State.ON_AIR && noTxSince != 0L && t - noTxSince >= CUT_MS && !checking && t >= nextCheck -> check(g, s, Stop.RADIO_STOPPED)
+        }
+        if (g != gesture || !asking) return             // coupé par une réponse immédiate
+        hold(g, s)
+        later(HOLD_MS) { tick(g) }
+    }
+
+    /** Demande à la radio si elle émet ; coupe seulement si elle répond non. */
+    private fun check(g: Long, s: Session, why: Stop) {
+        checking = true
+        askRadio(s) { tx ->
+            if (g == gesture && asking) {
+                checking = false
+                nextCheck = now() + CUT_MS
+                when (tx) {
+                    true -> { noTxSince = 0L; if (state != State.ON_AIR) set(State.ON_AIR, null) }
+                    false -> if (noTxSince != 0L) cut(why)
+                    null -> {}                            // inconnu : on garde l'état et on redemandera
                 }
             }
         }
-        hold(g, s)
-        later(HOLD_MS) { tick(g) }
     }
 
     /**

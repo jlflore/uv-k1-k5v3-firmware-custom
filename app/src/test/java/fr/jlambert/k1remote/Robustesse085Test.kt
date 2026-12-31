@@ -61,6 +61,35 @@ class Robustesse085Test {
         assertTrue(runCatching { m.setChannel(4, m.edit(m.channel(9)!!)); m.moveChannel(9, 4) }.isFailure)
     }
 
+    /** Envoi coupé après n'importe quel bloc : un canal déplacé reste lisible quelque part. */
+    @Test fun deplacementInterrompu() {
+        val img = ByteArray(RadioMemory.SIZE) { 0xFF.toByte() }
+        for (i in 0 until RadioMemory.CHANNELS) { img[0x8000 + i * 2] = 7; img[0x8000 + i * 2 + 1] = 0; for (k in 0 until 16) img[0x4000 + i * 16 + k] = 0 }
+        for ((from, to) in listOf(0 to 99, 99 to 0, 5 to 6, 6 to 5)) {
+            val base = RadioMemory(img.copyOf(), "", 0L, "")
+            base.setChannel(from, ChannelEdit(name = "RELAIS", rxHz = 145_600_000, shiftDir = 2, shiftHz = 600_000))
+            base.setChannel(200, ChannelEdit(name = "SUPPR", rxHz = 146_000_000))
+            val want = base.channel(from)!!.raw.toList()
+            val draft = base.copy(); draft.moveChannel(from, to); draft.deleteChannel(200)
+            val radio = base.copy()
+            for ((off, d) in draft.blocks(base)) {
+                d.copyInto(radio.image, off)
+                assertTrue("$from vers $to", listOf(from, to).any { val c = radio.channel(it); c != null && c.name == "RELAIS" && c.raw.toList() == want })
+            }
+            assertArrayEquals(draft.image, radio.image)
+        }
+    }
+
+    @Test fun decalage() {
+        assertEquals(600_000L, RadioMemory.parseShift("0,6")); assertEquals(7_600_000L, RadioMemory.parseShift("7.6"))
+        assertNull(RadioMemory.parseShift("")); assertNull(RadioMemory.parseShift("-0,6")); assertNull(RadioMemory.parseShift("abc"))
+    }
+
+    @Test fun modeleInconnuEcriture() {
+        for (m in 15..17) assertNotNull(MenuNumbers.refusal(m, 35, 1, RadioModel.UNKNOWN))
+        assertNull(MenuNumbers.refusal(2, 35, 1, RadioModel.UNKNOWN))
+    }
+
     @Test fun reponseHorsNorme() {
         val got = mutableListOf<ByteArray>()
         val p = K5ViewerParser(onReply = { got += it }) { _, _ -> }

@@ -139,8 +139,19 @@ class BleLink(
     @Volatile private var payload = 20
     private val writeLock = Any()
     private val writeDone = Semaphore(0)
-    /** Caractéristique de l'écriture en cours : seul son accusé compte. */
-    @Volatile private var writing: UUID? = null
+    /** Accusé pas encore arrivé d'une écriture dont l'attente est dépassée (protégé par [writeLock]). */
+    private var owed = false
+
+    /**
+     * Avant une écriture : l'accusé en retard de la précédente doit être arrivé. Sinon il validerait la
+     * suivante à tort (0.85). Toujours rien : la liaison ne suit plus, l'écriture est ratée.
+     */
+    private fun settled(): Boolean {
+        if (owed && !writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) return false
+        owed = false
+        writeDone.drainPermits()
+        return true
+    }
     private val descDone = Semaphore(0)
     @Volatile private var lastWriteStatus = BluetoothGatt.GATT_SUCCESS
     @Volatile private var lastDescStatus = BluetoothGatt.GATT_SUCCESS
@@ -229,7 +240,6 @@ class BleLink(
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            if (c.uuid != writing) return    // accusé en retard d'une autre écriture (0.85)
             lastWriteStatus = status   // GATT_SUCCESS = 0 ; tout autre statut fait échouer write()
             writeDone.release()
         }
@@ -263,22 +273,22 @@ class BleLink(
         val g = gatt ?: return false
         val c = rx ?: return false
         if (!ready) return false
+        // PTT : écriture avec réponse. Le boîtier confirme qu'il a pris l'ordre, ou le refuse (0.85)
+        val type = if (K5ViewerProtocol.isPtt(bytes)) BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                   else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
         synchronized(writeLock) {
             var off = 0
             while (off < bytes.size) {
                 val n = minOf(payload, bytes.size - off)
                 val chunk = bytes.copyOfRange(off, off + n)
-                writing = RX
                 var sent = false
                 for (attempt in 0 until 5) {
-                    // Vidé à chaque essai : après un délai dépassé, l'accusé en retard arrive pendant que la
-                    // pile est encore occupée ; il ne doit pas valider l'écriture suivante (0.85)
-                    writeDone.drainPermits()
+                    if (!settled()) return false
                     lastWriteStatus = BluetoothGatt.GATT_SUCCESS
                     sent = if (Build.VERSION.SDK_INT >= 33) {
-                        g.writeCharacteristic(c, chunk, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE) == 0
+                        g.writeCharacteristic(c, chunk, type) == 0
                     } else {
-                        c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                        c.writeType = type
                         c.value = chunk
                         g.writeCharacteristic(c)
                     }
@@ -287,7 +297,7 @@ class BleLink(
                 }
                 if (!sent) return false
                 // Pas d'accusé de la pile Bluetooth en 300 ms : l'écriture est considérée comme ratée
-                if (!writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) return false
+                if (!writeDone.tryAcquire(300, TimeUnit.MILLISECONDS)) { owed = true; return false }
                 if (lastWriteStatus != BluetoothGatt.GATT_SUCCESS) return false
                 off += n
             }
@@ -307,12 +317,11 @@ class BleLink(
         val c = ctl ?: return
         Thread({
             synchronized(writeLock) {
-                writing = CTL
-                writeDone.drainPermits()
+                if (!settled()) return@Thread
                 val ok = if (Build.VERSION.SDK_INT >= 33)
                     g.writeCharacteristic(c, v, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == 0
                 else { c.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT; c.value = v; g.writeCharacteristic(c) }
-                if (ok) writeDone.tryAcquire(1, TimeUnit.SECONDS)
+                if (ok && !writeDone.tryAcquire(1, TimeUnit.SECONDS)) owed = true
             }
         }, "k1-ble-led").start()
     }

@@ -65,6 +65,8 @@ object K5ViewerProtocol {
         val v = if (hold) 1 else 0
         return byteArrayOf(0xAA.toByte(), 0x55, 0x06, v.toByte(), (v xor 0xA5).toByte())
     }
+
+    fun isPtt(b: ByteArray) = b.size == 5 && b[0] == 0xAA.toByte() && b[1].toInt() == 0x55 && b[2].toInt() == 0x06
 }
 
 class K5ViewerParser(

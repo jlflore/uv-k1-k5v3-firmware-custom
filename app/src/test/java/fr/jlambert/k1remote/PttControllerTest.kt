@@ -70,7 +70,7 @@ class PttControllerTest {
     }
 
     @Test fun refusDeLaRadio() {
-        val b = Bench(); b.press(); b.run(1000) { b.ptt.onRadio(false) }
+        val b = Bench(radio = false); b.press(); b.run(1000) { b.ptt.onRadio(false) }
         assertEquals(State.NO_TX, b.ptt.state)
         b.run(4000) { b.ptt.onRadio(false) }
         assertEquals(State.CUT, b.ptt.state); assertEquals(Stop.NOT_CONFIRMED, b.lastStop)
@@ -83,6 +83,14 @@ class PttControllerTest {
         val b = Bench(); b.press(); b.run(11_500); assertEquals(State.ASKED, b.ptt.state)
         b.ptt.onRadio(true); assertEquals(State.ON_AIR, b.ptt.state)
         val c = Bench(); c.press(); c.run(13_000); assertEquals(State.CUT, c.ptt.state); assertEquals(Stop.NOT_CONFIRMED, c.lastStop)
+    }
+
+    /** Une seule image en retard pendant un long code DTMF : pas de coupure à 4 s si la radio émet ou se tait. */
+    @Test fun imageEnRetardPendantLeCodeDeDebut() {
+        val b = Bench(radio = null); b.press(); b.run(900); b.ptt.onRadio(false); b.run(9_000)
+        assertEquals(State.NO_TX, b.ptt.state); b.ptt.onRadio(true); assertEquals(State.ON_AIR, b.ptt.state)
+        val c = Bench(radio = null); c.press(); c.run(900); c.ptt.onRadio(false); c.run(12_000); assertEquals(Stop.NOT_CONFIRMED, c.lastStop)
+        val d = Bench(radio = true); d.press(); d.run(900); d.ptt.onRadio(false); d.run(5_000); assertEquals(State.ON_AIR, d.ptt.state)
     }
 
     @Test fun imageEnRetardNeCoupePas() {
