@@ -1777,7 +1777,9 @@ void CheckKeys(void)
                     boot_counter_10ms   = 0;
                     gPttIsPressed       = true;
                     gPttOnePushCounter = 1;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
                     KEYBOARD_RemoteTxStart();
+#endif
                     ProcessKey(KEY_PTT, true, false);
                 } 
                 else if (gPttOnePushCounter == 3)
@@ -1817,7 +1819,9 @@ void CheckKeys(void)
                 boot_counter_10ms   = 0;
                 gPttDebounceCounter = 0;
                 gPttIsPressed       = true;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
                 KEYBOARD_RemoteTxStart();
+#endif
                 ProcessKey(KEY_PTT, true, false);
             }
         }
@@ -2499,8 +2503,9 @@ static void K1R_RunCommand(void)
             // r34 : une valeur hors bornes est refusée ; avant, elle était ramenée à la limite et
             // annoncée comme réussie (ChSave aurait écrit dans le dernier canal).
             int32_t mn = 0, mx = 0;
-            if (MENU_GetLimits(id, &mn, &mx) != 0) { status = 3; break; }   // menu sans valeur numérique
-            if (value < mn || value > mx) { status = 2; break; }
+            const bool limits = MENU_GetLimits(id, &mn, &mx) == 0;
+            if (!limits && id != MENU_OFFSET) { status = 3; break; }   // menu sans valeur numérique
+            if (limits && (value < mn || value > mx)) { status = 2; break; }
             gSubMenuSelection = value;                           // seulement après autorisation
             MENU_AcceptSettingId(id);
             // Réglage direct : rien ne « sort du menu », il faut appliquer soi-même ce que la

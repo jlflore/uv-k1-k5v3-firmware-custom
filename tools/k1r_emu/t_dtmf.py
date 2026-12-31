@@ -35,6 +35,9 @@ ok('plafond 30 s avec codes au maximum',started and e.t()-started<31.5,f'{e.t()-
 # relâchement normal : le code de fin est bien envoyé
 find(e,300,100,100,100,100) if 0 else None
 hold(e,12000); e.usb(Rl); t=e.t(); e.run(20000,lambda s:not s.pa()); ok('relâchement normal : code de fin conservé',5<e.t()-t<12,f'{e.t()-t:.1f} s'); ok('aucun redémarrage',not e.reset and not e.err)
+# relâché pendant le code de début, puis relâché juste après l'expiration
+e.run(1500); hold(e,1600); assert e.pa(); e.usb(Rl); t=e.t(); e.run(20000,lambda s:s.r8('gK1R_TxStartCode')==0 if 'gK1R_TxStartCode' in s.sym else not s.pa()); ok('relâché : code de début interrompu',e.t()-t<.5,f'{e.t()-t:.2f} s'); e.run(15000,lambda s:not s.pa()); e.run(500)
+hold(e,1600); assert e.pa(); e.ka=False; e.run(4000,lambda s:s.r8('gRemotePttExpired')==1); e.usb(Rl); t=e.t(); e.run(20000,lambda s:not s.pa()); ok('relâché juste après l\'expiration : pas de code de fin',e.t()-t<.6,f'{e.t()-t:.2f} s'); e.ka=True; e.run(800)
 # téléphone qui insiste pendant un redémarrage de la radio
 e=Emu(b,bytearray(e.flash)); e.ka=True; on=tx(e,6000); ok('redémarrage de la radio, PTT tenu : pas d\'émission',on==0,f'{on:.1f} s'); e.usb(Rl); e.run(300); hold(e,800); ok('nouvel appui : émission',e.pa()); e.usb(Rl); e.run(800)
 # durée maximale atteinte au PTT de la radio, encore tenu, puis boucle occupée 8 s

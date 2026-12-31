@@ -57,6 +57,7 @@ void NMI_Handler(void)
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 #include "driver/bk4819.h"
 #include "functions.h"
+extern volatile bool gK1R_PaMayBeOn;   // App/driver/bk4829.c
 void K1R_TxEmergencyReset(void);   // App/scheduler.c
 #endif
 
@@ -64,7 +65,7 @@ void HardFault_Handler(void)
 {
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
   /* K1 Remote (r34) : jamais bloqué avec l'étage d'émission actif (radio ou appli externe) */
-  const int tx = BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE) || gCurrentFunction == FUNCTION_TRANSMIT;
+  const int tx = BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE) || gK1R_PaMayBeOn || gCurrentFunction == FUNCTION_TRANSMIT;
   BK4819_EmergencyTxOff();         /* sans condition : la copie en RAM peut être en avance sur la puce */
   if (tx)
     K1R_TxEmergencyReset();

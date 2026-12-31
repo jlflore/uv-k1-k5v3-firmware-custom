@@ -90,18 +90,26 @@ static volatile uint8_t gRemotePttSettle = REMOTE_PTT_SETTLE_10MS;
 static uint32_t gSerialLastByte = 0;
 static bool gSerialSeen = false;                  // premier octet reçu depuis le démarrage
 static bool gTxByRemote = false;                  // émission en cours demandée par le téléphone
+static volatile bool gTxRemoteLost = false;       // son autorisation a expiré : mémorisé jusqu'à l'émission suivante
 
 // Appelé au début de chaque émission par PTT (app.c)
 void KEYBOARD_RemoteTxStart(void)
 {
-    gTxByRemote = gRemotePttActive && GPIO_IsInputPinSet(GPIO_PIN_PTT);
+    gTxRemoteLost = false;
+    gTxByRemote   = gRemotePttActive && GPIO_IsInputPinSet(GPIO_PIN_PTT);
 }
 
 // Vrai si l'émission en cours, demandée par le téléphone, a perdu son autorisation (30 s, liaison
 // perdue) : ni code DTMF ni tonalité de fin ne doivent alors la prolonger.
 bool KEYBOARD_RemoteTxExpired(void)
 {
-    return gTxByRemote && gRemotePttExpired;
+    return gTxByRemote && (gTxRemoteLost || gRemotePttExpired);
+}
+
+// Vrai si le téléphone ne demande plus l'émission (relâché ou expiré) : interrompt le code de début.
+bool KEYBOARD_RemoteTxReleased(void)
+{
+    return gTxByRemote && !gRemotePttActive;
 }
 
 void KEYBOARD_RemotePttTick10ms(void)
@@ -127,6 +135,8 @@ static void KEYBOARD_RemotePtt(uint8_t v)
     const uint32_t primask = __get_PRIMASK();
     __disable_irq();
     if (v != 1) {
+        if (gRemotePttExpired)
+            gTxRemoteLost = true;      // un relâché tardif ne rend pas l'autorisation à l'émission en cours
         gRemotePttActive  = false;
         gRemotePttExpired = false;
         gRemotePttSettle  = 0;         // relâchement explicite : l'appui suivant est forcément nouveau

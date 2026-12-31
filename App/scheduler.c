@@ -76,9 +76,16 @@ void K1R_TxLoopAlive(void)
 
 // Attente pendant une émission (codes DTMF) : la garde est réarmée, et les trames du téléphone
 // continuent d'être lues ; sans cela, un code de plus de 0,9 s ferait expirer le PTT à distance.
+bool gK1R_TxStartCode = false;         // code de début en cours (dtmf.c) : un relâché l'interrompt
+
+bool K1R_TxCodeStopped(void)
+{
+    return KEYBOARD_RemoteTxExpired() || (gK1R_TxStartCode && KEYBOARD_RemoteTxReleased());
+}
+
 void K1R_TxDelayMs(uint32_t ms)
 {
-    while (ms > 0u && !KEYBOARD_RemoteTxExpired()) {
+    while (ms > 0u && !K1R_TxCodeStopped()) {
         const uint32_t part = ms > 20u ? 20u : ms;
         SYSTEM_DelayMs(part);
         ms -= part;
@@ -94,11 +101,12 @@ void K1R_TxEmergencyReset(void)
     NVIC_SystemReset();
 }
 
+extern volatile bool gK1R_PaMayBeOn;   // bk4829.c
 static void K1R_TxGuardTick10ms(void)
 {
     // Étage d'émission déjà coupé (durée maximale atteinte, PTT encore tenu) : rien à protéger, et
     // une longue opération en mémoire flash ne doit pas provoquer de redémarrage.
-    if (gCurrentFunction != FUNCTION_TRANSMIT || !BK4819_IsGpioOutSet(BK4819_GPIO1_PIN29_PA_ENABLE))
+    if (gCurrentFunction != FUNCTION_TRANSMIT || !gK1R_PaMayBeOn)
         k1rTxStall = 0;
     else if (++k1rTxStall > K1R_TX_STALL_10MS)
         K1R_TxEmergencyReset();

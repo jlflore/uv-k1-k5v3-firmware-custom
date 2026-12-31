@@ -435,6 +435,11 @@ int16_t BK4819_GetRSSI_dBm(void)
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
 extern volatile bool gK1R_Stealth;   // app.c
 void K1R_TxDelayMs(uint32_t ms);     // scheduler.c
+bool K1R_TxCodeStopped(void);
+
+// Vrai tant que l'étage d'émission peut être actif dans la puce : posé avant l'écriture qui l'allume,
+// effacé seulement après celle qui l'éteint (la copie RAM, elle, change avant).
+volatile bool gK1R_PaMayBeOn = false;
 
 /* K1 Remote (r34) : coupe l'étage d'émission sans rien supposer de l'état du bus, que la boucle
  * principale a pu laisser au milieu d'un échange. Réservé à la garde d'émission (scheduler.c), juste
@@ -466,7 +471,15 @@ void BK4819_ToggleGpioOut(BK4819_GPIO_PIN_t Pin, bool bSet)
     else
         gBK4819_GpioOutState &= ~(0x40u >> Pin);
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (Pin == BK4819_GPIO1_PIN29_PA_ENABLE && bSet)
+        gK1R_PaMayBeOn = true;
+#endif
     BK4819_WriteRegister(BK4819_REG_33, gBK4819_GpioOutState);
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (Pin == BK4819_GPIO1_PIN29_PA_ENABLE && !bSet)
+        gK1R_PaMayBeOn = false;
+#endif
 }
 
 bool BK4819_IsGpioOutSet(BK4819_GPIO_PIN_t Pin)
@@ -1382,7 +1395,7 @@ void BK4819_PlayDTMFString(const char *pString, bool bDelayFirst, uint16_t First
     {
         uint16_t Delay;
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
-        if (KEYBOARD_RemoteTxExpired())          // autorisation perdue : le code s'arrête là
+        if (K1R_TxCodeStopped())                 // relâché ou autorisation perdue : le code s'arrête là
             break;
 #endif
         BK4819_PlayDTMF(pString[i]);

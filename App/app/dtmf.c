@@ -484,6 +484,8 @@ void DTMF_Reply(void)
 
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
     void K1R_TxDelayMs(uint32_t ms);     // scheduler.c : lit aussi les trames du téléphone
+    extern bool gK1R_TxStartCode;
+    gK1R_TxStartCode = true;             // un relâché du téléphone interrompt ce code
     K1R_TxDelayMs(Delay);
 #else
     SYSTEM_DelayMs(Delay);
@@ -498,6 +500,9 @@ void DTMF_Reply(void)
         gEeprom.DTMF_HASH_CODE_PERSIST_TIME,
         gEeprom.DTMF_CODE_PERSIST_TIME,
         gEeprom.DTMF_CODE_INTERVAL_TIME);
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    gK1R_TxStartCode = false;
+#endif
 
     AUDIO_AudioPathOff();
 
