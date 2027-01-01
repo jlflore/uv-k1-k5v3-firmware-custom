@@ -1945,7 +1945,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "38"
+#define K1R_REVISION "39"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2198,7 +2198,7 @@ static void K1R_Accept(uint8_t id, int32_t value, bool keep)
     MENU_AcceptSettingId(id);
     gSubMenuSelection = selection;
     gFlagReconfigureVfos = true;
-    if (keep && gRequestSaveChannel == 1)
+    if (keep && (gRequestSaveChannel == 1 || id == MENU_STEP))      // le pas n'est gardé d'office qu'en mode fréquence
         gRequestSaveChannel = 2;             // gardé dans le canal, pas seulement affiché
 }
 
@@ -2431,8 +2431,7 @@ static uint8_t K1R_OverlaySetting(const uint8_t *c, uint8_t n)
     int32_t mn = 0, mx = 0;
     if (MENU_GetLimits(id, &mn, &mx) != 0 || v < mn || v > mx)
         return 2;
-    gSubMenuSelection = v;
-    MENU_AcceptSettingId(id);
+    K1R_Accept(id, v, false);
     k1rCommitAfterApp = true;
 
     if (id == MENU_SET_INV) {
@@ -2497,6 +2496,14 @@ void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
                 return;
             }
             break;
+        case 0x0B:                       // spectre en données : 0B 1 (à renouveler avant 5 s), 0B 0 (r39)
+            if (spectrum && ctx != NULL) {
+                extern uint32_t gK1R_SpectrumUntil;
+                gK1R_SpectrumUntil = (n > 1 && c[1]) ? SCHEDULER_GetTick10ms() + 500u : 0;
+                if (!gK1R_SpectrumUntil) K5VIEWER_ForceFullFrame();
+                r[1] = 0;
+            }
+            break;
         case 0x06:
             if (spectrum && ctx != NULL) {
                 uint8_t d[24] = { 0x06, 0 };
@@ -2537,10 +2544,10 @@ static uint8_t K1R_ChannelsBusy(void)
 /* r37 — op 0x0F « un canal », sans session de programmation ni redémarrage. Fiche de 28 octets :
  * 0-15 enregistrement, 16-25 nom, 26-27 attributs, comme dans la mémoire de la radio.
  *   0F o d…            o = 0..27 : dépose 1 à 7 octets de la fiche à l'adresse o
- *   0F 80 ch16 crc16   écrit la fiche déposée (CRC16 XMODEM des 28 octets) dans le canal ch (0..1023)
+ *   0F 80 ch16 crc16 banque   écrit la fiche déposée (CRC16 XMODEM des 28 octets) dans le canal ch (0..1023)
  *   0F 81 ch16         lit un canal -> 0F 0 81 ch16 fiche
  * Réponse : 0F statut o. Statuts : 0 fait, 1 trame, 2 canal ou contenu refusé, 3 CRC, 5 balayage ou touche,
- * 6 émission, 7 relecture différente. Le verrou TXLock d'un canal existant n'est jamais changé ici. */
+ * 6 émission, 7 relecture différente (l'ancien contenu est remis), 8 autre banque. Le verrou TXLock d'un canal existant n'est jamais changé ici. */
 // Fréquence que la puce radio sait recevoir
 static bool K1R_FreqOk(uint32_t f)
 {
@@ -2574,21 +2581,23 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
             PY25Q16_ReadBuffer(0x8000u + ch * 2u, &r[31], 2);
             len = 5 + sizeof(rec);
         }
-    } else if (n == 6 && c[1] == 0x80) {
+    } else if (n == 7 && c[1] == 0x80) {
         uint32_t f;
         ChannelAttributes_t att;
         memcpy(&f, rec, 4);
         memcpy(&att, &rec[26], 2);
         r[1] = K1R_ChannelsBusy();
         if (r[1]) {}
+        else if (c[6] != K1R_Bank()) r[1] = 8;        // ce ne sont plus les mêmes canaux
         else if (CRC_Calculate(rec, sizeof(rec)) != (uint16_t)(c[4] | (c[5] << 8))) r[1] = 3;
         else if (!IS_MR_CHANNEL(ch) || !K1R_FreqOk(f) || att.scanlist > SCAN_LIST_MODE_ALL) r[1] = 2;
         else {
             att.band = FREQUENCY_GetBand(f);          // toujours celle de la fréquence
-            uint8_t w[32] = { 0 }, chk[32], old[32];  // enregistrement puis nom
+            uint8_t w[32] = { 0 }, chk[32], old[32], oldAtt[2];  // enregistrement puis nom
             memcpy(w, rec, 16);
             for (uint8_t i = 0; i < 10 && rec[16 + i] >= 32 && rec[16 + i] < 127; i++) w[16 + i] = rec[16 + i];
             K1R_PutChannel(ch, old, false);
+            PY25Q16_ReadBuffer(0x8000u + ch * 2u, oldAtt, 2);
             if (RADIO_CheckValidChannel(ch, false, 0))        // TXLock ne se change que par 0x0D
                 w[12] = (uint8_t)((w[12] & ~0x40u) | (old[12] & 0x40u));
             // Attributs en dernier, une fois le reste relu : un canal neuf reste vide si l'écriture échoue
@@ -2598,11 +2607,12 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
                 MR_SetChannelAttributes(ch, &att);
                 PY25Q16_ReadBuffer(0x8000u + ch * 2u, chk, 2);
                 if (memcmp(chk, &att, 2) != 0) r[1] = 7;
-            } else {                                  // rien à moitié : l'ancien contenu est remis
-                r[1] = 7;
+            } else r[1] = 7;
+            if (r[1]) {                               // rien à moitié : l'ancien contenu est remis
                 K1R_PutChannel(ch, old, true);
+                PY25Q16_WriteBuffer(0x8000u + ch * 2u, oldAtt, 2, false);
+                MR_InvalidateChannelAttributesCache();
             }
-            if (r[1]) MR_InvalidateChannelAttributesCache();
             else if (gEeprom.ScreenChannel[0] == ch || gEeprom.ScreenChannel[1] == ch ||
                      gEeprom.SCANLIST_PRIORITY_CH[0] == ch || gEeprom.SCANLIST_PRIORITY_CH[1] == ch)
                 K1R_ReloadChannels();                 // veille étendue : elle écoute aussi les canaux prioritaires
@@ -2906,8 +2916,11 @@ static void K1R_RunCommand(void)
             status = 9;
     }
 
-    if (status == 0 && (c[0] == 0x01 || c[0] == 0x02 || c[0] == 0x03))
+    if (status == 0 && (c[0] == 0x01 || c[0] == 0x02 || c[0] == 0x03)) {
         K1R_Commit();
+        if (n == 7 && c[0] == 0x01 && gEeprom.ScreenChannel[0] == gEeprom.ScreenChannel[1])
+            K1R_ReloadChannels();            // A et B sur le même canal : l'autre ligne prend aussi le réglage (r39)
+    }
 
     // Présence : « K1R », version du protocole, modèle (selon SetNav : 0 = UV-K1, 1 = UV-K5 V3),
     // puis la version du firmware (ex. « v8.0.0 r33 »)
