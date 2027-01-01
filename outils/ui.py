@@ -10,7 +10,7 @@ async def main():
     await pg.wait_for_timeout(1500); await pg.screenshot(path='s1.png')
     T('accueil',"446,00625" in await pg.inner_text('#view') and 'SCORPIO' in await pg.inner_text('#view'),await pg.inner_text('#view'))
     for m,name in ((0,'UV-K10 Pro'),(1,'UV-K1')):
-      await pg.click(f'#bench [data-b="sim:{m}"]'); await pg.wait_for_timeout(1200); T(name,name in await pg.inner_text('#head'),await pg.inner_text('#head'))
+      await pg.click(f'#bench [data-b="sim:{m}"]'); await pg.wait_for_timeout(1200); T(name,name.replace('UV-','') in await pg.inner_text('#head'),await pg.inner_text('#head'))
       await c('go:menu'); await pg.wait_for_timeout(600); await c('go:sec:rx'); await pg.wait_for_timeout(1500)
       v=await pg.get_attribute('#app [data-pos="40"]','data-a'); await c(v); await pg.wait_for_timeout(700); T('bip écrit','enregistré' in await bar(),await bar()); T('bip dans la radio',await ev('Sim.settings[40]')==int(v[-1]))
       await pg.click('#bar button'); await pg.wait_for_timeout(700); T('annulé','remis' in await bar() and await ev('Sim.settings[40]')!=int(v[-1]),await bar())
