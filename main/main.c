@@ -60,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.8"
+#define FW_VERSION      "1.9"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -772,7 +772,13 @@ static void to_phone_task(void *arg)
                             gen == s_ble_gen && usb == s_usb_gen; tries++) {
             struct os_mbuf *om = ble_hs_mbuf_from_flat(buf, n);
             if (!om) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
-            if (ble_gatts_notify_custom(s_conn, s_tx_handle, om) == 0) { sent = true; break; }
+            /* 1.9 : dernier contrôle et envoi sous le même verrou que les changements de génération */
+            xSemaphoreTake(s_cdc_lock, portMAX_DELAY);
+            const bool mine = gen == s_ble_gen && usb == s_usb_gen && s_conn != BLE_HS_CONN_HANDLE_NONE;
+            if (mine) sent = ble_gatts_notify_custom(s_conn, s_tx_handle, om) == 0;     // consomme om dans tous les cas
+            xSemaphoreGive(s_cdc_lock);
+            if (!mine) os_mbuf_free_chain(om);
+            if (sent || !mine) break;
             vTaskDelay(pdMS_TO_TICKS(5));
         }
         if (!sent && gen == s_ble_gen && usb == s_usb_gen && s_conn != BLE_HS_CONN_HANDLE_NONE) s_drop_to_phone++;
