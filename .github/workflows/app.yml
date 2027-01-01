@@ -113,3 +113,7 @@ jobs:
           # Recréée à chaque fois : l'étiquette désigne toujours le code de l'APK publié
           gh release delete "appli-$V" --yes --cleanup-tag 2>/dev/null || true
           gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"
+          # Versions à ne plus utiliser : signalées, pas supprimées
+          for X in 0.91-essai 0.92-essai; do
+            gh release edit "appli-$X" --title "UV-Kx OPS $X — À NE PLUS UTILISER" --notes "Un bouton de l'écran Spectre peut faire émettre la radio (1750 Hz) si la touche F1 est réglée ainsi. Utilisez la version $V ou plus." || true
+          done
