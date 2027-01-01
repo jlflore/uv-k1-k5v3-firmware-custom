@@ -1,4 +1,14 @@
-# K1 Remote Essai · version 0.92-essai (firmware Fusion PTT r32 à r40)
+# K1 Remote Essai · version 0.93-essai (firmware Fusion PTT r32 à r41)
+
+## 0.93-essai — sécurité (relecture n° 4)
+
+Remplace la 0.91 et la 0.92, à ne plus utiliser. Demande le firmware **Fusion PTT r41** pour commander le spectre et écrire les canaux sans redémarrer.
+
+- **Boutons du spectre** : commande réservée au spectre, refusée par la radio s'il est fermé. Avant, « Ignorer » (touche F1)
+  pouvait déclencher le 1750 Hz, donc une émission, si la radio avait quitté le spectre. Boutons inactifs sans trame récente.
+- **Mettre sur A / B** : fréquence liée à la ligne, puis ligne et fréquence relues dans la radio avant de rendre le PTT.
+- **Canaux** : lecture et écriture liées à la banque CFG, arrêt immédiat si elle change ; ordre sûr pour les canaux presque identiques.
+- **PTT** : l'appli sait de nouveau demander à la radio si elle émet ; coupure après 5 s sans confirmation possible.
 
 ## 0.92-essai — journal complet
 

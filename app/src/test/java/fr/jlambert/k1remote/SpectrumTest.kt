@@ -8,6 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpectrumTest {
+    @Test fun touchesEtFrequenceLiees() {
+        assertEquals(listOf(0x0B, 2, 18), Spectrum.key(K1Keys.SIDE1).copyOfRange(4, 7).map { it.toInt() })
+        val f = K5ViewerProtocol.setFreq(446_100_000, 1); assertEquals(6, f[3].toInt()); assertEquals(1, f[9].toInt())
+    }
+
     /** Trame relevée sur la r39 émulée (K10 Pro), 64 niveaux, correction −5 dB. */
     private val hex = "0b003f2cf0000001000070cbdc00c40940002079de007d874c0070cbdc00fb40" + "1e".repeat(23) + "27221f212428282a242b2928281f29202c2b282328222a242729222b1f282b1f1f262c26282028271e"
     private val raw = hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray()

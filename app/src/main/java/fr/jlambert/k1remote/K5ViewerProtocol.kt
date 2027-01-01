@@ -56,6 +56,12 @@ object K5ViewerProtocol {
         return command(0x02, f and 0xFF, (f shr 8) and 0xFF, (f shr 16) and 0xFF, (f shr 24) and 0xFF)
     }
 
+    /** La même, liée à la ligne (r41) : refus 8 si [line] n'est plus la ligne active. */
+    fun setFreq(hz: Long, line: Int): ByteArray {
+        val f = (hz / 10).toInt()
+        return command(0x02, f and 0xFF, (f shr 8) and 0xFF, (f shr 16) and 0xFF, (f shr 24) and 0xFF, line)
+    }
+
     /** Code DTMF « UP » envoyé au début de chaque émission (menu 45). */
     fun setUpCode(code: String) = command(0x03, *code.take(8).map { it.code }.toIntArray())
 

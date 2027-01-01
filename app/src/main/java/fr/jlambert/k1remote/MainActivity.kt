@@ -586,11 +586,16 @@ class MainActivity : Activity() {
             return null
         }
         fun status(r: ByteArray?) = r?.getOrNull(1)?.toInt()?.and(0xFF)
-        fun read(i: Int) = HotChannels.parse(ask(HotChannels.read(i)), i) ?: error("Canal ${i + 1} non relu")
+        lateinit var readNow: (Int) -> ByteArray
+        fun read(i: Int) = readNow(i)
         fun target() = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.target
             ?: error("Ligne active de la radio inconnue")
         val bank = target().bank
-        if (base.bank >= 0 && base.bank != bank)
+        readNow = { i -> val r = ask(HotChannels.read(i, bank))
+            if (status(r) == 8) error("La radio a changé de banque CFG : arrêt")
+            HotChannels.parse(r, i) ?: error("Canal ${i + 1} non relu") }
+        if (base.bank < 0) error("Cette sauvegarde ne dit pas de quelle banque CFG elle vient. Relisez la radio, puis refaites la modification. Rien n'a été écrit.")
+        if (base.bank != bank)
             error("La radio est sur la banque CFG ${bank + 1}, ces canaux ont été lus sur la banque ${base.bank + 1}. Rien n'a été écrit.")
         val check = todo + HotChannels.witnesses(base, todo)
         check.forEachIndexed { n, i ->
@@ -617,6 +622,8 @@ class MainActivity : Activity() {
                         if (token == null) status(r)?.takeIf { it != 0 } ?: 7 else status(ask(RadioMenu.confirm(16, i, t, token)))
                     } else if (HotChannels.deposits(want).any { d -> ask(d).let { status(it) != 0 || it?.getOrNull(2) != d[5] } }) 3
                     else status(ask(HotChannels.commit(i, want, bank)))
+                    // Autre banque, ou canal que la radio n'a pas pu remettre : arrêt immédiat, sans relecture qui validerait à tort
+                    if (st == 8 && !HotChannels.deleted(draft, i) || st == 10) error("Canal ${i + 1} : " + (if (st == 8) "la radio a changé de banque CFG" else RadioMenu.refusal(st)))
                     val got = read(i)
                     why = if (HotChannels.same(want, got)) null else RadioMenu.refusal(st) ?: "contenu relu différent"
                     if (why == null) { HotChannels.store(image, i, got); break }
@@ -889,7 +896,10 @@ class MainActivity : Activity() {
             else askRadio(cmd, RgbColor.MIN_REVISION, answer)
         }
         MemoryBridge.ask = { cmd, answer -> askRadio(cmd, RadioMenu.MIN_REVISION, answer) }
-        MemoryBridge.key = { id -> Keys.byId(id)?.let { k -> cdc?.let { c -> runCatching { askExec.execute { if (cdc === c && !ptt.held) synchronized(cmdLock) { c.write(K5ViewerProtocol.keyPress(k.code, false)) } } } } } }
+        MemoryBridge.key = { id -> Keys.byId(id)?.let { k ->
+            if (fwRevision >= Spectrum.CONTROL_REVISION) askRadio(Spectrum.key(k.code), Spectrum.CONTROL_REVISION) {}
+            else if (id == "EXIT") cdc?.let { c -> runCatching { askExec.execute { if (cdc === c && !ptt.held) synchronized(cmdLock) { c.write(K5ViewerProtocol.keyPress(k.code, false)) } } } }
+        } }
         MemoryBridge.tuner = { line, hz -> tuneAfterSpectrum(line, hz) }
         MemoryBridge.menuSender = { items ->
             val c = cdc
@@ -1370,7 +1380,11 @@ class MainActivity : Activity() {
         val now = System.currentTimeMillis()
         val (support, delay) = synchronized(rstate) { rstate.support to rstate.nextPollDelay(now) }
         if (support == RadioState.Support.SCREEN) return
-        if (pttOn) return                                    // PTT prioritaire, reprise après
+        if (pttOn) {                                         // PTT prioritaire, reprise après
+            // Journal : l'état n'est pas relu pendant l'émission, la ligne est celle vérifiée avant l'appui
+            if (ptt.state == PttController.State.ON_AIR) Board.snapshot?.let { noteCall(it.copy(function = RadioStatus.Function.TRANSMIT)) }
+            return
+        }
         if (!statusKick && now - lastStatusAt < delay) return
         if (!resumed && !statusKick) return                 // appli en arrière-plan : aucune lecture
         statusKick = false
@@ -2728,11 +2742,21 @@ class MainActivity : Activity() {
             for (i in 0 until 8) {
                 val s = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot
                 if (s != null && s.spectrumActive == false) { why = null; break }
-                if (i % 2 == 0) synchronized(cmdLock) { c.write(K5ViewerProtocol.keyPress(K1Keys.EXIT, false)) }
+                if (i % 2 == 0) ask(Spectrum.key(K1Keys.EXIT))
                 Thread.sleep(500)
             }
             if (why == null) why = RadioMenu.refusal(ask(RadioMenu.selectFrequency(line))?.getOrNull(1)?.toInt()?.and(0xFF))
-            if (why == null) why = when (ask(K5ViewerProtocol.setFreq(hz))?.getOrNull(1)?.toInt()) { 0 -> null; null -> "pas de réponse de la radio"; else -> "fréquence refusée par la radio" }
+            if (why == null) why = when (ask(K5ViewerProtocol.setFreq(hz, line))?.getOrNull(1)?.toInt()) { 0 -> null; null -> "pas de réponse de la radio"; 8 -> "la ligne active a changé sur la radio"; else -> "fréquence refusée par la radio" }
+            // Le PTT n'est rendu qu'une fois la ligne et la fréquence relues dans la radio (0.93)
+            if (why == null) {
+                why = "la radio n'affiche pas la fréquence demandée"
+                for (i in 0 until 4) {
+                    Thread.sleep(150)
+                    val s = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot ?: continue
+                    val l = s.line(line)
+                    if (s.selected == line && l?.kind == RadioStatus.LineKind.FREQUENCY && l.rxHz == hz / 10 * 10) { why = null; break }
+                }
+            }
             val end = why
             ui.post {
                 if (n == lineRequest) { lineWanted = null; lineUnsure = end != null }

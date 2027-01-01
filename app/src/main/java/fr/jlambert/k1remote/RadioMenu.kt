@@ -252,6 +252,7 @@ object RadioMenu {
         7 -> "confirmation expirée : recommencez"
         8 -> "la ligne ou le canal a changé sur la radio : rien n'a été modifié"
         9 -> "il faut le firmware Fusion PTT r$MIN_REVISION ou plus"
+        10 -> "la radio n'a pas pu remettre l'ancien canal : son contenu est incertain. Relisez la radio"
         else -> "refus de la radio (code $status)"
     }
 }

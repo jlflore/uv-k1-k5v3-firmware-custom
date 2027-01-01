@@ -100,6 +100,13 @@ class PttControllerTest {
         assertEquals("sans réponse : état gardé", State.ON_AIR, c.ptt.state); assertTrue(c.asked in 2..5)
     }
 
+    @Test fun temoinEteintSansConfirmationPossible() {
+        val b = Bench(radio = null); b.press(); b.ptt.onRadio(true); b.ptt.onRadio(false); b.run(5_500)
+        assertEquals(State.CUT, b.ptt.state); assertEquals(Stop.RADIO_STOPPED, b.lastStop)
+        fun r41(low: Int) = ByteArray(32).also { it[0] = 5; it[8] = 1; it[31] = low.toByte() }
+        assertEquals(true, PttController.transmitting(r41(0xFE))); assertEquals(false, PttController.transmitting(r41(0xF1)))
+    }
+
     @Test fun radioQuiArreteVraiment() {
         val b = Bench(radio = false); b.press(); b.ptt.onRadio(true); b.run(2000); assertEquals(State.ON_AIR, b.ptt.state)
         b.ptt.onRadio(false); b.run(1000)

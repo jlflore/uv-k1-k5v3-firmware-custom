@@ -34,6 +34,20 @@ class HotChannelsTest {
         assertEquals(setOf(0, 1), HotChannels.plan(base, swap)!!.toSet())
     }
 
+    /** Deux canaux aux mêmes réglages et de noms différents (relecture 0.92) : une coupure ne perd aucun canal. */
+    @Test fun canauxJumeauxDeplaces() {
+        val base = memory(); base.setChannel(2, ChannelEdit(name = "TROIS", rxHz = 446_006_250, scanList = 1)); val d = base.copy()
+        d.moveChannel(2, 3); d.moveChannel(1, 2); d.moveChannel(0, 1); d.setChannel(2, d.edit(d.channel(2)!!).copy(name = "BIS"))
+        assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(base, d))
+        // Jumeaux renommés sur place : rien ne bloque
+        val two = memory(); two.setChannel(1, ChannelEdit(name = "DEUX", rxHz = 446_006_250, scanList = 1)); val e = two.copy()
+        e.setChannel(0, e.edit(e.channel(0)!!).copy(name = "X")); e.setChannel(1, e.edit(e.channel(1)!!).copy(name = "Y"))
+        assertEquals(listOf(0, 1), HotChannels.plan(two, e))
+    }
+
+    @Test fun lectureLieeALaBanque() =
+        assertEquals(listOf(0x0F, 0x81, 0x23, 0x01, 2), HotChannels.read(0x123, 2).copyOfRange(4, 9).map { it.toInt() and 0xFF })
+
     @Test fun autreChoseQueDesCanauxDemandeLaSession() {
         val base = memory(); val d = base.copy()
         // Zones inscriptibles : rien d'autre que les canaux aujourd'hui ; si elles grandissent, ce cas le voit

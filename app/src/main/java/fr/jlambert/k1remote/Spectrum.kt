@@ -11,6 +11,12 @@ object Spectrum {
     const val RENEW_MS = 2000L
     val START = K5ViewerProtocol.command(OP, 1)
     val STOP = K5ViewerProtocol.command(OP, 0)
+    /** Touches et fréquence vérifiées par la radio elle-même (r41). Avant, l'écran ne fait que montrer. */
+    const val CONTROL_REVISION = 41
+    /** Sans trame depuis ce délai, le spectre n'est plus sûrement ouvert : boutons inactifs. */
+    const val FRESH_MS = 1500L
+    /** Touche du spectre : la radio la refuse si son spectre est fermé. Jamais une touche ordinaire, que l'écran suivant prendrait. */
+    fun key(code: Int) = K5ViewerProtocol.command(OP, 2, code)
 
     class Frame(val seq: Int, val position: Int, val manual: Boolean, val listening: Boolean, val modulation: Int, val filter: Int,
                 val freqHz: Long, val stepHz: Int, val steps: Int, val peakHz: Long, val thresholdDbm: Int, val startHz: Long,

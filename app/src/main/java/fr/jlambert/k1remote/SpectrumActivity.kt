@@ -131,11 +131,11 @@ class SpectrumActivity : Activity() {
         super.onResume(); alive = true; openedAt = System.currentTimeMillis()
         if (demo != null) return
         MemoryBridge.spectrum = { r -> Spectrum.decode(r)?.let { f -> lastFrameAt = System.currentTimeMillis(); message = null; view.show(f); noteCall(f); refresh() } }
-        ui.post(renew)
+        ui.post(renew); ui.post(watch)
     }
 
     override fun onPause() {
-        super.onPause(); alive = false; ui.removeCallbacks(renew)
+        super.onPause(); alive = false; ui.removeCallbacks(renew); ui.removeCallbacks(watch)
         if (demo != null) return
         CallLog.rxEnd()
         MemoryBridge.spectrum = null
@@ -170,25 +170,36 @@ class SpectrumActivity : Activity() {
     }
     private var heardHz = 0L
 
-    private fun key(id: String) { MemoryBridge.key?.invoke(id) }
+    /** Boutons actifs seulement si le spectre de la radio est sûrement ouvert (trames récentes), et la radio en r41. */
+    private val canAct get() = demo != null || Board.revision >= Spectrum.CONTROL_REVISION && System.currentTimeMillis() - lastFrameAt < Spectrum.FRESH_MS
+    private val controls = ArrayList<View>()
+    private val watch = object : Runnable { override fun run() { if (alive) { refresh(); ui.postDelayed(this, 500) } } }
+
+    private fun key(id: String) { if (canAct) MemoryBridge.key?.invoke(id) }
 
     private fun refresh() {
         val f = view.frame
         val i = view.chosen
+        val act = canAct
+        for (b in controls) if (b.isEnabled != act) { b.isEnabled = act; b.alpha = if (act) 1f else 0.4f }
         freq.text = if (f != null && i != null) Spectrum.mhz(f.hz(i)) else "—"
         level.text = if (f != null && i != null) f.levels[i]?.let { Spectrum.dbm(it) } ?: "Ignorée" else ""
         fromText.text = f?.let { Spectrum.mhz(it.startHz) } ?: ""; toText.text = f?.let { Spectrum.mhz(it.startHz + it.spanHz) } ?: ""
         state.text = message ?: when {
             f == null -> "Ouverture du spectre sur la radio…"
+            !act && Board.revision < Spectrum.CONTROL_REVISION -> "Lecture seule : les boutons demandent Fusion PTT r${Spectrum.CONTROL_REVISION} dans la radio"
+            !act -> "Plus de nouvelles du spectre : boutons inactifs"
             f.listening -> "Arrêté sur un signal, vous l'entendez : " + Spectrum.mhz(f.peakHz) + " MHz"
             else -> "Balayage en cours"
         }
-        info.text = f?.let { "Pas ${Spectrum.khz(it.stepHz)} · ${it.steps} points · seuil ${Spectrum.dbm(it.thresholdDbm)}" } ?: ""
+        info.text = f?.let { "Pas ${Spectrum.khz(it.stepHz)} · ${it.steps} points · seuil ${Spectrum.dbm(it.thresholdDbm)}" +
+            (if (it.stepHz <= 1000) "\nÀ ce pas, la fréquence peut être décalée d'une demi-fenêtre selon le sens du balayage" else "") } ?: ""
         resume.visibility = if (f?.listening == true) View.VISIBLE else View.GONE
     }
 
     /** Ferme le spectre, puis met la fréquence choisie sur la ligne A (0) ou B (1), en mode fréquence. */
     private fun send(line: Int) {
+        if (!canAct) return
         val f = view.frame ?: return; val hz = f.hz(view.chosen ?: return)
         closing = true
         val host = MemoryBridge.tuner
@@ -234,12 +245,15 @@ class SpectrumActivity : Activity() {
         state = k.text("", 15f, bold = true).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         info = k.text("", 13f, p.muted)
         resume = k.button("Reprendre le balayage", true) { key("LEFT") }
+        controls.clear()
+        fun act(b: TextView) = b.also { controls += it }
+        act(resume)
         val tools = card().apply {
             addView(state); addView(info, k.lp(top = 2)); addView(resume, k.lp(h = k.dp(48), top = 8))
-            addView(row(k.button("Mettre sur A") { send(0) }, k.button("Mettre sur B") { send(1) }), k.lp(top = 10))
-            addView(row(k.button("Plus bas") { move(false) }, k.button("Plus haut") { move(true) }), k.lp(top = 8))
-            addView(row(k.button("Seuil −") { key("F") }, k.button("Seuil +") { key("*") }, k.button("Ignorer") { key("F1") }), k.lp(top = 8))
-            addView(row(k.button("Pas −") { key("7") }, k.button("Pas +") { key("1") }, k.button("Largeur") { key("4") }), k.lp(top = 8))
+            addView(row(act(k.button("Mettre sur A") { send(0) }), act(k.button("Mettre sur B") { send(1) })), k.lp(top = 10))
+            addView(row(act(k.button("Plus bas") { move(false) }), act(k.button("Plus haut") { move(true) })), k.lp(top = 8))
+            addView(row(act(k.button("Seuil −") { key("F") }), act(k.button("Seuil +") { key("*") }), act(k.button("Ignorer") { key("F1") })), k.lp(top = 8))
+            addView(row(act(k.button("Pas −") { key("7") }), act(k.button("Pas +") { key("1") }), act(k.button("Largeur") { key("4") })), k.lp(top = 8))
         }
         if (k.wide) root.addView(LinearLayout(this).apply {
             isBaselineAligned = false; setPadding(k.dp(12), k.dp(2), k.dp(12), k.dp(12))

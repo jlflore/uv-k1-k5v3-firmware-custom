@@ -133,6 +133,8 @@ class PttController(
             // Témoin éteint pendant l'émission : une image peut être en retard, on demande à la radio
             state == State.ON_AIR && noTxSince != 0L && t - noTxSince >= CUT_MS && !checking && t >= nextCheck -> check(g, s, Stop.RADIO_STOPPED)
         }
+        // Témoin éteint et aucune confirmation possible : on ne tient pas une émission à l'aveugle
+        if (g == gesture && state == State.ON_AIR && noTxSince != 0L && t - noTxSince >= BLIND_MS) { cut(Stop.RADIO_STOPPED); return }
         if (g != gesture || !asking) return             // coupé par une réponse immédiate
         hold(g, s)
         later(HOLD_MS) { tick(g) }
@@ -191,18 +193,19 @@ class PttController(
         const val REFUSED_MS = 4_000L
         const val ASK_MS = 12_000L
         const val CUT_MS = 600L
+        const val BLIND_MS = 5_000L
         const val MAX_FAILURES = 3
         const val RELEASE_TRIES = 6
         const val RELEASE_RETRY_MS = 60L
 
         /**
-         * La radio émet-elle vraiment ? Lu dans la réponse 0x05 : registre 0x30 de la puce radio (octets 37
-         * et 38). La fonction (octet 8) ne suffit pas : elle reste « émission » après la durée maximale,
+         * La radio émet-elle vraiment ? Lu dans la réponse 0x05 : registre 0x30 de la puce radio (octet 31
+         * depuis la r41, octet 37 dans les versions de diagnostic). La fonction (octet 8) ne suffit pas : elle reste « émission » après la durée maximale,
          * porteuse coupée. null = réponse trop courte (firmware ancien).
          */
         fun transmitting(r: ByteArray?): Boolean? {
-            if (r == null || r.size < 43 || r[0].toInt() != 5) return null
-            val low = r[37].toInt() and 0xFF
+            if (r == null || r[0].toInt() != 5) return null
+            val low = (if (r.size == 32) r[31] else if (r.size >= 43) r[37] else return null).toInt() and 0xFF
             return r[8].toInt() == 1 && low and 0x02 != 0 && low and 0x01 == 0
         }
     }

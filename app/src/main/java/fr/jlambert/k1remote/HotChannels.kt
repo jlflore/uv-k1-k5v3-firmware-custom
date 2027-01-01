@@ -1,11 +1,11 @@
 package fr.jlambert.k1remote
 
 /**
- * Écriture des canaux un par un (commande 0x0F, firmware r38) : sans bouton BOOT sur le boîtier, sans session de
+ * Écriture des canaux un par un (commande 0x0F, firmware r41) : sans bouton BOOT sur le boîtier, sans session de
  * programmation et sans redémarrer la radio. Fiche de 28 octets : enregistrement (16), nom (10), attributs (2).
  */
 object HotChannels {
-    const val MIN_REVISION = 39
+    const val MIN_REVISION = 41
     const val OP = 0x0F
     private const val LOCK = 0x40          // TXLock (octet 12) : la radio garde le sien sur un canal existant
 
@@ -26,14 +26,21 @@ object HotChannels {
             val a = record(base, i); val b = record(draft, i)
             if (!empty(a) && !empty(b) && (a[12].toInt() xor b[12].toInt()) and LOCK != 0) return null
         }
+        // Case d'origine probable de chaque canal d'arrivée : la fiche identique si elle existe, sinon la même case, sinon celles qui lui ressemblent
+        val from = changed.associateWith { d ->
+            val new = record(draft, d); val old = changed.filter { !empty(record(base, it)) }
+            old.filter { exact(new, record(base, it)) }
+                .ifEmpty { listOf(d).filter { it in old && follows(new, record(base, it)) } }          // modifié sur place
+                .ifEmpty { old.filter { follows(new, record(base, it)) } }
+        }
         // Une case n'est remplacée qu'une fois son ancien canal écrit là où il va (suite de déplacements 1 → 2 → 3)
         val left = changed.sortedBy { i -> if (empty(record(draft, i))) 2 else if (empty(record(base, i))) 0 else 1 }.toMutableList()
         val out = ArrayList<Int>()
         while (left.isNotEmpty()) {
             val next = left.firstOrNull { i ->
-                val old = record(base, i)
-                empty(old) || left.none { it != i && follows(record(draft, it), old) }
-            } ?: left.first()                    // échange en boucle : pas d'ordre sûr, la sauvegarde le couvre
+                empty(record(base, i)) || left.none { it != i && i in from.getValue(it) }
+            } ?: if (left.any { from.getValue(it).size > 1 }) return null        // origine ambiguë (canaux presque identiques)
+            else left.first()                    // échange en boucle : pas d'ordre sûr, la sauvegarde le couvre
             out += next; left -= next
         }
         return out
@@ -49,6 +56,8 @@ object HotChannels {
     private fun follows(new: ByteArray, old: ByteArray) = !empty(new) &&
         ((0 until 16).all { new[it] == old[it] } || (name(old).isNotEmpty() && name(new) == name(old)))
 
+    private fun exact(new: ByteArray, old: ByteArray) = !empty(new) && (0 until 16).all { new[it] == old[it] } && name(new) == name(old)
+
     fun deleted(draft: RadioMemory, i: Int) = empty(record(draft, i))
 
     fun deposits(rec: ByteArray): List<ByteArray> = (0 until rec.size step 7).map { o ->
@@ -56,7 +65,8 @@ object HotChannels {
     }
     /** [bank] : banque où la radio doit se trouver ; sinon elle refuse (statut 8). */
     fun commit(i: Int, rec: ByteArray, bank: Int): ByteArray = ProgProtocol.crc16(rec).let { K5ViewerProtocol.command(OP, 0x80, i and 0xFF, i shr 8, it and 0xFF, it shr 8, bank) }
-    fun read(i: Int): ByteArray = K5ViewerProtocol.command(OP, 0x81, i and 0xFF, i shr 8)
+    /** Refusée (8) si la radio n'est plus sur la banque [bank] : une relecture ne valide jamais l'écriture d'une autre banque. */
+    fun read(i: Int, bank: Int): ByteArray = K5ViewerProtocol.command(OP, 0x81, i and 0xFF, i shr 8, bank)
 
     /** Fiche du canal [i] dans la réponse de la radio ; null si la réponse ne convient pas. */
     fun parse(r: ByteArray?, i: Int): ByteArray? =

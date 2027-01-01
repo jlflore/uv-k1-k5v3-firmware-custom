@@ -24,15 +24,6 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
-      - name: Clé de signature (secret CLE_APK, facultatif)
-        env:
-          CLE: ${{ secrets.CLE_APK }}
-        run: |
-          [ -n "$CLE" ] || { echo "Pas de clé fixe : APK signé avec une clé temporaire"; exit 0; }
-          printf '%s' "${CLE#*:}" | base64 -d > "$RUNNER_TEMP/cle.p12"
-          echo "::add-mask::${CLE%%:*}"
-          echo "APK_KEYSTORE=$RUNNER_TEMP/cle.p12" >> "$GITHUB_ENV"
-          echo "APK_PASSWORD=${CLE%%:*}" >> "$GITHUB_ENV"
       - name: Compilation de l'APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Tous les fichiers de test sont lancés
@@ -83,18 +74,42 @@ jobs:
           git add -A
           git commit -qm "Captures de ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "$DEST"
+
+  # Travail séparé, après les essais : la clé n'est jamais présente pendant la compilation
+  publier:
+    needs: build
+    if: github.ref_name == 'k1remote-app-v8'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: K1Remote-apk
+          path: apk
+      - name: Signer (secret CLE_APK, facultatif)
+        env:
+          CLE: ${{ secrets.CLE_APK }}
+        run: |
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"; cp "$(find apk -name '*.apk' | head -1)" "$F"
+          echo "F=$F" >> "$GITHUB_ENV"; echo "V=$V" >> "$GITHUB_ENV"
+          [ -n "$CLE" ] || { echo "Pas de clé fixe : signature temporaire gardée"; exit 0; }
+          echo "::add-mask::${CLE%%:*}"
+          umask 077; K="$RUNNER_TEMP/cle.p12"; trap 'rm -f "$K"' EXIT
+          printf '%s' "${CLE#*:}" | base64 -d > "$K"
+          export MDP="${CLE%%:*}"
+          SIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGN" sign --ks "$K" --ks-type PKCS12 --ks-key-alias uvkxops --ks-pass env:MDP --key-pass env:MDP "$F"
+          "$SIGN" verify --print-certs "$F"; rm -f "$F.idsig"
+          echo "FIXE=1" >> "$GITHUB_ENV"
       - name: Publier l'APK dans les Releases
-        if: success() && github.ref_name == 'k1remote-app-v8'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"; cp app/build/outputs/apk/debug/*.apk "$F"
-          if [ -n "$APK_KEYSTORE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
+          if [ -n "$FIXE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
           else S="Signature temporaire : désinstallez la version précédente avant d'installer. Exportez d'abord vos sauvegardes de canaux."; fi
-          printf 'Version d'"'"'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r40 ou plus.\n\n%s\n\nCode : %s\n' "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
-          if gh release view "appli-$V" >/dev/null 2>&1; then
-            gh release upload "appli-$V" "$F" --clobber; gh release edit "appli-$V" --notes-file "$RUNNER_TEMP/notes.md"
-          else
-            gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"
-          fi
+          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r41 ou plus.\n\n%s\n\nCode : %s\n" "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          # Recréée à chaque fois : l'étiquette désigne toujours le code de l'APK publié
+          gh release delete "appli-$V" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"
