@@ -23,7 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Menu complet de la radio (0.90, firmware Fusion PTT r37). Un choix est enregistré aussitôt, comme sur le poste,
+ * Menu complet de la radio (0.90, firmware Fusion PTT r38). Un choix est enregistré aussitôt, comme sur le poste,
  * puis relu : ce que l'écran montre est ce que la radio a gardé. « Annuler » remet la valeur d'avant. Les réglages
  * protégés demandent une confirmation. La liaison reste celle de l'écran principal ([MemoryBridge.ask]).
  */
@@ -55,6 +55,7 @@ class RadioMenuActivity : Activity() {
     private var notice: String? = null
     private var undo: (() -> Unit)? = null
     private var alive = false
+    private var lineStale = false         // ligne ou canal changé pendant une lecture : réglages de ligne à relire
     private var generation = 0            // une lecture dépassée (ligne changée) ne remplit plus les valeurs
 
     private val model get() = Board.model
@@ -90,6 +91,7 @@ class RadioMenuActivity : Activity() {
 
     // ------------------------------------------------------------ radio
 
+    @Suppress("SameParameterValue")
     private fun ask(cmd: ByteArray, answer: (ByteArray?) -> Unit): Boolean {
         val f = MemoryBridge.ask
         val why = if (f == null) "Ouvrez d'abord l'écran principal, radio connectée" else f(cmd) { r -> if (!isFinishing && !isDestroyed) answer(r) }
@@ -106,9 +108,12 @@ class RadioMenuActivity : Activity() {
             if (gen != generation) return@ask
             when (val d = r?.let { RadioSettings.decode(it, g) }) {
                 is RadioSettings.Result.Ok -> {
+                    // Réponse lue sur l'autre ligne que celle affichée : ses réglages de ligne ne valent rien ici
+                    val other = d.vfo != snap?.selected && snap != null
                     for (e in d.entries) {
+                        if (other && RadioMenu.settings(model).any { it.pos == e.position && it.line }) { values -= e.position; lineStale = true; continue }
                         val v = (e.value as? RadioSettings.Value.Num)?.v
-                        if (e.status == 0 && v != null) { values[e.position] = v; unread -= e.position } else { values -= e.position; unread += e.position }
+                        if (e.status == 0 && v != null) { values[e.position] = RadioMenu.plain(e.position, v); unread -= e.position } else { values -= e.position; unread += e.position }
                     }
                     read(groups.drop(1), gen, then)
                 }
@@ -121,7 +126,7 @@ class RadioMenuActivity : Activity() {
 
     private fun load(groups: List<List<Int>> = RadioMenu.readRequests(model)) {
         generation++; loading = true; problem = null; build()
-        read(groups, generation) { loading = false; build() }
+        read(groups, generation) { ok -> loading = false; if (ok && lineStale) { lineStale = false; reloadLine() } else build() }
     }
 
     private val poll = object : Runnable {
@@ -139,10 +144,10 @@ class RadioMenuActivity : Activity() {
         val old = snap
         Board.snapshot = s
         Board.missingNames(s).firstOrNull()?.let { ch ->
-            ask(Board.nameRequest(ch)) { r -> Board.setName(ch, Board.nameFrom(r)?.second ?: ""); refreshStrip() }
+            ask(Board.nameRequest(ch)) { r -> Board.nameFrom(r)?.let { Board.setName(it.first, it.second); refreshStrip() } }
         }
         // Les réglages de ligne suivent la ligne active : à relire si elle ou son canal a changé
-        if (old != null && !loading && (old.selected != s.selected || old.selectedLine?.number != s.selectedLine?.number)) reloadLine()
+        if (old != null && old.target != s.target) { if (loading) lineStale = true else if (old.bank != s.bank) { Board.forgetNames(); load() } else reloadLine() }
         if (old != s) refreshStrip()
     }
 
@@ -156,40 +161,17 @@ class RadioMenuActivity : Activity() {
         }.also { if (!it) say(problem) }
     }
 
-    /** Lit l'état de la radio maintenant ; [then] reçoit null si elle est toujours sur la ligne et le canal [line], sinon la raison. */
-    private fun still(selected: Int?, line: RadioStatus.Line?, then: (String?) -> Unit) {
-        val sent = ask(RadioStatus.REQUEST) { r ->
-            val s = (r?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot
-            if (s != null && (s.selected != selected || s.selectedLine?.kind != line?.kind || s.selectedLine?.number != line?.number)) {
-                onState(s); then("la ligne ou le canal a changé sur la radio, rien n'a été enregistré dans un canal")
-            } else then(if (s == null) "pas de réponse de la radio" else null)
-        }
-        if (!sent) then(problem)
-    }
-
     /**
-     * Envoie un réglage, le garde dans le canal si besoin, le relit, puis [done] (null = fait, sinon la raison).
-     * ChSave recopie la ligne active dans un canal : juste avant, on vérifie que la radio affiche toujours ce canal,
-     * sinon un changement fait sur la radio écraserait un autre canal.
+     * Envoie un réglage, le relit, puis [done] (null = fait, sinon la raison). Un réglage de ligne part avec sa cible
+     * [t] : la radio le refuse si elle n'est plus sur cette ligne et ce canal, et le garde dans le canal d'un seul coup.
      */
-    private fun write(s: RadioMenu.Setting, v: Int, done: (String?) -> Unit) {
-        val selected = snap?.selected; val line = snap?.selectedLine
-        if (s.line && line == null) { done("ligne active inconnue, réessayez"); return }
-        fun send() {
-            val sent = ask(K5ViewerProtocol.setMenu(s.pos, v)) { r ->
-                val why = RadioMenu.refusal(status(r))
-                val ch = if (s.line && line?.kind == RadioStatus.LineKind.MEMORY) line.number else null
-                if (why != null) done(why)
-                else if (ch == null) reread(s, v, done)
-                else still(selected, line) { moved ->
-                    if (moved != null) done(moved)
-                    else if (!ask(K5ViewerProtocol.setMenu(15, ch - 1)) { r2 ->
-                            val no = RadioMenu.refusal(status(r2)); if (no != null) done(no) else reread(s, v, done) }) done(problem)
-                }
-            }
-            if (!sent) done(problem)
+    private fun write(s: RadioMenu.Setting, v: Int, t: RadioStatus.Target?, done: (String?) -> Unit) {
+        if (s.line && t == null) { done("ligne active inconnue, réessayez"); return }
+        val sent = ask(RadioMenu.set(s.pos, v, if (s.line) t else null)) { r ->
+            val why = RadioMenu.refusal(status(r))
+            if (why != null) { if (status(r) == 8) { ui.removeCallbacks(poll); ui.post(poll) }; done(why) } else reread(s, v, done)
         }
-        if (s.line) still(selected, line) { if (it != null) done(it) else send() } else send()
+        if (!sent) done(problem)
     }
 
     private fun reread(s: RadioMenu.Setting, want: Int, done: (String?) -> Unit) = read(listOf(listOf(s.pos)), generation) { ok ->
@@ -204,19 +186,22 @@ class RadioMenuActivity : Activity() {
         if (v == old && !RadioMenu.isAction(s)) { build(); return }
         if (!s.accepts(v, model)) { say("Valeur hors limites"); return }
         if (s.warning != null) { protect(s, v); return }
-        write(s, v) { why ->
+        val t = snap?.target                 // « Annuler » visera la même ligne et le même canal
+        write(s, v, t) { why ->
             if (why != null) { say("${title(s)} : non enregistré, $why"); return@write }
             say("${title(s)} : ${s.label(v, model)}, enregistré", old?.let { o -> {
-                write(s, o) { w -> say(if (w == null) "${title(s)} : ${s.label(o, model)}, remis" else "Non annulé : $w") } } })
+                write(s, o, t) { w -> say(if (w == null) "${title(s)} : ${s.label(o, model)}, remis" else "Non annulé : $w") } } })
         }
     }
 
     private fun protect(s: RadioMenu.Setting, v: Int) {
-        Sheet.confirm(this, title(s) + " : " + s.label(v, model), s.warning!!, if (s.pos == 85) "Effacer" else "Confirmer", danger = s.pos == 85) {
-            val sent = ask(RadioMenu.ask(s.pos, v)) { r ->
-                val token = RadioMenu.token(r, s.pos, v)
+        val t = snap?.target ?: run { say("Ligne active inconnue, réessayez"); return }
+        val where = if (s.line) "\n\nLigne ${if (t.line == 0) "A" else "B"}" + (if (t.channel < 1024) ", canal ${t.channel + 1}." else ".") else ""
+        Sheet.confirm(this, title(s) + " : " + s.label(v, model), s.warning!! + where, if (s.pos == 85) "Effacer" else "Confirmer", danger = s.pos == 85) {
+            val sent = ask(RadioMenu.ask(s.pos, v, t)) { r ->
+                val token = RadioMenu.token(r, s.pos, v, t)
                 if (token == null) { say("${title(s)} : ${RadioMenu.refusal(status(r)) ?: "réponse inattendue"}"); return@ask }
-                ask(RadioMenu.confirm(s.pos, v, token)) { r2 ->
+                ask(RadioMenu.confirm(s.pos, v, t, token)) { r2 ->
                     val why = RadioMenu.refusal(status(r2))
                     if (why != null) say("${title(s)} : $why")
                     else if (RadioMenu.isAction(s)) { Board.reset(); say("Remise à zéro faite, la radio redémarre") }
@@ -262,6 +247,8 @@ class RadioMenuActivity : Activity() {
     }
 
     private fun recall(c: Config) {
+        // Les mêmes numéros n'ont pas le même sens d'un modèle à l'autre (touches latérales, puissances)
+        if (c.model.isNotEmpty() && c.model != model?.name) { say("« ${c.name} » vient d'un autre modèle de radio : non appliquée"); return }
         val todo = storable().mapNotNull { s -> c.values[s.pos]?.takeIf { it != values[s.pos] && s.accepts(it, model) }?.let { s to it } }
         if (todo.isEmpty()) { say("La radio a déjà ces réglages"); return }
         apply(todo, emptyList()) { back, why ->
@@ -275,7 +262,7 @@ class RadioMenuActivity : Activity() {
         val (s, v) = todo.firstOrNull() ?: return end(back, null)
         val old = values[s.pos]
         notice = "Envoi à la radio, encore ${todo.size}…"; undo = null; refreshNotice()
-        write(s, v) { why -> if (why != null) end(back, title(s) + ", " + why) else apply(todo.drop(1), if (old == null) back else back + (s to old), end) }
+        write(s, v, null) { why -> if (why != null) end(back, title(s) + ", " + why) else apply(todo.drop(1), if (old == null) back else back + (s to old), end) }
     }
 
     // ------------------------------------------------------------ affichage

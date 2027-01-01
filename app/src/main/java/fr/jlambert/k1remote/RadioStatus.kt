@@ -54,6 +54,11 @@ object RadioStatus {
         val txTone: Tone? = null
     )
 
+    /** Cible d'un réglage de ligne (r38) : la radio le refuse (statut 8) si elle n'est plus dessus. [channel] : 0..1023, FFFF = mode fréquence. */
+    data class Target(val line: Int, val bank: Int, val channel: Int) {
+        val bytes get() = intArrayOf(line or (bank shl 4), channel and 0xFF, channel shr 8)
+    }
+
     data class Snapshot(
         val format: Int,
         /** Ligne sélectionnée (▶, celle qui émettra) : 0 = A, 1 = B. */
@@ -75,8 +80,14 @@ object RadioStatus {
         val signalDbm: Int? = null,
         val signalLine: Int? = null,
         /** Format 3 (r37) : batterie de la radio en %. */
-        val battery: Int? = null
+        val battery: Int? = null,
+        /** Banque de configuration active (r38, Multiboot) ; 0 avant. */
+        val bank: Int = 0
     ) {
+        /** Ligne, banque et canal affichés en ce moment ; null si la ligne active est inconnue. */
+        val target: Target? get() = selectedLine?.let { l ->
+            if (l.kind != LineKind.MEMORY) Target(selected, bank, 0xFFFF) else l.number?.let { Target(selected, bank, it - 1) }
+        }
         fun line(i: Int): Line? = if (i == 0) a else b
         val selectedLine: Line? get() = line(selected)
     }
@@ -152,7 +163,7 @@ object RadioStatus {
         if (s.format < 3 || r.size < SIZE_V3) return v2
         val raw = u16(r, 48); val line = u8(r, 50)
         return v2.copy(signalDbm = if (raw == UNKNOWN16 || line > 1) null else raw / 2 - 160, signalLine = line.takeIf { it <= 1 && raw != UNKNOWN16 },
-            battery = u8(r, 51).takeIf { it <= 100 })
+            battery = u8(r, 51).takeIf { it <= 100 }, bank = u8(r, 52) and 0x0F)
     }
 
     private sealed class LineOrError {

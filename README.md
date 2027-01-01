@@ -1,8 +1,8 @@
-# K1 Remote Essai · version 0.90-essai (firmware Fusion PTT r32 à r37)
+# K1 Remote Essai · version 0.90-essai (firmware Fusion PTT r32 à r38)
 
 ## 0.90-essai — le téléphone devient l'interface de la radio (V2, à essayer)
 
-Demande le firmware **Fusion PTT r37**. Rien ne change tant que l'option n'est pas choisie :
+Demande le firmware **Fusion PTT r38**. Rien ne change tant que l'option n'est pas choisie :
 Préférences › Écran principal › **Nouvel accueil**.
 
 - **Accueil** : A et B affichées de la même façon (nom, canal, fréquence, signal, puissance, CTCSS, bande, modulation,
@@ -11,7 +11,7 @@ Préférences › Écran principal › **Nouvel accueil**.
   liste ou en tuiles, avec recherche. Chaque choix est enregistré aussitôt dans la radio, relu, et peut être annulé.
 - **Réglages protégés** (F Lock, 350 En, TXLock, BatCal, ChDele, Reset) : avec confirmation.
 - **Mes configurations** : enregistrer et rappeler un jeu de réglages.
-- **Canaux** : avec la r37, écrits un par un, relus, sans bouton BOOT et sans redémarrer la radio.
+- **Canaux** : avec la r38, écrits un par un, relus, sans bouton BOOT et sans redémarrer la radio.
 - **Couleur de l'écran (K10 Pro)** : les commandes partent dans l'ordre ; quitter juste après « Enregistrer » ne
   remet plus l'ancienne couleur.
 

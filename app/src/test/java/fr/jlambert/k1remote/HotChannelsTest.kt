@@ -22,6 +22,15 @@ class HotChannelsTest {
         assertTrue(HotChannels.deleted(d, 0)); assertFalse(HotChannels.deleted(d, 9))
     }
 
+    @Test fun suiteDeDeplacements() {
+        val base = memory()
+        base.setChannel(2, ChannelEdit(name = "TROIS", rxHz = 446_031_250)); val d = base.copy()
+        d.moveChannel(2, 3); d.moveChannel(1, 2); d.moveChannel(0, 1)          // 3 → 4, 2 → 3, 1 → 2
+        assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(base, d))
+        val swap = base.copy(); swap.moveChannel(0, 9); swap.moveChannel(1, 0); swap.moveChannel(9, 1)
+        assertEquals(setOf(0, 1), HotChannels.plan(base, swap)!!.toSet())
+    }
+
     @Test fun autreChoseQueDesCanauxDemandeLaSession() {
         val base = memory(); val d = base.copy()
         // Zones inscriptibles : rien d'autre que les canaux aujourd'hui ; si elles grandissent, ce cas le voit

@@ -10,7 +10,7 @@ package fr.jlambert.k1remote
 object RadioMenu {
 
     /** Première révision du firmware qui lit et écrit tous les réglages, les canaux et les réglages protégés. */
-    const val MIN_REVISION = 37
+    const val MIN_REVISION = 38
 
     sealed class Kind {
         /** Menu déroulant : (valeur envoyée à la radio, libellé). */
@@ -157,8 +157,8 @@ object RadioMenu {
                 (81..104).map { it to "Repart après " + duration((it - 80) * 5) }))),
             Setting(71, "Vitesse", "SetScn", "Rapide peut manquer un signal faible.", kindOf = of(list("Normale", "Rapide"))),
             Setting(19, "Canaux prioritaires", "ScPri", "Le balayage repasse souvent par ces canaux.", kindOf = of(Kind.Switch)),
-            Setting(20, "Premier canal prioritaire", "PriCh1", "", kindOf = of(Kind.ChannelNumber(0xFFFF))),
-            Setting(21, "Second canal prioritaire", "PriCh2", "", kindOf = of(Kind.ChannelNumber(0xFFFF))))),
+            Setting(20, "Premier canal prioritaire", "PriCh1", "", kindOf = of(Kind.ChannelNumber(1024))),
+            Setting(21, "Second canal prioritaire", "PriCh2", "", kindOf = of(Kind.ChannelNumber(1024))))),
         Section("calls", "Appels et codes", "Canal d'appel, DTMF", "phone", listOf(
             Setting(44, "Canal d'appel", "1 Call", "Canal rejoint par la touche Appel.", kindOf = of(Kind.ChannelNumber(null))),
             Setting(47, "Envoi du code d'appel", "PTT ID", "Vos coéquipiers voient votre nom à la place du code.", line = true, kindOf = of(list("Non", "Au début", "À la fin", "Début et fin", "Bip Quindar"))),
@@ -200,6 +200,9 @@ object RadioMenu {
 
     fun settings(model: RadioModel?) = ALL.filter { it.on(model) }.sortedBy { number(it.pos, model) }
 
+    /** Valeur lue, ramenée à celles que la radio accepte : « aucun canal » se lit 65535 sur un poste neuf, et s'écrit 1024. */
+    fun plain(pos: Int, v: Int): Int = (ALL.firstOrNull { it.pos == pos }?.kind(null) as? Kind.ChannelNumber)?.none?.takeIf { v >= RadioMemory.CHANNELS } ?: v
+
     private fun plain(s: String) = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
 
     /** Recherche par numéro affiché (« 38 ») ou par nom, français ou radio (« bip », « sql »). */
@@ -218,12 +221,17 @@ object RadioMenu {
         settings(model).filter { !isAction(it) }.map { it.pos }.chunked(RadioSettings.MAX_PER_REQUEST)
 
     const val OP_PROTECTED = 0x0D
-    fun ask(pos: Int, v: Int) = K5ViewerProtocol.command(OP_PROTECTED, pos, v and 0xFF, v shr 8)
-    fun confirm(pos: Int, v: Int, token: Int) = K5ViewerProtocol.command(OP_PROTECTED, pos, v and 0xFF, v shr 8, token, 0xA5)
-    /** Jeton d'une demande acceptée pour ce réglage et cette valeur ; null sinon. */
-    fun token(r: ByteArray?, pos: Int, v: Int): Int? {
-        fun u(i: Int) = r!![i].toInt() and 0xFF
-        return if (r != null && r.size == 6 && u(0) == OP_PROTECTED && u(1) == 0 && u(2) == pos && u(3) == (v and 0xFF) && u(4) == (v shr 8)) u(5) else null
+    /** Réglage ordinaire ; avec [t], la radio vérifie la cible et garde le réglage dans le canal (r38). */
+    fun set(pos: Int, v: Int, t: RadioStatus.Target? = null): ByteArray =
+        if (t == null) K5ViewerProtocol.setMenu(pos, v) else K5ViewerProtocol.command(0x01, pos, v and 0xFF, v shr 8, *t.bytes)
+    fun ask(pos: Int, v: Int, t: RadioStatus.Target) = K5ViewerProtocol.command(OP_PROTECTED, pos, v and 0xFF, v shr 8, *t.bytes)
+    fun confirm(pos: Int, v: Int, t: RadioStatus.Target, token: Int) =
+        K5ViewerProtocol.command(OP_PROTECTED, pos, v and 0xFF, v shr 8, *t.bytes, token, 0xA5)
+    /** Jeton d'une demande acceptée pour ce réglage, cette valeur et cette cible ; null sinon. */
+    fun token(r: ByteArray?, pos: Int, v: Int, t: RadioStatus.Target): Int? {
+        if (r == null || r.size != 9) return null
+        val b = r.map { it.toInt() and 0xFF }
+        return b[8].takeIf { b.subList(0, 8) == listOf(OP_PROTECTED, 0, pos, v and 0xFF, v shr 8) + t.bytes.toList() }
     }
 
     const val OP_SELECT = 0x10
@@ -232,7 +240,7 @@ object RadioMenu {
         (channel?.minus(1) ?: 0xFFFF).let { K5ViewerProtocol.command(OP_SELECT, line, it and 0xFF, it shr 8) }
     fun selectFrequency(line: Int) = K5ViewerProtocol.command(OP_SELECT, line, 0xFE, 0xFF)
 
-    /** Refus des commandes de la r37, en clair ; null = accepté. */
+    /** Refus des commandes de la r37 et de la r38, en clair ; null = accepté. */
     fun refusal(status: Int?): String? = when (status) {
         0 -> null
         null -> "pas de réponse de la radio"
@@ -242,6 +250,7 @@ object RadioMenu {
         5 -> "la radio balaie ou une touche est appuyée : réessayez"
         6 -> "la radio émet : réessayez une fois l'émission terminée"
         7 -> "confirmation expirée : recommencez"
+        8 -> "la ligne ou le canal a changé sur la radio : rien n'a été modifié"
         9 -> "il faut le firmware Fusion PTT r$MIN_REVISION ou plus"
         else -> "refus de la radio (code $status)"
     }

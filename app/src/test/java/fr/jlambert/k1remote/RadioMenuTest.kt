@@ -59,16 +59,19 @@ class RadioMenuTest {
         assertEquals("20 s", s("BLTime").label(4, null)); assertEquals("1 min", s("TxTOut").label(11, null)); assertEquals("67,0 Hz", s("RxCTCS").label(1, null))
         assertEquals("D023N", s("RxDCS").label(1, null)); assertEquals("D023I", s("RxDCS").label(105, null)); assertEquals("Fin du signal + 0,25 s", s("ScnRev").label(1, null))
         assertEquals("Canal 12", s("1 Call").label(11, null)); assertEquals("Aucun", s("PriCh1").label(0xFFFF, null)); assertEquals("Valeur 99", s("Beep").label(99, null))
-        assertFalse(s("1 Call").accepts(1024, null)); assertTrue(s("PriCh1").accepts(0xFFFF, null))
+        assertFalse(s("1 Call").accepts(1024, null)); assertTrue(s("PriCh1").accepts(1024, null)); assertEquals(1024, RadioMenu.plain(20, 0xFFFF)); assertEquals(0xFFFF, RadioMenu.plain(40, 0xFFFF))
     }
 
     @Test fun lecturesEtConfirmation() {
         val req = RadioMenu.readRequests(RadioModel.K10PRO)
         assertTrue(req.all { it.size <= 7 }); assertFalse("Reset ne se lit pas", 85 in req.flatten()); assertTrue(0x81 in req.flatten())
-        // Réponse relevée sur la r37 émulée : 0D 00 50 02 00 27
-        val r = byteArrayOf(0x0D, 0, 0x50, 2, 0, 0x27)
-        assertEquals(0x27, RadioMenu.token(r, 80, 2)); assertNull(RadioMenu.token(r, 80, 3)); assertNull(RadioMenu.token(byteArrayOf(0x0D, 7), 80, 2)); assertNull(RadioMenu.token(null, 80, 2))
-        assertEquals(6, RadioMenu.confirm(80, 2, 0x27)[3].toInt()); assertEquals(0xFF, RadioMenu.select(1)[6].toInt() and 0xFF); assertEquals(3, RadioMenu.select(1, 4)[6].toInt())
+        // r38 : cible = ligne B, banque 2, canal 300 (299 = 0x12B)
+        val t = RadioStatus.Target(1, 2, 299)
+        val r = byteArrayOf(0x0D, 0, 0x50, 2, 0, 0x21, 0x2B, 1, 0x27)
+        assertEquals(0x27, RadioMenu.token(r, 80, 2, t)); assertNull(RadioMenu.token(r, 80, 3, t)); assertNull(RadioMenu.token(r, 80, 2, t.copy(line = 0)))
+        assertNull(RadioMenu.token(byteArrayOf(0x0D, 7), 80, 2, t)); assertNull(RadioMenu.token(null, 80, 2, t))
+        assertEquals(9, RadioMenu.confirm(80, 2, t, 0x27)[3].toInt()); assertEquals(7, RadioMenu.set(2, 5, t)[3].toInt()); assertEquals(4, RadioMenu.set(2, 5)[3].toInt())
+        assertEquals(listOf(1, 2, 5, 0, 0x21, 0x2B, 1), RadioMenu.set(2, 5, t).copyOfRange(4, 11).map { it.toInt() }); assertEquals(0xFF, RadioMenu.select(1)[6].toInt() and 0xFF); assertEquals(3, RadioMenu.select(1, 4)[6].toInt())
         assertNull(RadioMenu.refusal(0)); for (s in listOf(null, 1, 2, 3, 4, 5, 6, 7, 9)) assertNotNull(RadioMenu.refusal(s))
     }
 

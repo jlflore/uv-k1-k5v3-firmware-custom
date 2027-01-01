@@ -1,11 +1,11 @@
 package fr.jlambert.k1remote
 
 /**
- * Écriture des canaux un par un (commande 0x0F, firmware r37) : sans bouton BOOT sur le boîtier, sans session de
+ * Écriture des canaux un par un (commande 0x0F, firmware r38) : sans bouton BOOT sur le boîtier, sans session de
  * programmation et sans redémarrer la radio. Fiche de 28 octets : enregistrement (16), nom (10), attributs (2).
  */
 object HotChannels {
-    const val MIN_REVISION = 37
+    const val MIN_REVISION = 38
     const val OP = 0x0F
     private const val LOCK = 0x40          // TXLock (octet 12) : la radio garde le sien sur un canal existant
 
@@ -15,8 +15,7 @@ object HotChannels {
     private fun empty(rec: ByteArray) = rec[26].toInt() and 7 == 7
 
     /**
-     * Cases à traiter, dans l'ordre : d'abord celles qui étaient vides, puis les canaux modifiés, puis les
-     * effacements ; un envoi interrompu ne perd donc pas un canal déplacé. null = cette voie ne convient pas
+     * Cases à traiter, dans un ordre où un envoi interrompu ne perd pas un canal déplacé. null = cette voie ne convient pas
      * (autre chose que des canaux a changé, ou un verrou TXLock) : il faut la session de programmation.
      */
     fun plan(base: RadioMemory, draft: RadioMemory): List<Int>? {
@@ -27,7 +26,23 @@ object HotChannels {
             val a = record(base, i); val b = record(draft, i)
             if (!empty(a) && !empty(b) && (a[12].toInt() xor b[12].toInt()) and LOCK != 0) return null
         }
-        return changed.sortedBy { i -> if (empty(record(draft, i))) 2 else if (empty(record(base, i))) 0 else 1 }
+        // Une case n'est remplacée qu'une fois son ancien canal écrit là où il va (suite de déplacements 1 → 2 → 3)
+        val left = changed.sortedBy { i -> if (empty(record(draft, i))) 2 else if (empty(record(base, i))) 0 else 1 }.toMutableList()
+        val out = ArrayList<Int>()
+        while (left.isNotEmpty()) {
+            val next = left.firstOrNull { i ->
+                val old = record(base, i)
+                empty(old) || left.none { it != i && same(record(draft, it), old) }
+            } ?: left.first()                    // échange en boucle : pas d'ordre sûr, la sauvegarde le couvre
+            out += next; left -= next
+        }
+        return out
+    }
+
+    /** Canaux non modifiés à comparer aussi avant d'écrire : ils trahissent une autre banque ou une autre radio. */
+    fun witnesses(base: RadioMemory, todo: List<Int>): List<Int> {
+        val used = (0 until RadioMemory.CHANNELS).filter { !empty(record(base, it)) && it !in todo }
+        return if (used.size <= 12) used else (0 until 12).map { used[it * (used.size - 1) / 11] }
     }
 
     fun deleted(draft: RadioMemory, i: Int) = empty(record(draft, i))

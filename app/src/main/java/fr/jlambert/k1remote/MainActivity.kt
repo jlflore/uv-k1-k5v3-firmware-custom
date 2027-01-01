@@ -555,18 +555,19 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Après une écriture par la session de programmation : la radio relit ses canaux sans redémarrer (0x0E, r37). */
-    private fun reloadChannels(c: RadioLink) {
+    /** Après une écriture par la session de programmation : la radio relit ses canaux sans redémarrer (0x0E). */
+    private fun reloadChannels(c: RadioLink): Boolean {
         Board.forgetNames()
         for (i in 0 until 5) {
-            if (request(c, K5ViewerProtocol.command(0x0E), 1500)?.getOrNull(1)?.toInt() == 0) return
-            Thread.sleep(400)
+            if (request(c, K5ViewerProtocol.command(0x0E), 1500)?.getOrNull(1)?.toInt() == 0) return true
+            Thread.sleep(700)
         }
         Journal.add("Canaux écrits ; la radio n'a pas confirmé leur relecture")
+        return false
     }
 
     /**
-     * 0.90, firmware r37 : écrit les canaux un par un, sans bouton BOOT ni redémarrage. Chaque case est d'abord
+     * 0.90, firmware r38 : écrit les canaux un par un, sans bouton BOOT ni redémarrage. Chaque case est d'abord
      * comparée à la lecture de départ, puis relue après l'écriture.
      */
     private fun writeHotChannels(c: RadioLink, gen: Int, base: RadioMemory, draft: RadioMemory, todo: List<Int>,
@@ -575,18 +576,22 @@ class MainActivity : Activity() {
             for (i in 0 until 3) {
                 if (cdc !== c || linkGen != gen) error("Liaison avec la radio perdue")
                 request(c, cmd, 1500)?.let { return it }
-                Thread.sleep(200)
+                Thread.sleep(700)                     // une réponse tardive ne doit pas passer pour la suivante
             }
             return null
         }
         fun status(r: ByteArray?) = r?.getOrNull(1)?.toInt()?.and(0xFF)
         fun read(i: Int) = HotChannels.parse(ask(HotChannels.read(i)), i) ?: error("Canal ${i + 1} non relu")
-        todo.forEachIndexed { n, i ->
+        fun target() = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.target
+            ?: error("Ligne active de la radio inconnue")
+        val bank = target().bank
+        val check = todo + HotChannels.witnesses(base, todo)
+        check.forEachIndexed { n, i ->
             if (cancelled()) throw WriteCancelled()
-            step("Vérification… ${n + 1} / ${todo.size}", n * 30 / todo.size)
+            step("Vérification… ${n + 1} / ${check.size}", n * 30 / check.size)
             val was = read(i); val expected = HotChannels.record(base, i)
             if (!was.contentEquals(expected) && !HotChannels.same(expected, was))
-                error("Le canal ${i + 1} a changé dans la radio depuis votre lecture. Rien n'a été écrit. Relisez la radio : " +
+                error("Le canal ${i + 1} n'est plus le même dans la radio que lors de votre lecture (modifié, autre banque CFG ou autre radio). Rien n'a été écrit. Relisez la radio : " +
                     "vos modifications restent dans le brouillon de l'ancienne sauvegarde.")
         }
         if (!beginWriting()) throw WriteCancelled()
@@ -597,12 +602,14 @@ class MainActivity : Activity() {
                 step("Écriture des canaux… $done / ${todo.size}", 30 + done * 70 / todo.size)
                 val want = HotChannels.record(draft, i)
                 var why: String? = null
+                if (target().bank != bank) error("La banque CFG a changé sur la radio")
                 for (attempt in 0 until 4) {          // « occupée » (balayage, touche) ou trame perdue : nouvel essai
                     if (attempt > 0) Thread.sleep(500)
                     val st = if (HotChannels.deleted(draft, i)) {
-                        val token = RadioMenu.token(ask(RadioMenu.ask(16, i)), 16, i)
-                        if (token == null) 7 else status(ask(RadioMenu.confirm(16, i, token)))
-                    } else if (HotChannels.deposits(want).any { status(ask(it)) != 0 }) 3
+                        val t = target(); val r = ask(RadioMenu.ask(16, i, t))
+                        val token = RadioMenu.token(r, 16, i, t)
+                        if (token == null) status(r)?.takeIf { it != 0 } ?: 7 else status(ask(RadioMenu.confirm(16, i, t, token)))
+                    } else if (HotChannels.deposits(want).any { d -> ask(d).let { status(it) != 0 || it?.getOrNull(2) != d[5] } }) 3
                     else status(ask(HotChannels.commit(i, want)))
                     val got = read(i)
                     why = if (HotChannels.same(want, got)) null else RadioMenu.refusal(st) ?: "contenu relu différent"
@@ -673,13 +680,13 @@ class MainActivity : Activity() {
                         if (state.get() == 1) sheet.cancelVisible(false)
                     }
                 }, { state.compareAndSet(0, 1) })
-                if (hot == null && fwRevision >= HotChannels.MIN_REVISION) reloadChannels(c)
+                val fresh = hot != null || (fwRevision >= HotChannels.MIN_REVISION && reloadChannels(c))
                 ui.post {
                     sheet.dismiss()
                     if (!alive()) { done(true, f); return@post }
                     SuccessCard.show(act, "Canaux envoyés",
                         "Toutes les modifications ont été écrites puis relues dans la radio.\n\n" +
-                            (if (fwRevision >= HotChannels.MIN_REVISION) "La radio les utilise déjà : rien d'autre à faire."
+                            (if (fresh) "La radio les utilise déjà : rien d'autre à faire."
                              else "La radio prend un canal modifié dès que vous passez dessus. Pour que les canaux ajoutés, supprimés ou " +
                                 "changés de liste soient tous à jour, éteignez-la puis rallumez-la.")) { done(true, f) }
                 }
@@ -902,7 +909,9 @@ class MainActivity : Activity() {
             else -> if (runCatching {
                 askExec.execute {
                     // Radio débranchée ou remplacée entre-temps : la commande ne part pas vers une autre
-                    val r = if (cdc === c && linkGen == gen) request(c, cmd, 1500) else null
+                    val r = if (cdc === c && linkGen == gen && !ptt.held && !progSession) request(c, cmd, 1500) else null
+                    // Sans réponse : laisser passer une réponse tardive, elle serait prise pour celle de la commande suivante
+                    if (r == null && cdc === c) Thread.sleep(700)
                     ui.post { answer(if (linkGen == gen) r else null) }
                 }
             }.isSuccess) null else "l'écran principal se ferme"
@@ -1358,7 +1367,7 @@ class MainActivity : Activity() {
             freshStateAt = t
             Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
             if (prefs.uiMode == 2 && fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
-                Board.setName(ch, Board.nameFrom(request(c, Board.nameRequest(ch), 800))?.takeIf { it.first == ch }?.second ?: "")
+                Board.nameFrom(request(c, Board.nameRequest(ch), 800))?.let { Board.setName(it.first, it.second) }   // sans réponse : au prochain état
             }
             ui.post { home?.update(Board.snapshot, Board.model) }
             val was = scanTracker.running
@@ -1832,6 +1841,8 @@ class MainActivity : Activity() {
         if (longSequenceRunning) { toast("Émission bloquée : réglage de la radio en cours"); return }
         if (progSession) { toast("Émission bloquée : lecture des canaux en cours"); return }
         if (startupReading) { toast("Patientez : lecture de l'état de la radio"); return }
+        // Ligne A ou B touchée à l'instant : on n'émet qu'une fois la radio dessus
+        if (lineWanted != null) { toast("Changement de ligne en cours"); return }
         val c = cdc ?: run { toast("Radio non connectée"); return }
         if (c is BleLink && !relayRadio) { toast("Boîtier connecté, mais la radio n'y est pas branchée"); return }
         val gen = linkGen
@@ -2679,18 +2690,30 @@ class MainActivity : Activity() {
         h.update(Board.snapshot, Board.model)
     }
 
-    /** Choisit la ligne A (0) ou B (1), puis [then] ; sans attente si c'est déjà elle. */
+    /** Dernière ligne demandée, tant que la radio ne l'a pas confirmée par son état : aucun PTT d'ici là. */
+    private var lineWanted: Int? = null
+    private var lineRequest = 0
+
+    /** Choisit la ligne A (0) ou B (1) ; [then] une fois que la radio affiche bien cette ligne. Le dernier choix l'emporte. */
     private fun chooseLine(line: Int, then: () -> Unit) {
-        if (Board.snapshot?.selected == line) { then(); return }
+        if (ptt.held) return
+        if (lineWanted == null && Board.snapshot?.selected == line) { then(); return }
+        val n = ++lineRequest
+        fun end(why: String?) { if (n != lineRequest) return; lineWanted = null; if (why != null) toast(why.replaceFirstChar { it.uppercase() }) }
+        lineWanted = line
         val why = askRadio(RadioMenu.select(line), RadioMenu.MIN_REVISION) { r ->
+            if (n != lineRequest) return@askRadio
             val no = RadioMenu.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF))
-            if (no != null) toast("Ligne non changée : $no") else {
-                Board.snapshot = Board.snapshot?.copy(selected = line); home?.update(Board.snapshot, Board.model)
+            if (no != null) { end("Ligne non changée : $no"); return@askRadio }
+            askRadio(RadioStatus.REQUEST, RadioMenu.MIN_REVISION) { s ->
+                if (n != lineRequest) return@askRadio
+                val now = (s?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot
+                if (now != null) { Board.snapshot = now; home?.update(now, Board.model) }
                 statusKick = true; watchKick = true
-                then()
-            }
+                if (now?.selected == line) { end(null); then() } else end("la radio n'a pas confirmé le changement de ligne")
+            }?.let { end(it) }
         }
-        if (why != null) toast(why.replaceFirstChar { it.uppercase() })
+        if (why != null) end(why)
     }
 
     /** Bande d'état de l'interface « En opération » : émission, réception, veille ou liaison. */

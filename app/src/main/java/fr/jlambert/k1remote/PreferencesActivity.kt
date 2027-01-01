@@ -154,7 +154,7 @@ class PreferencesActivity : Activity() {
         // Mode furtif
         col.addView(section("INTERFACE"))
         val ui = card()
-        ui.addView(segmentRow("Écran principal", "« En opération » : gros boutons, grand PTT. « Nouvel accueil » (essai) : A et B avec leurs réglages, et le menu complet de la radio, firmware r37",
+        ui.addView(segmentRow("Écran principal", "« En opération » : gros boutons, grand PTT. « Nouvel accueil » (essai) : A et B avec leurs réglages, et le menu complet de la radio, firmware r38",
             listOf("Complète", "En opération", "Nouvel accueil"), prefs.uiMode) { prefs.uiMode = it; build() })
         ui.addView(divider())
         ui.addView(switchRow("Vibrer aux appuis longs", "Une vibration confirme qu'un appui long sur une touche ou un raccourci est reconnu (jamais de son)",
@@ -491,6 +491,7 @@ class PreferencesActivity : Activity() {
     private var rgbSaved: RgbColor? = null
     private var rgbNow = RgbColor(255, 255, 0)
     private var rgbSending = false
+    private var rgbPaused = false
     private var rgbPending = false
     private val rgbDirty get() = rgbSaved != null && rgbNow != rgbSaved
 
@@ -570,13 +571,18 @@ class PreferencesActivity : Activity() {
         act.addView(button("Annuler") { rgbSaved?.let { rgbNow = it; show(); rgbPreview(status) } }, LinearLayout.LayoutParams(0, -2, 1f))
         act.addView(button("Enregistrer") {
             val c = rgbNow
+            if (rgbSaved == null) { status.text = "Couleur de la radio pas encore lue."; return@button }
             if (c.black) { status.text = "Montez au moins une des trois couleurs."; return@button }
             val before = rgbSaved
             val send = MemoryBridge.rgbSender
             val err = if (send == null) "ouvrez d'abord l'écran principal, radio connectée"
                 else send(c.command(true)) { r ->
                     val why = RgbColor.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF))
-                    if (why != null) rgbSaved = before
+                    if (why != null) {
+                        rgbSaved = before
+                        // Écran déjà quitté : la radio ne garde pas l'aperçu d'une couleur refusée
+                        if (rgbPaused && before != null) { rgbNow = before; MemoryBridge.rgbSender?.invoke(before.command(false)) {} }
+                    }
                     status.text = if (why == null) rgbStatus() else "Non enregistrée : $why"
                 }
             // Notée dès l'envoi : quitter l'écran juste après ne renvoie pas l'ancienne couleur (0.90)
@@ -590,7 +596,7 @@ class PreferencesActivity : Activity() {
         if (rgbSaved == null) {
             val send = MemoryBridge.rgbSender
             val err = if (send == null) "ouvrez d'abord l'écran principal, radio connectée"
-                else send(if (Board.revision >= 37) RgbColor.READ_SAVED else RgbColor.READ) { r ->
+                else send(if (Board.revision >= RadioMenu.MIN_REVISION) RgbColor.READ_SAVED else RgbColor.READ) { r ->
                     val c = RgbColor.parse(r)
                     if (c == null) status.text = "Couleur non lue : ${RgbColor.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF)) ?: "réponse inattendue"}"
                     else if (rgbSaved == null) { rgbSaved = c; rgbNow = c; bars.forEach { it.first.isEnabled = true }; show(); status.text = rgbStatus() }
@@ -602,6 +608,7 @@ class PreferencesActivity : Activity() {
     /** Préférences quittées sans enregistrer : la radio reprend sa couleur. */
     override fun onPause() {
         super.onPause()
+        rgbPaused = true
         val saved = rgbSaved
         if (saved != null && rgbNow != saved) {
             rgbNow = saved
