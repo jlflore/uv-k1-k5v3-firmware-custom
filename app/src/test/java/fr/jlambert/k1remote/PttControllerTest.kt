@@ -107,6 +107,15 @@ class PttControllerTest {
         assertEquals(true, PttController.transmitting(r41(0xFE))); assertEquals(false, PttController.transmitting(r41(0xF1)))
     }
 
+    /** Dernier témoin allumé puis silence complet (relecture 0.93). */
+    @Test fun silenceApresConfirmation() {
+        fun bench(r: Boolean?, answers: Boolean) = Bench(radio = r).also { b -> b.ptt.press(PttController.Session(b.link, true, answers) { true }); b.ptt.onRadio(true); b.run(8_000) }
+        val mute = bench(null, true); assertEquals(State.CUT, mute.ptt.state); assertEquals(Stop.NOT_CONFIRMED, mute.lastStop)
+        assertEquals(State.ON_AIR, bench(true, true).ptt.state); assertEquals(Stop.RADIO_STOPPED, bench(false, true).lastStop)
+        assertEquals("avant la r41, comme avant", State.ON_AIR, bench(null, false).ptt.state)
+        assertEquals(145_800_000L, PttController.txHz(ByteArray(32).also { it[0] = 5; for (i in 0..3) it[10 + i] = (14_580_000 shr (8 * i)).toByte() })); assertEquals(null, PttController.txHz(null))
+    }
+
     @Test fun radioQuiArreteVraiment() {
         val b = Bench(radio = false); b.press(); b.ptt.onRadio(true); b.run(2000); assertEquals(State.ON_AIR, b.ptt.state)
         b.ptt.onRadio(false); b.run(1000)

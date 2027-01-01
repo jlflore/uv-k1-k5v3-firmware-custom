@@ -26,20 +26,20 @@ object HotChannels {
             val a = record(base, i); val b = record(draft, i)
             if (!empty(a) && !empty(b) && (a[12].toInt() xor b[12].toInt()) and LOCK != 0) return null
         }
-        // Case d'origine probable de chaque canal d'arrivée : la fiche identique si elle existe, sinon la même case, sinon celles qui lui ressemblent
-        val from = changed.associateWith { d ->
-            val new = record(draft, d); val old = changed.filter { !empty(record(base, it)) }
-            old.filter { exact(new, record(base, it)) }
-                .ifEmpty { listOf(d).filter { it in old && follows(new, record(base, it)) } }          // modifié sur place
-                .ifEmpty { old.filter { follows(new, record(base, it)) } }
-        }
+        // Cases d'origine possibles de chaque canal d'arrivée : la fiche identique si elle existe ; sinon toutes celles qui lui
+        // ressemblent, sauf celles déjà retrouvées à l'identique ailleurs.
+        val old = changed.filter { !empty(record(base, it)) }
+        val same = changed.associateWith { d -> old.filter { exact(record(draft, d), record(base, it)) } }
+        val placed = same.values.flatten().toSet()
+        val from = changed.associateWith { d -> same.getValue(d).ifEmpty { old.filter { it !in placed && follows(record(draft, d), record(base, it)) } } }
         // Une case n'est remplacée qu'une fois son ancien canal écrit là où il va (suite de déplacements 1 → 2 → 3)
         val left = changed.sortedBy { i -> if (empty(record(draft, i))) 2 else if (empty(record(base, i))) 0 else 1 }.toMutableList()
         val out = ArrayList<Int>()
         while (left.isNotEmpty()) {
             val next = left.firstOrNull { i ->
                 empty(record(base, i)) || left.none { it != i && i in from.getValue(it) }
-            } ?: if (left.any { from.getValue(it).size > 1 }) return null        // origine ambiguë (canaux presque identiques)
+            } ?: left.firstOrNull { it in from.getValue(it) }        // modifié sur place : la case garde un canal semblable
+            ?: if (left.any { from.getValue(it).size > 1 }) return null        // origine ambiguë : pas d'ordre sûr
             else left.first()                    // échange en boucle : pas d'ordre sûr, la sauvegarde le couvre
             out += next; left -= next
         }

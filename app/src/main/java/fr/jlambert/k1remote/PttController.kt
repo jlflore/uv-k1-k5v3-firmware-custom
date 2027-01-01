@@ -44,9 +44,10 @@ class PttController(
 
     /**
      * Liaison d'un geste. [alive] devient faux dès que la liaison n'est plus celle de l'appui.
+     * [answers] : elle répond à la question « émets-tu ? » (r41) ; son silence prolongé coupe alors l'émission.
      * [confirms] : la radio sait dire si elle émet (faux : r34 du K1 en furtif, dont le témoin reste éteint).
      */
-    class Session(val link: RadioLink, val confirms: Boolean = true, val alive: () -> Boolean)
+    class Session(val link: RadioLink, val confirms: Boolean = true, val answers: Boolean = false, val alive: () -> Boolean)
 
     @Volatile var state = State.IDLE
         private set
@@ -62,6 +63,8 @@ class PttController(
     /** Depuis quand la radio signale qu'elle n'émet pas (0 = elle émet, ou n'a rien dit). */
     private var noTxSince = 0L
     private var checking = false
+    /** Dernière preuve que la radio émet (image ou réponse). */
+    private var lastOn = 0L
     private var nextCheck = 0L
     private val holdQueued = AtomicBoolean(false)
     /** Geste dont le « relâché » initial est passé ; lu et écrit seulement dans [exec]. */
@@ -109,7 +112,7 @@ class PttController(
         val s = session ?: return
         if (!asking || !s.confirms) return
         if (transmitting) {
-            noTxSince = 0L
+            noTxSince = 0L; lastOn = now()
             if (state != State.ON_AIR) set(State.ON_AIR, null)
         } else {
             if (noTxSince == 0L) noTxSince = now()
@@ -130,6 +133,9 @@ class PttController(
             // « N'émet pas » depuis 4 s : une image en retard peut tromper, on demande à la radio avant de couper
             state == State.NO_TX && t - since >= ASK_MS -> { cut(Stop.NOT_CONFIRMED); return }
             state == State.NO_TX && t - since >= REFUSED_MS && !checking && t >= nextCheck -> check(g, s, Stop.NOT_CONFIRMED)
+            // Plus aucune nouvelle de la radio : on lui demande, et on coupe si elle ne répond pas
+            state == State.ON_AIR && s.answers && t - lastOn >= BLIND_MS -> { cut(Stop.NOT_CONFIRMED); return }
+            state == State.ON_AIR && s.answers && noTxSince == 0L && t - lastOn >= QUIET_MS && !checking && t >= nextCheck -> check(g, s, Stop.RADIO_STOPPED, true)
             // Témoin éteint pendant l'émission : une image peut être en retard, on demande à la radio
             state == State.ON_AIR && noTxSince != 0L && t - noTxSince >= CUT_MS && !checking && t >= nextCheck -> check(g, s, Stop.RADIO_STOPPED)
         }
@@ -141,15 +147,15 @@ class PttController(
     }
 
     /** Demande à la radio si elle émet ; coupe seulement si elle répond non. */
-    private fun check(g: Long, s: Session, why: Stop) {
+    private fun check(g: Long, s: Session, why: Stop, quiet: Boolean = false) {
         checking = true
         askRadio(s) { tx ->
             if (g == gesture && asking) {
                 checking = false
                 nextCheck = now() + CUT_MS
                 when (tx) {
-                    true -> { noTxSince = 0L; if (state != State.ON_AIR) set(State.ON_AIR, null) }
-                    false -> if (noTxSince != 0L) cut(why)
+                    true -> { noTxSince = 0L; lastOn = now(); if (state != State.ON_AIR) set(State.ON_AIR, null) }
+                    false -> if (noTxSince != 0L || quiet) cut(why)
                     null -> {}                            // inconnu : on garde l'état et on redemandera
                 }
             }
@@ -193,10 +199,15 @@ class PttController(
         const val REFUSED_MS = 4_000L
         const val ASK_MS = 12_000L
         const val CUT_MS = 600L
+        const val QUIET_MS = 2_000L
         const val BLIND_MS = 5_000L
         const val MAX_FAILURES = 3
         const val RELEASE_TRIES = 6
         const val RELEASE_RETRY_MS = 60L
+
+        /** Fréquence d'émission de la ligne active, décalage compris (réponse 0x05) ; null = pas de réponse utilisable. */
+        fun txHz(r: ByteArray?): Long? = r?.takeIf { it.size >= 14 && it[0].toInt() == 5 }?.let { d ->
+            (0..3).fold(0L) { a, i -> a or ((d[10 + i].toLong() and 0xFF) shl (8 * i)) } * 10 }?.takeIf { it > 0 }
 
         /**
          * La radio émet-elle vraiment ? Lu dans la réponse 0x05 : registre 0x30 de la puce radio (octet 31

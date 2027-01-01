@@ -1,8 +1,16 @@
-# K1 Remote Essai · version 0.93-essai (firmware Fusion PTT r32 à r41)
+# K1 Remote Essai · version 0.94-essai (firmware Fusion PTT r32 à r42)
+
+## 0.94-essai — suite (relecture n° 5)
+
+- Changement de ligne ou de fréquence non confirmé : le premier appui sur le PTT dit où est la radio, le suivant émet.
+- « Mettre sur A / B » relit aussi la fréquence d'émission et signale un décalage.
+- Émission : si la radio (r41 ou plus) ne donne plus de nouvelles, l'appli lui demande puis coupe après 5 s.
+- Canaux presque identiques déplacés et renommés ensemble : ordre d'écriture sûr, sinon rien n'est écrit.
+- Firmware **r42** : une touche du téléphone ne peut plus ouvrir aucune émission (1750 Hz, appel par tonalité, balise…).
 
 ## 0.93-essai — sécurité (relecture n° 4)
 
-Remplace la 0.91 et la 0.92, à ne plus utiliser. Demande le firmware **Fusion PTT r41** pour commander le spectre et écrire les canaux sans redémarrer.
+Les 0.91 et 0.92 ne sont plus à utiliser. Demande le firmware **Fusion PTT r41** pour commander le spectre et écrire les canaux sans redémarrer.
 
 - **Boutons du spectre** : commande réservée au spectre, refusée par la radio s'il est fermé. Avant, « Ignorer » (touche F1)
   pouvait déclencher le 1750 Hz, donc une émission, si la radio avait quitté le spectre. Boutons inactifs sans trame récente.

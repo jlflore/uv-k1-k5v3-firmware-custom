@@ -109,7 +109,7 @@ jobs:
         run: |
           if [ -n "$FIXE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
           else S="Signature temporaire : désinstallez la version précédente avant d'installer. Exportez d'abord vos sauvegardes de canaux."; fi
-          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r41 ou plus.\n\n%s\n\nCode : %s\n" "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r42 ou plus.\n\n%s\n\nCode : %s\n" "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           # Recréée à chaque fois : l'étiquette désigne toujours le code de l'APK publié
           gh release delete "appli-$V" --yes --cleanup-tag 2>/dev/null || true
           gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"

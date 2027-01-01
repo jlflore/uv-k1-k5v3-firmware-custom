@@ -1403,6 +1403,7 @@ class MainActivity : Activity() {
         (raw?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.let { st ->
             freshStateAt = t
             lineUnsure = false
+            missed?.let { (l, hz) -> if (st.selected == l && (hz == null || st.line(l)?.let { it.kind == RadioStatus.LineKind.FREQUENCY && it.rxHz == hz } == true)) missed = null }
             noteCall(st)
             Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
             if (fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
@@ -1882,12 +1883,19 @@ class MainActivity : Activity() {
         if (startupReading) { toast("Patientez : lecture de l'état de la radio"); return }
         // Ligne A ou B touchée à l'instant : on n'émet qu'une fois la radio dessus
         if (lineWanted != null || lineUnsure) { statusKick = true; toast("Ligne de la radio en cours de vérification, réessayez"); return }
+        // Changement refusé ou non confirmé : le premier appui dit où est la radio, le suivant émet
+        if (missed != null) {
+            val s = Board.snapshot; val l = s?.selectedLine
+            missed = null
+            toast("La radio est restée sur ${if (s?.selected == 1) "B" else "A"}${l?.rxHz?.let { " · ${Spectrum.mhz(it)} MHz" } ?: ""}. Appuyez de nouveau pour émettre là.")
+            return
+        }
         val c = cdc ?: run { toast("Radio non connectée"); return }
         if (c is BleLink && !relayRadio) { toast("Boîtier connecté, mais la radio n'y est pas branchée"); return }
         val gen = linkGen
         // La r34 de l'UV-K1 éteint aussi le témoin d'émission en furtif : pas de confirmation possible (corrigé en r35)
         val confirms = !(prefs.stealth && fwRevision == 34 && radioModel != RadioModel.K10PRO)
-        ptt.press(PttController.Session(c, confirms) { cdc === c && linkGen == gen })
+        ptt.press(PttController.Session(c, confirms, fwRevision >= 41) { cdc === c && linkGen == gen })
         window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
 
@@ -2757,11 +2765,14 @@ class MainActivity : Activity() {
                     if (s.selected == line && l?.kind == RadioStatus.LineKind.FREQUENCY && l.rxHz == hz / 10 * 10) { why = null; break }
                 }
             }
+            // Fréquence d'émission réelle : un décalage du poste peut la séparer de celle affichée (0.94)
+            var tx = hz / 10 * 10
+            if (why == null) { val d = ask(K5ViewerProtocol.command(0x05)); val f = PttController.txHz(d); if (f == null) why = "fréquence d'émission non confirmée" else tx = f }
             val end = why
             ui.post {
-                if (n == lineRequest) { lineWanted = null; lineUnsure = end != null }
+                if (n == lineRequest) { lineWanted = null; lineUnsure = end != null; missed = if (end != null) line to hz / 10 * 10 else null }
                 statusKick = true; watchKick = true
-                toast(if (end == null) "Ligne ${if (line == 0) "A" else "B"} : ${Spectrum.mhz(hz)} MHz" else "Fréquence non réglée : $end")
+                toast(if (end == null) "Ligne ${if (line == 0) "A" else "B"} : ${Spectrum.mhz(hz)} MHz" + (if (tx != hz / 10 * 10) ". Attention, décalage : émission sur ${Spectrum.mhz(tx)} MHz" else "") else "Fréquence non réglée : $end")
             }
         } }.isSuccess
         if (!started) lineWanted = null
@@ -2772,13 +2783,15 @@ class MainActivity : Activity() {
     private var lineRequest = 0
     /** Ligne peut-être changée sans confirmation (réponse perdue, retour du menu ou du spectre) : un état 0x09 frais la lève. */
     @Volatile private var lineUnsure = false
+    /** Changement demandé et non confirmé : ligne, et fréquence s'il y en avait une. Le PTT attend que la radio y soit, ou un accord (0.94). */
+    @Volatile private var missed: Pair<Int, Long?>? = null
 
     /** Choisit la ligne A (0) ou B (1) ; [then] une fois que la radio affiche bien cette ligne. Le dernier choix l'emporte. */
     private fun chooseLine(line: Int, then: () -> Unit) {
         if (ptt.held) return
         if (lineWanted == null && Board.snapshot?.selected == line) { then(); return }
         val n = ++lineRequest
-        fun end(why: String?) { if (n != lineRequest) return; lineWanted = null; if (why != null) { lineUnsure = true; statusKick = true } ; if (why != null) toast(why.replaceFirstChar { it.uppercase() }) }
+        fun end(why: String?) { if (n != lineRequest) return; lineWanted = null; missed = if (why != null) line to null else null; if (why != null) { lineUnsure = true; statusKick = true } ; if (why != null) toast(why.replaceFirstChar { it.uppercase() }) }
         lineWanted = line
         val why = askRadio(RadioMenu.select(line), RadioMenu.MIN_REVISION) { r ->
             if (n != lineRequest) return@askRadio

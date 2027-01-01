@@ -39,6 +39,11 @@ class HotChannelsTest {
         val base = memory(); base.setChannel(2, ChannelEdit(name = "TROIS", rxHz = 446_006_250, scanList = 1)); val d = base.copy()
         d.moveChannel(2, 3); d.moveChannel(1, 2); d.moveChannel(0, 1); d.setChannel(2, d.edit(d.channel(2)!!).copy(name = "BIS"))
         assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(base, d))
+        // Les deux derniers jumeaux (cas de la relecture 0.93), un seul puis les deux renommés au passage
+        val b3 = memory(); b3.setChannel(2, ChannelEdit(name = "TROIS", rxHz = 446_018_750)); val d3 = b3.copy()
+        d3.moveChannel(2, 3); d3.moveChannel(1, 2); d3.moveChannel(0, 1); d3.setChannel(2, d3.edit(d3.channel(2)!!).copy(name = "BIS"))
+        assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(b3, d3))
+        d3.setChannel(3, d3.edit(d3.channel(3)!!).copy(name = "TER")); assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(b3, d3))
         // Jumeaux renommés sur place : rien ne bloque
         val two = memory(); two.setChannel(1, ChannelEdit(name = "DEUX", rxHz = 446_006_250, scanList = 1)); val e = two.copy()
         e.setChannel(0, e.edit(e.channel(0)!!).copy(name = "X")); e.setChannel(1, e.edit(e.channel(1)!!).copy(name = "Y"))
