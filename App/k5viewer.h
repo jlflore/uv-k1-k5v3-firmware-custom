@@ -21,6 +21,7 @@
 #include <stdint.h>
 
 void K5VIEWER_Update(bool force);
+void K5VIEWER_SendBlock(const uint8_t *data, uint8_t len);   // trame déjà complète, en un seul envoi (r39)
 void K5VIEWER_ParseInput(void);
 bool K5VIEWER_HasPendingStateChange(void);
 bool K5VIEWER_SetGps(int32_t lat_cas, int32_t lon_cas);

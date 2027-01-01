@@ -293,6 +293,51 @@ void K1R_TxLoopAlive(void);
 static uint32_t k1rAppCrc;       /* empreinte du code de l'appli en cours */
 static bool     k1rAppSpectrum;  /* appli du raccourci Spectre (F+5) */
 
+/* r39 — spectre en données (op 0x0B). À la demande du téléphone, chaque balayage part en une seule trame au
+ * lieu de l'image de l'écran : AA 55 09 00 len, 0B 0 n° position ctx(22) début(4) correction n niveaux(n), 0A.
+ *   début = fréquence du premier niveau (x 10 Hz) ; position : mesure en cours, ramenée à 0..127 ; n = nombre de niveaux (128 au plus)
+ *   niveau = signal brut / 2 (dBm = niveau - 160 + correction, signée), FF = fréquence ignorée
+ * Le téléphone renouvelle sa demande toutes les 2 s ; sans elle, l'image de l'écran revient après 5 s. */
+uint32_t        gK1R_SpectrumUntil;      /* fin de la demande en cours, 0 = aucune */
+#define K1R_SP_HISTORY     0x064u
+#define K1R_SP_I           0x032u
+#define K1R_SP_F           0x03Cu
+#define K1R_SP_CORR        0x014u
+#define K1R_SPECTRUM_10MS  5u            /* une trame toutes les 50 ms au plus */
+
+__attribute__((noinline))
+static bool k1r_spectrum_push(const uint8_t *ctx, const uint8_t *s)
+{
+    static uint32_t last;
+    static uint8_t  seq;
+    const uint32_t now = SCHEDULER_GetTick10ms();
+    if ((int32_t)(gK1R_SpectrumUntil - now) <= 0 || ctx[1] != 0)     /* autre vue que la courbe : image */
+        gK1R_SpectrumUntil = 0;
+    if (gK1R_SpectrumUntil == 0)
+        return false;
+    if (now - last < K1R_SPECTRUM_10MS)
+        return true;
+    last = now;
+    const uint16_t *h = (const uint16_t *)(s + K1R_SP_HISTORY);
+    uint32_t count = *(const uint16_t *)(s + K1R_SP_COUNT);
+    uint32_t pos   = *(const uint16_t *)(s + K1R_SP_I);
+    const uint32_t start = *(const uint32_t *)(s + K1R_SP_F) - pos * *(const uint16_t *)(s + K1R_SP_STEP);
+    if (count > 128u) {
+        pos = pos * 128u / count;
+        count = 128u;
+    }
+    uint8_t f[5 + 32 + 128 + 1] = { 0xAA, 0x55, 0x09, 0x00, (uint8_t)(32u + count), 0x0B, 0, ++seq, (uint8_t)pos };
+    memcpy(&f[9], ctx, 22);
+    memcpy(&f[31], &start, 4);
+    f[35] = s[K1R_SP_CORR];
+    f[36] = (uint8_t)count;
+    for (uint32_t i = 0; i < count; i++)
+        f[37 + i] = h[i] > 0x1FFu ? 0xFFu : (uint8_t)(h[i] >> 1);
+    f[37 + count] = 0x0A;
+    K5VIEWER_SendBlock(f, (uint8_t)(38u + count));
+    return true;
+}
+
 __attribute__((noinline))
 static void k1r_app_poll(void)
 {
@@ -324,6 +369,7 @@ static void k1r_app_poll(void)
             ctx[19] = s[K1R_SP_DB_MAX];
             memcpy(&ctx[20], s + K1R_SP_TRIGGER, 2);
             have = ctx;
+            (void)k1r_spectrum_push(ctx, s);
         }
     }
     K1R_OverlayPoll(k1rAppSpectrum, have);
@@ -381,6 +427,8 @@ static void app_blit_full(void)
 static void app_viewer_update(void)
 {
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    if (gK1R_SpectrumUntil != 0 && k1rAppSpectrum)
+        return;                          /* le téléphone dessine lui-même le spectre (r39) */
     K5VIEWER_Update(false);
 #endif
 }

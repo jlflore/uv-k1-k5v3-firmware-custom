@@ -14,6 +14,7 @@
  *     limitations under the License.
  */
 
+#include <string.h>
 #include "debugging.h"
 #ifdef ENABLE_AIRCOPY_UART
 #include "app/aircopy.h"
@@ -273,15 +274,21 @@ void K5VIEWER_ForceFullFrame(void)
     wasConnected = false;
 }
 
+void K5VIEWER_SendBlock(const uint8_t *data, uint8_t len)
+{
+    if (hasConnectionPing)
+        K5VIEWER_Send(data, len);
+}
+
+// K1 Remote (r39) : réponse en un seul envoi (56 octets utiles au plus : état 0x09)
 void K5VIEWER_SendReply(const uint8_t *data, uint8_t len)
 {
-    if (!hasConnectionPing)
+    uint8_t out[6 + 57] = { 0xAA, 0x55, 0x09, 0x00, len };
+    if (!hasConnectionPing || len > 57)
         return;
-    uint8_t header[5] = { 0xAA, 0x55, 0x09, 0x00, len };
-    K5VIEWER_Send(header, 5);
-    K5VIEWER_Send(data, len);
-    uint8_t end = 0x0A;
-    K5VIEWER_Send(&end, 1);
+    memcpy(&out[5], data, len);
+    out[5 + len] = 0x0A;
+    K5VIEWER_Send(out, len + 6);
 }
 
 bool K5VIEWER_HasPendingStateChange(void)
@@ -411,17 +418,16 @@ void K5VIEWER_Update(bool force)
     {
         // ==== Send version marker and state flags ====
         // 0xF0 keeps a resync-safe marker before the standard AA 55 header.
-        uint8_t versionMarker = K5VIEWER_MARKER_BASE | stateFlags;
-        K5VIEWER_Send(&versionMarker, 1);
-
-        // ==== Send header ====
-        uint8_t header[5] = {
-            0xAA, 0x55, K5VIEWER_TYPE_DIFF,
-            (uint8_t)(deltaLen >> 8),
-            (uint8_t)(deltaLen & 0xFF)
-        };
-
-        K5VIEWER_Send(header, 5);
+        // K1 Remote (r39) : tout part par paquets de 63 octets au plus (un paquet USB), au lieu d'un
+        // envoi bloquant par bloc de 9 octets.
+        uint8_t out[63];
+        uint8_t n = 6;
+        out[0] = K5VIEWER_MARKER_BASE | stateFlags;
+        out[1] = 0xAA;
+        out[2] = 0x55;
+        out[3] = K5VIEWER_TYPE_DIFF;
+        out[4] = (uint8_t)(deltaLen >> 8);
+        out[5] = (uint8_t)deltaLen;
 
         // ==== SECOND PASS: Send both wire chunks of each changed group ====
         for (uint8_t groupIdx = 0; groupIdx < K5VIEWER_GROUP_COUNT; groupIdx++) {
@@ -431,10 +437,14 @@ void K5VIEWER_Update(bool force)
             const uint8_t firstChunk = groupIdx * K5VIEWER_GROUP_CHUNKS;
             uint32_t hash = 2166136261u;
             for (uint8_t i = 0; i < K5VIEWER_GROUP_CHUNKS; i++) {
-                chunk[0] = firstChunk + i;
-                K5VIEWER_Chunk(chunk[0], &chunk[1]);
-                hash = K5VIEWER_HashChunk(hash, &chunk[1]);
-                K5VIEWER_Send(chunk, sizeof(chunk));
+                if (n > sizeof(out) - 9) {
+                    K5VIEWER_Send(out, n);
+                    n = 0;
+                }
+                out[n] = firstChunk + i;
+                K5VIEWER_Chunk(firstChunk + i, &out[n + 1]);
+                hash = K5VIEWER_HashChunk(hash, &out[n + 1]);
+                n += 9;
             }
 
             // Update only after sending both chunks, so a skipped frame stays
@@ -442,8 +452,12 @@ void K5VIEWER_Update(bool force)
             previousHash[groupIdx] = K5VIEWER_FoldHash(hash);
         }
 
-        uint8_t end = 0x0A;
-        K5VIEWER_Send(&end, 1);
+        if (n == sizeof(out)) {
+            K5VIEWER_Send(out, n);
+            n = 0;
+        }
+        out[n] = 0x0A;
+        K5VIEWER_Send(out, n + 1);
     }
 
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER

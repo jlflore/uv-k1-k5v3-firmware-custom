@@ -7,9 +7,10 @@ def st(e):
     for o in (6,18): L.append(dict(type=r[o],canal=struct.unpack('<H',r[o+1:o+3])[0],f=struct.unpack('<I',r[o+3:o+7])[0],p=r[o+7],liste=r[o+11]))
     return r,L[0],L[1]
 def fiche(f,nom,l,p=1): return rec(f,p)+nom.encode().ljust(10,b'\0')+struct.pack('<H',l<<8)
+BK=[0]
 def put(e,ch,d,bad=0):
     for o in range(0,28,7): r=cmd(e,0x0F,o,*d[o:o+7]); assert r==bytes([15,0,o]),r.hex()
-    return cmd(e,0x0F,0x80,ch&255,ch>>8,*struct.pack('<H',crc(d)^bad),ms=400)[1]
+    return cmd(e,0x0F,0x80,ch&255,ch>>8,*struct.pack('<H',crc(d)^bad),BK[0],ms=400)[1]
 def rd(e,*p):
     r=cmd(e,10,len(p),*p); o=4; out=[]
     for _ in p: n=r[o+2]; out.append((r[o+1],int.from_bytes(r[o+3:o+3+n],'little') if n else None)); o+=3+n
@@ -73,7 +74,7 @@ f0=e.flash[c*16+12]; f=bytearray(rec(44603125)); f[12]=(f[12]&~0x40)|(~f0&0x40);
 a=bytearray(att(1)); a[0]|=0x80; hello(e); attrs(e,c,bytes(a)); cmd(e,0x0E,ms=400); t=ask(TX,0)[5]; go(TX,0,t); ok('TXLock : le canal reste exclu du balayage',e.flash[0x8000+2*c]&0x80 and not e.flash[c*16+12]&0x40); t=ask(TX,1)[5]; go(TX,1,t)
 cmd(e,0x10,1,c&255,c>>8,ms=400); t=ask(TX,0)[5]; go(TX,0,t); vl=e.flash[c*16+12]&0x40; cmd(e,0x10,0,255,255,ms=400); ok('même canal sur A et B : verrou identique des deux côtés',rd(e,TX)[0][1]==0 and not vl); t=ask(TX,1)[5]; go(TX,1,t); cmd(e,0x10,1,1,0,ms=400); cmd(e,0x10,0,c&255,c>>8,ms=400)
 e.panne=[(0x4000,0x8000)]; ok('nom non écrit : erreur 7, pas de succès annoncé',put(e,5,fiche(44650000,'PANNE',1))==7 and e.flash[0x800a]&7==7)
-c0=bytes(e.flash[c*16:c*16+16]); ok('canal existant, nom en panne : 7 et ancien contenu remis',put(e,c,fiche(44677500,'PANNE',1))==7 and bytes(e.flash[c*16:c*16+16])==c0); e.panne=[(0,0x4000)]; ok('canal neuf non écrit : erreur 7, il reste vide',put(e,6,fiche(44650000,'PANNE',1))==7 and e.flash[0x800c]&7==7); e.panne=[]
+c0=bytes(e.flash[c*16:c*16+16]); ok('canal existant, nom en panne : 7 et ancien contenu remis',put(e,c,fiche(44677500,'PANNE',1))==7 and bytes(e.flash[c*16:c*16+16])==c0); e.panne=[(0x8000,0x9000)]; ok('canal existant, attributs en panne : 7 et ancien contenu remis',put(e,c,fiche(44677500,'PANNE',4))==7 and bytes(e.flash[c*16:c*16+16])==c0); e.panne=[(0,0x4000)]; ok('canal neuf non écrit : erreur 7, il reste vide',put(e,6,fiche(44650000,'PANNE',1))==7 and e.flash[0x800c]&7==7); e.panne=[]
 S=[k for k in e.sym if k.startswith('gFullWatchBackgroundVfo')][0]
 def fw(): q=e.r32(S); return struct.unpack('<I',e.u.mem_read(q,4))[0] if q else 0
 put(e,7,fiche(44600625,'PRIO',1)); cmd(e,1,20,7,0,ms=400); cmd(e,1,53,4,0,ms=400); e.run(3000); fv=fw(); put(e,7,fiche(44655000,'PRIO',1)); e.run(3000); ok('veille étendue : canal prioritaire récrit, écouté aussitôt',fv==44600625 and fw()==44655000,(fv,fw())); cmd(e,1,53,0,0,ms=400)
@@ -82,6 +83,9 @@ def tgt(l,ch,bk=0): return (l|bk<<4,ch&255,ch>>8)
 B0=st(e)[0][52]; sel(0,2) if callable(sel) else cmd(e,0x10,0,2,0,ms=400); cmd(e,0x10,1,1,0,ms=400); cmd(e,0x10,0,255,255,ms=400); ca=st(e)[1]['canal']-1; cb=st(e)[2]['canal']-1; fb=bytes(e.flash[cb*16:cb*16+16]); nm=bytes(e.flash[0x4000+ca*16:0x4010+ca*16])
 pw=(e.flash[ca*16+12]>>2)&7; w=3 if pw!=3 else 4; r=cmd(e,1,2,w,0,*tgt(0,ca,B0),ms=400); ok('puissance + cible : gardée dans le canal, nom intact',r==b'\1\0' and (e.flash[ca*16+12]>>2)&7==w and bytes(e.flash[0x4000+ca*16:0x4010+ca*16])==nm,(r.hex(),B0))
 fa=bytes(e.flash[ca*16:ca*16+16]); cmd(e,0x10,1,255,255,ms=400); ok('ligne changée entre-temps : 8, aucun canal touché',cmd(e,1,2,5,0,*tgt(0,ca,B0),ms=400)[1]==8 and ask(TX,0,tgt(0,ca,B0))[1]==8 and bytes(e.flash[ca*16:ca*16+16])==fa and bytes(e.flash[cb*16:cb*16+16])==fb); cmd(e,0x10,0,255,255,ms=400)
+cmd(e,0x10,1,ca&255,ca>>8,ms=400); cmd(e,0x10,0,255,255,ms=400); cmd(e,1,2,2,0,*tgt(0,ca,B0),ms=400); x=st(e); ok('même canal sur A et B : la puissance change des deux côtés',x[1]['p']==2 and x[2]['p']==2,x[1:]); cmd(e,0x10,1,cb&255,cb>>8,ms=400); cmd(e,0x10,0,255,255,ms=400)
+r=cmd(e,1,1,7,0,*tgt(0,ca,B0),ms=400); ok('pas de fréquence gardé dans le canal',r==b'\1\0' and cmd(e,0x0E,ms=400)[1]==0 and rd(e,1)==[(0,7)],(r.hex(),rd(e,1)))
+BK[0]=1; q=bytes(e.flash[ca*16:ca*16+16]); ok('écriture d\'un canal prévue pour une autre banque : 8',put(e,ca,fiche(44677500,'AUTRE',1))==8 and bytes(e.flash[ca*16:ca*16+16])==q); BK[0]=0
 ok('autre banque ou autre canal : 8',cmd(e,1,2,5,0,*tgt(0,ca,B0^1))[1]==8 and cmd(e,1,2,5,0,*tgt(0,ca+1,B0))[1]==8); r=ask(TX,1,tgt(0,ca,B0)); ok('réglage protégé avec cible',len(r)==6 and go(TX,1,r[5])[1]==0)
 e.w8('gSubMenuSelection',77); cmd(e,1,40,1,0); ok('menu ouvert sur la radio : sélection intacte après 0x01',e.r32('gSubMenuSelection')&255==77)
 cmd(e,1,20,0,4); ok('canal prioritaire : 1024 = aucun',rd(e,20)[0]==(0,1024),rd(e,20))
