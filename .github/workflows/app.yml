@@ -38,13 +38,16 @@ jobs:
         if: always()
         run: |
           ./gradlew --no-daemon testDebugUnitTest --tests fr.jlambert.k1remote.FunctionsTest --tests fr.jlambert.k1remote.RadioStatusTest --tests fr.jlambert.k1remote.RadioStateTest --tests fr.jlambert.k1remote.ShortcutStatesTest --tests fr.jlambert.k1remote.LightPlanTest --tests fr.jlambert.k1remote.TeamMatchTest --tests fr.jlambert.k1remote.RadioSettingsTest --tests fr.jlambert.k1remote.ScanControlTest --tests fr.jlambert.k1remote.PttControllerTest --tests fr.jlambert.k1remote.Robustesse085Test --tests fr.jlambert.k1remote.RadioMenuTest --tests fr.jlambert.k1remote.HotChannelsTest --tests fr.jlambert.k1remote.SpectrumTest --tests fr.jlambert.k1remote.RadioLogTest
-      - name: APK
-        if: always()
-        uses: actions/upload-artifact@v4
+      # Signature temporaire retirée : ce fichier de travail ne peut pas être installé par erreur
+      - name: APK non signé, pour le travail suivant
+        run: |
+          mkdir -p nonsigne && cp app/build/outputs/apk/debug/*.apk nonsigne/non-signe.apk
+          bash outils/retirer-signature.sh nonsigne/non-signe.apk
+      - uses: actions/upload-artifact@v4
         with:
-          name: K1Remote-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: warn
+          name: travail-apk-non-signe
+          path: nonsigne/non-signe.apk
+          retention-days: 1
       - name: Captures
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,35 +88,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: K1Remote-apk
+          name: travail-apk-non-signe
           path: apk
-      - name: Signer (secret CLE_APK, facultatif)
+      - name: Signer avec la clé commune (secret CLE_APK)
         env:
           CLE: ${{ secrets.CLE_APK }}
         run: |
-          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
-          F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"; cp "$(find apk -name '*.apk' | head -1)" "$F"
+          [ -n "$CLE" ] || { echo "::warning::Secret CLE_APK absent : aucun APK publié (voir SIGNATURE.md)"; exit 0; }
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts); F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"
+          cp apk/non-signe.apk "$F"; bash outils/signer.sh "$F"
           echo "F=$F" >> "$GITHUB_ENV"; echo "V=$V" >> "$GITHUB_ENV"
-          [ -n "$CLE" ] || { echo "Pas de clé fixe : signature temporaire gardée"; exit 0; }
-          echo "::add-mask::${CLE%%:*}"
-          umask 077; K="$RUNNER_TEMP/cle.p12"; trap 'rm -f "$K"' EXIT
-          printf '%s' "${CLE#*:}" | base64 -d > "$K"
-          export MDP="${CLE%%:*}"
-          SIGN=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$SIGN" sign --ks "$K" --ks-type PKCS12 --ks-key-alias uvkxops --ks-pass env:MDP --key-pass env:MDP "$F"
-          "$SIGN" verify --print-certs "$F"; rm -f "$F.idsig"
-          echo "FIXE=1" >> "$GITHUB_ENV"
       - name: Publier l'APK dans les Releases
+        if: env.F != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -n "$FIXE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
-          else S="Signature temporaire : désinstallez la version précédente avant d'installer. Exportez d'abord vos sauvegardes de canaux."; fi
-          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r42 ou plus.\n\n%s\n\nCode : %s\n" "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT 0.95.043 ou plus.\n\nSignature commune avec les compilations du téléphone : s'installe par-dessus, à version égale ou plus ancienne.\n\nCode : %s\n" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           # Recréée à chaque fois : l'étiquette désigne toujours le code de l'APK publié
           gh release delete "appli-$V" --yes --cleanup-tag 2>/dev/null || true
           gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"
-          # Versions à ne plus utiliser : signalées, pas supprimées
-          for X in 0.91-essai 0.92-essai; do
-            gh release edit "appli-$X" --title "UV-Kx OPS $X — À NE PLUS UTILISER" --notes "Un bouton de l'écran Spectre peut faire émettre la radio (1750 Hz) si la touche F1 est réglée ainsi. Utilisez la version $V ou plus." || true
-          done

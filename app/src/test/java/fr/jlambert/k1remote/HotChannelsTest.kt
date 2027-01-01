@@ -44,6 +44,12 @@ class HotChannelsTest {
         d3.moveChannel(2, 3); d3.moveChannel(1, 2); d3.moveChannel(0, 1); d3.setChannel(2, d3.edit(d3.channel(2)!!).copy(name = "BIS"))
         assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(b3, d3))
         d3.setChannel(3, d3.edit(d3.channel(3)!!).copy(name = "TER")); assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(b3, d3))
+        // Trois jumeaux avancés d'une case et tous renommés (relecture 0.94)
+        fun trio() = memory().also { m -> for (i in 1..3) m.setChannel(i, ChannelEdit(name = "J$i", rxHz = 446_018_750)) }
+        val b5 = trio(); val d5 = b5.copy()
+        for (i in 3 downTo 0) { d5.moveChannel(i, i + 1); if (i > 0) d5.setChannel(i + 1, d5.edit(d5.channel(i + 1)!!).copy(name = "N$i")) }
+        assertEquals(listOf(4, 3, 2, 1, 0), HotChannels.plan(b5, d5))
+        d5.origin = null; assertNull("origine inconnue : rien n'est écrit", HotChannels.plan(b5, d5))
         // Jumeaux renommés sur place : rien ne bloque
         val two = memory(); two.setChannel(1, ChannelEdit(name = "DEUX", rxHz = 446_006_250, scanList = 1)); val e = two.copy()
         e.setChannel(0, e.edit(e.channel(0)!!).copy(name = "X")); e.setChannel(1, e.edit(e.channel(1)!!).copy(name = "Y"))

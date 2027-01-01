@@ -187,7 +187,7 @@ class SpectrumActivity : Activity() {
         fromText.text = f?.let { Spectrum.mhz(it.startHz) } ?: ""; toText.text = f?.let { Spectrum.mhz(it.startHz + it.spanHz) } ?: ""
         state.text = message ?: when {
             f == null -> "Ouverture du spectre sur la radio…"
-            !act && Board.revision < Spectrum.CONTROL_REVISION -> "Lecture seule : les boutons demandent Fusion PTT r${Spectrum.CONTROL_REVISION} dans la radio"
+            !act && Board.revision < Spectrum.CONTROL_REVISION -> "Lecture seule : les boutons demandent ${RadioMenu.fw(Spectrum.CONTROL_REVISION)} dans la radio"
             !act -> "Plus de nouvelles du spectre : boutons inactifs"
             f.listening -> "Arrêté sur un signal, vous l'entendez : " + Spectrum.mhz(f.peakHz) + " MHz"
             else -> "Balayage en cours"

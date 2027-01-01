@@ -118,7 +118,7 @@ object CallLogDialog {
                     reading = false
                     problem = when (r?.getOrNull(1)?.toInt()) {
                         null -> "La radio ne répond pas."
-                        9 -> "Il faut le firmware Fusion PTT r${RadioLog.MIN_REVISION} ou plus dans la radio."
+                        9 -> "Il faut le firmware ${RadioMenu.fw(RadioLog.MIN_REVISION)} ou plus dans la radio."
                         4 -> "Une appli est ouverte sur la radio : fermez-la d'abord."
                         else -> "Lecture refusée par la radio."
                     }

@@ -378,7 +378,7 @@ class PreferencesActivity : Activity() {
         col.addView(button("Aide du firmware") {
             startActivity(HelpActivity.intent(this, null, p.night))
         }, lp(top = 8))
-        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: ""
+        val version = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()?.let { v -> v + (Signature.short(this)?.let { " · signature $it" } ?: "") } ?: ""
         val about = card()
         about.setPadding(dp(16), dp(14), dp(16), dp(14))
         about.addView(text("UV-Kx OPS" + if (version.isNotEmpty()) "  v$version" else "", 17f, p.text, Typeface.DEFAULT_BOLD))

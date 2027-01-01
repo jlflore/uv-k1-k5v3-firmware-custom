@@ -73,7 +73,7 @@ class ChannelsActivity : Activity() {
             val d = draftFile()
             if (d.exists()) runCatching { RadioMemory.load(d) }.getOrNull()?.let { m ->
                 if (m.image.size == mem.image.size) {
-                    System.arraycopy(m.image, 0, mem.image, 0, m.image.size)
+                    System.arraycopy(m.image, 0, mem.image, 0, m.image.size); mem.origin = m.origin
                     if (changedCount() > 0) toast("Modifications non envoyées retrouvées (${changedCount()} canal(aux))")
                 }
             }

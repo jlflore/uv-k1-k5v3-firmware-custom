@@ -1,4 +1,13 @@
-# K1 Remote Essai · version 0.94-essai (firmware Fusion PTT r32 à r42)
+# K1 Remote Essai · version 0.95-essai (firmware Fusion PTT 0.95.043)
+
+## 0.95-essai — signature commune et numéros de version
+
+- **Signature** : la même clé pour les compilations du téléphone et de GitHub, voir [SIGNATURE.md](SIGNATURE.md). Sans le
+  secret `CLE_APK`, GitHub ne publie plus d'APK. Les Préférences montrent le début de la signature.
+- **Versions** : le firmware porte le numéro de l'appli pour laquelle il est fait, puis le sien. Appli 0.95, firmware 0.95.043
+  (ancienne r43). Une appli plus récente reste compatible tant que le firmware ne change pas.
+- PTT après un changement de fréquence non confirmé : l'accord vaut pour la ligne et la fréquence annoncées, et pas pour une autre.
+- Canaux : l'appli retient la case d'origine de chaque canal déplacé ; l'ordre d'écriture n'est plus deviné.
 
 ## 0.94-essai — suite (relecture n° 5)
 
@@ -23,7 +32,7 @@ Les 0.91 et 0.92 ne sont plus à utiliser. Demande le firmware **Fusion PTT r41*
 - **Journal des appels** : fréquence, canal et signal de chaque appel, et les écoutes faites pendant le spectre.
 - Onglet **Dans la radio** : le journal tenu par la radio (RfLog), y compris ce qu'elle a reçu sans le téléphone.
   Demande le firmware **Fusion PTT r40**. La radio n'a pas d'heure : seulement l'ordre et ses allumages.
-- **APK dans les Releases** du dépôt. Secret `CLE_APK` (facultatif) : signature fixe, pour mettre à jour sans désinstaller.
+- **APK dans les Releases** du dépôt.
 
 ## 0.91-essai — spectre dessiné par le téléphone (à essayer)
 

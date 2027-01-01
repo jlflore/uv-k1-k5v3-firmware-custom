@@ -241,6 +241,9 @@ object RadioMenu {
     fun selectFrequency(line: Int) = K5ViewerProtocol.command(OP_SELECT, line, 0xFE, 0xFF)
 
     /** Refus des commandes de la r37 et de la r38, en clair ; null = accepté. */
+    /** Version du firmware (1er janvier 2027) : <version de l'appli>.<numéro du firmware>, par exemple 0.95.043. Seule la fin compte ici. */
+    fun fw(n: Int) = "Fusion PTT ….%03d".format(n)
+
     fun refusal(status: Int?): String? = when (status) {
         0 -> null
         null -> "pas de réponse de la radio"
@@ -251,7 +254,7 @@ object RadioMenu {
         6 -> "la radio émet : réessayez une fois l'émission terminée"
         7 -> "confirmation expirée : recommencez"
         8 -> "la ligne ou le canal a changé sur la radio : rien n'a été modifié"
-        9 -> "il faut le firmware Fusion PTT r$MIN_REVISION ou plus"
+        9 -> "il faut le firmware ${fw(MIN_REVISION)} ou plus"
         10 -> "la radio n'a pas pu remettre l'ancien canal : son contenu est incertain. Relisez la radio"
         else -> "refus de la radio (code $status)"
     }

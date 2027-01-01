@@ -617,6 +617,9 @@ class MainActivity : Activity() {
                 for (attempt in 0 until 4) {          // « occupée » (balayage, touche) ou trame perdue : nouvel essai
                     if (attempt > 0) Thread.sleep(500)
                     val st = if (HotChannels.deleted(draft, i)) {
+                        // Nouvel essai : la case doit encore contenir le canal à effacer (0.95)
+                        if (attempt > 0) read(i).let { got ->
+                            if (!HotChannels.same(want, got) && !HotChannels.same(HotChannels.record(base, i), got)) error("Le canal ${i + 1} a changé dans la radio : il n'est pas effacé") }
                         val t = target().copy(bank = bank); val r = ask(RadioMenu.ask(16, i, t))
                         val token = RadioMenu.token(r, 16, i, t)
                         if (token == null) status(r)?.takeIf { it != 0 } ?: 7 else status(ask(RadioMenu.confirm(16, i, t, token)))
@@ -922,7 +925,7 @@ class MainActivity : Activity() {
         return when {
             c == null || (c is BleLink && !relayRadio) -> "radio non connectée"
             !direct || startupReading -> "radio pas encore reconnue : patientez quelques secondes"
-            fwRevision < revision -> "il faut le firmware Fusion PTT r$revision ou plus (radio : r$fwRevision)"
+            fwRevision < revision -> "il faut le firmware ${RadioMenu.fw(revision)} ou plus (radio : ….%03d)".format(fwRevision)
             ptt.held || longSequenceRunning || progSession -> "radio occupée, réessayez"
             else -> if (runCatching {
                 askExec.execute {
@@ -1403,7 +1406,8 @@ class MainActivity : Activity() {
         (raw?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.let { st ->
             freshStateAt = t
             lineUnsure = false
-            missed?.let { (l, hz) -> if (st.selected == l && (hz == null || st.line(l)?.let { it.kind == RadioStatus.LineKind.FREQUENCY && it.rxHz == hz } == true)) missed = null }
+            // Changement de ligne seul : l'état suffit. Fréquence : l'émission n'a pas été confirmée, il faut l'accord (0.95)
+            missed?.let { (l, hz) -> if (hz == null && st.selected == l) missed = null }
             noteCall(st)
             Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
             if (fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
@@ -1886,10 +1890,16 @@ class MainActivity : Activity() {
         // Changement refusé ou non confirmé : le premier appui dit où est la radio, le suivant émet
         if (missed != null) {
             val s = Board.snapshot; val l = s?.selectedLine
+            val here = Triple(s?.selected, l?.rxHz, l?.hasShift)
+            if (s == null || agreed != here) {            // l'accord vaut pour la ligne et la fréquence annoncées, pas pour une autre
+                agreed = here
+                toast("La radio est sur ${if (s?.selected == 1) "B" else "A"}${l?.rxHz?.let { " · ${Spectrum.mhz(it)} MHz" } ?: ""}" +
+                    (if (l?.hasShift == true) ", avec décalage en émission" else "") + (if (s?.dualWatch == true) ", double veille active" else "") + ". Appuyez de nouveau pour émettre.")
+                return
+            }
             missed = null
-            toast("La radio est restée sur ${if (s?.selected == 1) "B" else "A"}${l?.rxHz?.let { " · ${Spectrum.mhz(it)} MHz" } ?: ""}. Appuyez de nouveau pour émettre là.")
-            return
         }
+        agreed = null
         val c = cdc ?: run { toast("Radio non connectée"); return }
         if (c is BleLink && !relayRadio) { toast("Boîtier connecté, mais la radio n'y est pas branchée"); return }
         val gen = linkGen
@@ -2766,13 +2776,14 @@ class MainActivity : Activity() {
                 }
             }
             // Fréquence d'émission réelle : un décalage du poste peut la séparer de celle affichée (0.94)
-            var tx = hz / 10 * 10
+            var tx = hz / 10 * 10; val dual = Board.snapshot?.dualWatch == true
             if (why == null) { val d = ask(K5ViewerProtocol.command(0x05)); val f = PttController.txHz(d); if (f == null) why = "fréquence d'émission non confirmée" else tx = f }
             val end = why
             ui.post {
                 if (n == lineRequest) { lineWanted = null; lineUnsure = end != null; missed = if (end != null) line to hz / 10 * 10 else null }
                 statusKick = true; watchKick = true
-                toast(if (end == null) "Ligne ${if (line == 0) "A" else "B"} : ${Spectrum.mhz(hz)} MHz" + (if (tx != hz / 10 * 10) ". Attention, décalage : émission sur ${Spectrum.mhz(tx)} MHz" else "") else "Fréquence non réglée : $end")
+                toast(if (end == null) "Ligne ${if (line == 0) "A" else "B"} : ${Spectrum.mhz(hz)} MHz" + (if (tx != hz / 10 * 10) ". Attention, décalage : émission sur ${Spectrum.mhz(tx)} MHz" else "") +
+                    (if (dual) ". Double veille active : la radio répond sur la ligne qui reçoit" else "") else "Fréquence non réglée : $end")
             }
         } }.isSuccess
         if (!started) lineWanted = null
@@ -2785,6 +2796,8 @@ class MainActivity : Activity() {
     @Volatile private var lineUnsure = false
     /** Changement demandé et non confirmé : ligne, et fréquence s'il y en avait une. Le PTT attend que la radio y soit, ou un accord (0.94). */
     @Volatile private var missed: Pair<Int, Long?>? = null
+    /** Ligne, fréquence et décalage annoncés au premier appui sur le PTT. */
+    private var agreed: Triple<Int?, Long?, Boolean?>? = null
 
     /** Choisit la ligne A (0) ou B (1) ; [then] une fois que la radio affiche bien cette ligne. Le dernier choix l'emporte. */
     private fun chooseLine(line: Int, then: () -> Unit) {

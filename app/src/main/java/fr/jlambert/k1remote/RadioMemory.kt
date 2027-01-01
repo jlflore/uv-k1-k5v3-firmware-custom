@@ -173,6 +173,12 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
                   /** Banque CFG lue (0.91) ; -1 = inconnue (sauvegarde plus ancienne, ou firmware sans cette information). */
                   val bank: Int = -1) {
 
+    /**
+     * Case d'où vient chaque canal de ce brouillon, par rapport à la lecture de départ ; -1 = canal créé ici (0.95).
+     * null = pas connu (brouillon d'une version plus ancienne) : l'ordre d'écriture est alors déduit des contenus.
+     */
+    var origin: IntArray? = IntArray(CHANNELS) { it }
+
     companion object {
         const val SIZE = 0xA178
         /** Zones lues : canaux, noms, attributs + noms de listes, VFO, réglages. Rien d'autre. */
@@ -298,7 +304,9 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             require(img.size == SIZE) { "Taille de mémoire inattendue" }
             val crc = CRC32().apply { update(img) }.value
             if (meta.has("crc32") && meta.optLong("crc32") != crc) error("Sauvegarde abîmée (contrôle CRC)")
-            return RadioMemory(img, meta.optString("firmware"), meta.optLong("date"), meta.optString("nom"), meta.optInt("banque", -1))
+            return RadioMemory(img, meta.optString("firmware"), meta.optLong("date"), meta.optString("nom"), meta.optInt("banque", -1)).also { m ->
+                m.origin = meta.optJSONArray("origines")?.takeIf { it.length() == CHANNELS }?.let { a -> IntArray(CHANNELS) { a.getInt(it) } }
+            }
         }
 
         fun load(f: File): RadioMemory = f.inputStream().use { load(it) }
@@ -322,6 +330,7 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
     fun setChannel(i: Int, e: ChannelEdit) {
         val base = i * 16
         val wasEmpty = channel(i) == null
+        if (wasEmpty) origin?.set(i, -1)
         fun put32(a: Int, v: Long) { for (k in 0 until 4) image[a + k] = (v shr (8 * k)).toByte() }
         put32(base, e.rxHz / 10)
         put32(base + 4, if (e.shiftDir == 0) 0 else e.shiftHz / 10)
@@ -361,11 +370,14 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
         image.copyInto(image, to * 16, from * 16, from * 16 + 16)
         image.copyInto(image, 0x4000 + to * 16, 0x4000 + from * 16, 0x4000 + from * 16 + 16)
         image.copyInto(image, 0x8000 + to * 2, 0x8000 + from * 2, 0x8000 + from * 2 + 2)
+        val o = origin?.get(from) ?: -1
         deleteChannel(from)
+        origin?.set(to, o)
     }
 
     /** Efface un canal comme le firmware : enregistrement à FF, nom à 0, bande 7 (vide). */
     fun deleteChannel(i: Int) {
+        origin?.set(i, -1)
         for (k in 0 until 16) image[i * 16 + k] = 0xFF.toByte()
         for (k in 0 until 16) image[0x4000 + i * 16 + k] = 0
         image[0x8000 + i * 2] = 0x07
@@ -499,6 +511,7 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             put("date", date)
             put("nom", label)
             if (bank >= 0) put("banque", bank)
+            origin?.let { o -> put("origines", org.json.JSONArray(o.toList())) }
             put("zones", "0000-886D, 9000-90E8, A000-A177 (adresses logiques)")
             put("crc32", crc)
         }
