@@ -60,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.7"
+#define FW_VERSION      "1.8"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -743,14 +743,14 @@ static void ble_host_task(void *arg)
 static void to_phone_task(void *arg)
 {
     uint8_t buf[244];
-    uint32_t gen = s_ble_gen;
+    uint32_t gen = s_ble_gen, usb = s_usb_gen;
     while (1) {
         size_t max = s_mtu > 3 ? s_mtu - 3 : 20;
         if (max > sizeof buf) max = sizeof buf;
         size_t n = xStreamBufferReceive(s_to_phone, buf, max, pdMS_TO_TICKS(100));
-        if (gen != s_ble_gen) {
-            gen = s_ble_gen;
-            xStreamBufferReset(s_to_phone);   // téléphone déconnecté : rien de l'ancienne session
+        if (gen != s_ble_gen || usb != s_usb_gen) {
+            gen = s_ble_gen; usb = s_usb_gen;
+            xStreamBufferReset(s_to_phone);   // téléphone ou radio partis : rien de l'ancienne session (radio : 1.8)
             continue;
         }
         if (!n || s_conn == BLE_HS_CONN_HANDLE_NONE || !s_notify || !s_secure) continue;
@@ -764,17 +764,18 @@ static void to_phone_task(void *arg)
             if (!m) break;
             n += m;
         }
-        if (gen != s_ble_gen) continue;       // téléphone parti entre-temps : vidé au tour suivant
+        if (gen != s_ble_gen || usb != s_usb_gen) continue;       // téléphone ou radio partis entre-temps : vidé au tour suivant
         /* File Bluetooth pleine (téléphone loin, liaison lente) : on patiente jusqu'à 2 s tant que
          * le téléphone est là, au lieu d'abandonner le morceau au bout de 250 ms. */
         bool sent = false;
-        for (int tries = 0; tries < 400 && s_conn != BLE_HS_CONN_HANDLE_NONE && s_notify; tries++) {
+        for (int tries = 0; tries < 400 && s_conn != BLE_HS_CONN_HANDLE_NONE && s_notify &&
+                            gen == s_ble_gen && usb == s_usb_gen; tries++) {
             struct os_mbuf *om = ble_hs_mbuf_from_flat(buf, n);
             if (!om) { vTaskDelay(pdMS_TO_TICKS(5)); continue; }
             if (ble_gatts_notify_custom(s_conn, s_tx_handle, om) == 0) { sent = true; break; }
             vTaskDelay(pdMS_TO_TICKS(5));
         }
-        if (!sent && s_conn != BLE_HS_CONN_HANDLE_NONE) s_drop_to_phone++;
+        if (!sent && gen == s_ble_gen && usb == s_usb_gen && s_conn != BLE_HS_CONN_HANDLE_NONE) s_drop_to_phone++;
     }
 }
 

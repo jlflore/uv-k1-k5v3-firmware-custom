@@ -3,10 +3,15 @@
 Passerelle entre la radio (USB, firmware Fusion PTT) et l'appli UV-Kx OPS (Bluetooth chiffré).
 Carte : ESP32-S3 DevKitC-1 N16R8, deux ports USB-C.
 
-- `main/main.c` : version **1.7**.
-- `binaires/k1-relais-v1.7.bin` : à écrire à l'adresse `0x0` (ESP32-S3). Compilé, jamais encore essayé sur une carte.
+- `main/main.c` : version **1.8**.
+- `binaires/k1-relais-v1.8.bin` : à écrire à l'adresse `0x0` (ESP32-S3). Compilé, jamais encore essayé sur une carte.
+- `binaires/k1-relais-v1.7.bin` : version précédente.
 - `binaires/k1-relais-v1.6.bin` : version précédente, essayée. Son code est au commit dc4531a.
 - `test/test_ptt.py` : logique du PTT compilée et essayée sur PC, sans carte.
+
+## Nouveau en 1.8
+- Un morceau reçu de la radio ne part plus si le téléphone ou la radio a changé entre-temps, même en pleine attente :
+  une ancienne réponse ne peut plus être prise pour celle du nouveau poste.
 
 ## Nouveau en 1.7
 - Les petits morceaux envoyés par la radio sont regroupés (3 ms au plus) avant de partir en Bluetooth : moins de
