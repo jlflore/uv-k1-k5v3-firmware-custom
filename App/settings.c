@@ -1429,6 +1429,10 @@ void SETTINGS_UpdateChannel(uint16_t channel, const VFO_Info_t *pVFO, bool keep)
         att.band = pVFO->Band;
         att.compander = pVFO->Compander;
         att.scanlist = pVFO->SCANLIST_PARTICIPATION;
+        // K1 Remote (r37) : enregistrer un réglage n'annule plus « exclu du balayage »
+        const ChannelAttributes_t *old = MR_GetChannelAttributes(channel);
+        if (IS_MR_CHANNEL(channel) && old != NULL && old->band <= BAND7_470MHz)
+            att.exclude = old->exclude;
     }
 
     MR_SetChannelAttributes(channel, &att);

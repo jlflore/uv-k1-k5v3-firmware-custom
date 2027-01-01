@@ -32,6 +32,13 @@ ok('trame trop longue refusée (1)',cmd(e,0x0F,25,1,2,3,4)[1]==1); ok('rien écr
 ok('canal 4 créé et accessible',put(e,3,fiche(44640000,'QUATRE',1))==0); key(e,PV); x=st(e)[1]; ok('  en y passant',x['canal']==4 and x['f']==44640000,x); key(e,NX)
 hello(e); write(e,16,rec(44670000,2)); r0=st(e)[2]['f']; r=cmd(e,0x0E,ms=400); ok('0x0E après programmation : ligne B relue',r==b'\x0e\0' and r0==44651250 and st(e)[2]['f']==44670000)
 key(e,NX); attrs(e,2,att(3)); key(e,NX); x=st(e)[1]; ok('liste changée par programmation, sans 0x0E',x['canal']==3 and x['liste']==3,x)
+# choix de la ligne et du canal (0x10)
+def sel(l,ch): return cmd(e,0x10,l,ch&255,ch>>8,ms=400)
+ok('ligne B, canal 4',sel(1,3)==b'\x10\0' and (lambda x:x[0][3]==1 and x[2]['canal']==4 and x[2]['f']==44640000)(st(e)),st(e)[1:])
+ok('ligne A seule, sans changer de canal',sel(0,0xFFFF)[1]==0 and (lambda x:x[0][3]==0 and x[2]['canal']==4)(st(e)))
+ok('mode fréquence',sel(0,0xFFFE)[1]==0 and st(e)[1]['type']==1); ok('puis fréquence libre (0x02)',cmd(e,2,*struct.pack('<I',44612500))[1]==0 and st(e)[1]['f']==44612500)
+ok('canal vide ou ligne inconnue refusés (2)',sel(0,700)[1]==2 and sel(2,0)[1]==2 and st(e)[1]['f']==44612500); ok('retour au canal 3',sel(0,2)[1]==0 and st(e)[1]['canal']==3)
+r=cmd(e,1,2,5,0); r2=cmd(e,1,15,2,0,ms=400); ok('puissance gardée dans le canal (menu 2 puis ChSave)',r==b'\1\0' and r2==b'\1\0' and (e.flash[2*16+12]>>2)&7==5 and bytes(e.flash[0x4020:0x4025])==b'CANAL',(r.hex(),r2.hex()))
 # constats de ChatGPT : canal 244 (ancienne adresse de la clé), enregistrement local en attente
 put(e,243,fiche(44680000,'A244',1)); a=bytearray(att(1)); a[0]|=0x80; hello(e); attrs(e,1,bytes(a)); write(e,243*16,rec(44690000)); e.run(500); ok('canal 244 récrit : les exclusions de balayage restent',e.flash[0x8002]&0x80)
 hello(e); attrs(e,1,att(1)); cmd(e,0x0E,ms=400)
@@ -56,6 +63,16 @@ ok('jeton faux refusé (7)',go(FL,2,t^2)[1]==7); ok('… et l\'ancien jeton est 
 t=ask(FL,2)[5]; ok('autre valeur refusée (7)',go(FL,3,t)[1]==7); t=ask(FL,2)[5]; ok('confirmé',go(FL,2,t)==b'\x0d\0' and rd(e,FL)[0][1]==2); ok('jeton à usage unique',go(FL,2,t)[1]==7)
 t=ask(TX,0)[5]; e.run(21000); ok('jeton périmé après 20 s (7)',go(TX,0,t)[1]==7); ok('réglage ordinaire refusé ici (3)',ask(40,1)[1]==3); ok('hors bornes refusé (2)',ask(FL,50)[1]==2)
 t=ask(TX,0)[5]; c=st(e)[1]['canal']-1; ok('TXLock gardé dans le canal',go(TX,0,t)[1]==0 and not e.flash[c*16+12]&0x40 and bytes(e.flash[0x4000+c*16:0x4005+c*16])!=b'\0'*5,c); t=ask(TX,1)[5]; go(TX,1,t); ok('  et remis',e.flash[c*16+12]&0x40)
+# relecture ChatGPT n°2 : cible de la confirmation, verrou gardé, exclusion gardée, menu ouvert intact, canal prioritaire
+c=st(e)[1]['canal']-1; t=ask(TX,0)[5]; cmd(e,0x10,1,255,255); ok('confirmation refusée si la ligne a changé (7)',go(TX,0,t)[1]==7); cmd(e,0x10,0,255,255)
+f0=e.flash[c*16+12]; f=bytearray(rec(44603125)); f[12]=(f[12]&~0x40)|(~f0&0x40); d=bytes(f)+b'VERROU'.ljust(10,b'\0')+struct.pack('<H',0x100); ok('0x0F ne change pas TXLock d\'un canal existant',put(e,c,d)==0 and (e.flash[c*16+12]&0x40)==(f0&0x40) and bytes(e.flash[0x4000+c*16:0x4006+c*16])==b'VERROU')
+a=bytearray(att(1)); a[0]|=0x80; hello(e); attrs(e,c,bytes(a)); cmd(e,0x0E,ms=400); t=ask(TX,0)[5]; go(TX,0,t); ok('TXLock : le canal reste exclu du balayage',e.flash[0x8000+2*c]&0x80 and not e.flash[c*16+12]&0x40); t=ask(TX,1)[5]; go(TX,1,t)
+cmd(e,0x10,1,c&255,c>>8,ms=400); t=ask(TX,0)[5]; go(TX,0,t); vl=e.flash[c*16+12]&0x40; cmd(e,0x10,0,255,255,ms=400); ok('même canal sur A et B : verrou identique des deux côtés',rd(e,TX)[0][1]==0 and not vl); t=ask(TX,1)[5]; go(TX,1,t); cmd(e,0x10,1,1,0,ms=400); cmd(e,0x10,0,c&255,c>>8,ms=400)
+e.panne=[(0x4000,0x8000)]; ok('nom non écrit : erreur 7, pas de succès annoncé',put(e,5,fiche(44650000,'PANNE',1))==7 and e.flash[0x800a:0x800c]==b'\xff\xff' or e.flash[0x800a]&7==7)
+e.panne=[(0,0x4000)]; ok('canal neuf non écrit : erreur 7, il reste vide',put(e,6,fiche(44650000,'PANNE',1))==7 and e.flash[0x800c]&7==7); e.panne=[]
+S=[k for k in e.sym if k.startswith('gFullWatchBackgroundVfo')][0]
+def fw(): q=e.r32(S); return struct.unpack('<I',e.u.mem_read(q,4))[0] if q else 0
+put(e,7,fiche(44600625,'PRIO',1)); cmd(e,1,20,7,0,ms=400); cmd(e,1,53,4,0,ms=400); e.run(3000); fv=fw(); put(e,7,fiche(44655000,'PRIO',1)); e.run(3000); ok('veille étendue : canal prioritaire récrit, écouté aussitôt',fv==44600625 and fw()==44655000,(fv,fw())); cmd(e,1,53,0,0,ms=400)
 t=ask(BC,2050)[5]; ok('BatCal',go(BC,2050,t)[1]==0 and rd(e,BC)[0][1]==2050)
 c=st(e)[1]['canal']-1; t=ask(DC,c)[5]; ok('canal affiché effacé : la radio passe au suivant',go(DC,c,t)[1]==0 and st(e)[1]['canal']-1!=c,st(e)[1]); ok('canal vide : effacement refusé (2)',ask(DC,500)[1]==2)
 t=ask(RS,1)[5]; go(RS,1,t); ok('Reset : la radio redémarre',e.reset); e=Emu(b,e.flash); e.run(5000)
