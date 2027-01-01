@@ -103,7 +103,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT 0.95.043 ou plus.\n\nSignature commune avec les compilations du téléphone : s'installe par-dessus, à version égale ou plus ancienne.\n\nCode : %s\n" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          printf "Version d'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT 0.96.045 conseillé, 0.95.043 au minimum.\n\nSignature commune avec les compilations du téléphone : s'installe par-dessus, à version égale ou plus ancienne.\n\nCode : %s\n" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           # Recréée à chaque fois : l'étiquette désigne toujours le code de l'APK publié
           gh release delete "appli-$V" --yes --cleanup-tag 2>/dev/null || true
           gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"

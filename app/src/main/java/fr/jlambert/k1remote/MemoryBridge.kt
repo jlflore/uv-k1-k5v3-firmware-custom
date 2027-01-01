@@ -41,6 +41,9 @@ object MemoryBridge {
     /** Applique tout de suite la lumière et la veille du boîtier, sans quitter les Préférences (0.85.1). */
     @Volatile var relayApplier: (() -> Unit)? = null
 
+    /** Prête la liaison à l'écran « page » (0.96) : un [PageLoan], ou la raison du refus. Sur le fil principal. */
+    @Volatile var lend: ((PageClient) -> Any)? = null
+
     /** Écran principal propriétaire des fonctions ci-dessus : lui seul peut les effacer (0.68). */
     @Volatile var owner: Any? = null
 

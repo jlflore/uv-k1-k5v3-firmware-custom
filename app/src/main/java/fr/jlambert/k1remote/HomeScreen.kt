@@ -115,7 +115,7 @@ class HomeScreen(private val k: Kit, private val header: View, private val ptt: 
             for (i in 0..1) { val c = LineCard(i); lines += c
                 addView(c.view, if (k.wide) LinearLayout.LayoutParams(0, -2, 1f).apply { if (i > 0) marginStart = k.dp(10) } else k.lp(top = if (i > 0) gap else 0)) }
         }
-        val acts = row(listOf("Appel" to "call", "Scan" to "scan", "Furtif" to "stealth").map { (l, id) -> k.button(l) { act.run(id) } }, if (big) 60 else if (small) 44 else 48)
+        val acts = row(listOf("Appel" to "call", "Scan" to "scan", "Furtif" to "stealth", "Plus…" to "page").map { (l, id) -> k.button(l) { act.run(id) } }, if (big) 60 else if (small) 44 else 48)
         val menu = LinearLayout(k.ctx).apply {
             gravity = Gravity.CENTER_VERTICAL; setPadding(k.dp(20), 0, k.dp(18), 0); background = Ui.ripple(k.ctx, p.primaryBg, 18f, p.primaryBorder, night = p.night)
             addView(k.iconView("sliders", p.primaryText), LinearLayout.LayoutParams(k.dp(28), k.dp(28)))

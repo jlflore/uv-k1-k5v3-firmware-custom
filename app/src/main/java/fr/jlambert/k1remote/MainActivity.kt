@@ -346,7 +346,39 @@ class MainActivity : Activity() {
     @Volatile private var progSession = false
     @Volatile private var progParser: ProgParser? = null
 
+    /** Écran « page » qui a emprunté la liaison (0.96) : il reçoit tout, et cet écran se tait (progSession). */
+    @Volatile private var pageClient: PageClient? = null
+
+    private fun lendLink(client: PageClient): Any {
+        val c = cdc
+        if (c == null || (c is BleLink && !relayRadio)) return "Radio non connectée dans l'appli"
+        if (progSession || pageClient != null) return "Lecture ou écriture des canaux en cours"
+        if (ptt.held || longSequenceRunning) return "Radio occupée, réessayez"
+        progSession = true                       // plus aucune interrogation, touche ni PTT d'ici
+        pageClient = client; parser.reset()
+        return object : PageLoan {
+            private val over = java.util.concurrent.atomic.AtomicBoolean(false)
+            override val label = c.label
+            // cmdLock : une commande de l'écran principal déjà partie finit d'abord
+            override fun write(bytes: ByteArray) = !over.get() && cdc === c && pageClient === client && synchronized(cmdLock) { c.write(bytes) }
+            override fun relay(op: Int, value: Int): Boolean { val b = c as? BleLink ?: return false; if (over.get()) return false; if (op == 1) b.setLed(value) else b.setSleep(value); return true }
+            override fun end() {
+                if (!over.compareAndSet(false, true)) return
+                runCatching { pttExec.execute { repeat(2) { runCatching { c.write(K5ViewerProtocol.ptt(false)) } }; ui.post { if (pageClient === client) endLoan() } } }
+                    .onFailure { if (pageClient === client) endLoan() }
+            }
+        }
+    }
+
+    private fun endLoan() {
+        pageClient = null; parser.reset(); progSession = false; lastFrameAt = System.currentTimeMillis()
+        // Tout a pu changer depuis l'autre écran : état relu avant le moindre PTT
+        lineUnsure = true; statusKick = true; lightsReadAt = 0L; radioScanList = null; teamSettings = null
+        cdc?.let { c -> Thread { request(c, K5ViewerProtocol.PING, 700) }.start() }
+    }
+
     private fun feedIncoming(buf: ByteArray, n: Int) {
+        pageClient?.let { lastFrameAt = System.currentTimeMillis(); it.onBytes(buf.copyOf(n)); return }
         val pp = progParser
         if (pp != null) pp.feed(buf, n) else parser.feed(buf, n)
     }
@@ -894,6 +926,7 @@ class MainActivity : Activity() {
         MemoryBridge.writer = { act, base, draft, done -> startMemoryWrite(act, base, draft, done) }
         MemoryBridge.channelSelector = { n -> selectChannel(n) }
         MemoryBridge.relayApplier = { applyRelayLed() }
+        MemoryBridge.lend = { client -> lendLink(client) }
         MemoryBridge.rgbSender = { cmd, answer ->
             if (cdc != null && radioModel != null && radioModel != RadioModel.K10PRO) "réglage propre à l'UV-K10 Pro"
             else askRadio(cmd, RgbColor.MIN_REVISION, answer)
@@ -1008,6 +1041,7 @@ class MainActivity : Activity() {
             MemoryBridge.menuSender = null
             MemoryBridge.channelSelector = null
             MemoryBridge.relayApplier = null
+            MemoryBridge.lend = null
             MemoryBridge.rgbSender = null
             MemoryBridge.ask = null
             MemoryBridge.key = null
@@ -1169,6 +1203,7 @@ class MainActivity : Activity() {
         val was = relayRadio
         relayRadio = on
         if (!on) ptt.cut(PttController.Stop.LINK_LOST)
+        if (on != was) pageClient?.onRadio(on)
         if (on) {
             if (!was) { lcd.placeholder = "Connexion…"; setLink(Link.WAITING, "Radio détectée, attente de l'écran") }
         } else {
@@ -1993,6 +2028,7 @@ class MainActivity : Activity() {
 
     private fun disconnect(msg: String?) {
         ptt.cut(PttController.Stop.LINK_LOST)
+        pageClient?.let { pageClient = null; progSession = false; it.onLost(msg ?: "Liaison fermée") }
         CallLog.rxEnd(); CallLog.txEnd()
         ui.removeCallbacks(keepAlive)
         // 0.85 : la liaison se ferme sur le fil du PTT, donc après tout « relâché » encore en file
@@ -2736,6 +2772,7 @@ class MainActivity : Activity() {
                 "channels" -> openChannels()
                 "team" -> startActivity(Intent(this@MainActivity, MapActivity::class.java))
                 "screen" -> { radioScreen = true; buildUi() }
+                "page" -> startActivity(Intent(this@MainActivity, PageActivity::class.java))
                 // Le spectre se lit sur l'écran de la radio
                 "spectrum" -> if (fwRevision >= Spectrum.MIN_REVISION && cdc != null) {
                     if (!spectrumOpen()) runShortcut(Shortcut(-1, "Spectre", "action", "spectrum"))

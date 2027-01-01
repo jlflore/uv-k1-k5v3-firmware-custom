@@ -79,6 +79,13 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:label="Menu de la radio" />
+        <!-- Écrans de la page internet, embarqués et reliés à la radio de l'appli (0.96) -->
+        <activity
+            android:name=".PageActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="UV-Kx OPS" />
         <activity
             android:name=".SpectrumActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"

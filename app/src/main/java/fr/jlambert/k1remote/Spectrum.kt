@@ -44,7 +44,9 @@ object Spectrum {
         if (n !in 2..128 || r.size != 32 + n) return null
         val step = u16(14) * 10; val steps = u16(16)
         if (step == 0 || steps < n) return null
-        return Frame(u(2), u(3), u(6) != 0, u(7) != 0, u(8), u(9), u32(10) * 10, step, steps, u32(18) * 10, u16(24) / 2 - 160 + corr, u32(26) * 10,
+        // Début de l'axe calculé depuis la fréquence réglée (0.96) : celui de la trame sautait d'un pas à chaque retour avant la r45
+        val at = u32(10) * 10; val start = if (step < 2500) at - step.toLong() * steps / 2 else at
+        return Frame(u(2), u(3), u(6) != 0, u(7) != 0, u(8), u(9), at, step, steps, u32(18) * 10, u16(24) / 2 - 160 + corr, start,
             List(n) { i -> u(32 + i).takeIf { it != 0xFF }?.let { it - 160 + corr } })
     }
 

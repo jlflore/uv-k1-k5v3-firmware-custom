@@ -1,4 +1,15 @@
-# K1 Remote Essai · version 0.95-essai (firmware Fusion PTT 0.95.043)
+# K1 Remote Essai · version 0.96-essai (firmware Fusion PTT 0.96.045)
+
+## 0.96-essai — les écrans de la page internet dans l'appli
+
+- Accueil › **Plus…** : les écrans de la page internet, embarqués (`app/src/main/assets/page`, aucun site chargé) et reliés à la radio que
+  l'appli tient déjà, par câble ou par boîtier. Aucun écran existant n'est retiré.
+- On y trouve ce que l'appli n'avait pas encore : fréquence au clavier, canaux écrits un par un, spectre complet, fuseau GPS, comparaison d'une
+  sauvegarde avec la radio, menus ouverts sur l'écran du poste.
+- Pendant ce temps l'écran principal se tait. Écran quitté ou caché : « relâché » part aussitôt, puis l'écran principal reprend la radio et relit son état.
+- Équipes, noms des appelants et carte de l'appli sont repris une fois, sans rien écraser. Ensuite, les deux écrans gardent chacun les leurs.
+- Spectre : l'axe ne saute plus d'un pas à chaque balayage.
+- Pas encore : le Bluetooth natif de l'UV-K10 Pro depuis l'appli Android (il marche par la page, dans Chrome).
 
 ## 0.95-essai — signature commune et numéros de version
 
