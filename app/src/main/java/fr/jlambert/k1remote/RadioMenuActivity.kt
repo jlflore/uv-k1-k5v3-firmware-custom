@@ -156,19 +156,40 @@ class RadioMenuActivity : Activity() {
         }.also { if (!it) say(problem) }
     }
 
-    /** Envoie un réglage, le garde dans le canal si besoin, le relit, puis [done] (null = fait, sinon la raison). */
-    private fun write(s: RadioMenu.Setting, v: Int, done: (String?) -> Unit) {
-        fun check(r: ByteArray?, next: () -> Unit) { val why = RadioMenu.refusal(status(r)); if (why != null) done(why) else next() }
-        val sent = ask(K5ViewerProtocol.setMenu(s.pos, v)) { r ->
-            check(r) {
-                val line = snap?.selectedLine
-                val ch = if (s.line && line?.kind == RadioStatus.LineKind.MEMORY) line.number else null
-                // En mode canal, la radio oublierait ce réglage au changement de canal : on enregistre le canal (ChSave)
-                if (ch == null) reread(s, v, done)
-                else if (!ask(K5ViewerProtocol.setMenu(15, ch - 1)) { r2 -> check(r2) { reread(s, v, done) } }) done(problem)
-            }
+    /** Lit l'état de la radio maintenant ; [then] reçoit null si elle est toujours sur la ligne et le canal [line], sinon la raison. */
+    private fun still(selected: Int?, line: RadioStatus.Line?, then: (String?) -> Unit) {
+        val sent = ask(RadioStatus.REQUEST) { r ->
+            val s = (r?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot
+            if (s != null && (s.selected != selected || s.selectedLine?.kind != line?.kind || s.selectedLine?.number != line?.number)) {
+                onState(s); then("la ligne ou le canal a changé sur la radio, rien n'a été enregistré dans un canal")
+            } else then(if (s == null) "pas de réponse de la radio" else null)
         }
-        if (!sent) done(problem)
+        if (!sent) then(problem)
+    }
+
+    /**
+     * Envoie un réglage, le garde dans le canal si besoin, le relit, puis [done] (null = fait, sinon la raison).
+     * ChSave recopie la ligne active dans un canal : juste avant, on vérifie que la radio affiche toujours ce canal,
+     * sinon un changement fait sur la radio écraserait un autre canal.
+     */
+    private fun write(s: RadioMenu.Setting, v: Int, done: (String?) -> Unit) {
+        val selected = snap?.selected; val line = snap?.selectedLine
+        if (s.line && line == null) { done("ligne active inconnue, réessayez"); return }
+        fun send() {
+            val sent = ask(K5ViewerProtocol.setMenu(s.pos, v)) { r ->
+                val why = RadioMenu.refusal(status(r))
+                val ch = if (s.line && line?.kind == RadioStatus.LineKind.MEMORY) line.number else null
+                if (why != null) done(why)
+                else if (ch == null) reread(s, v, done)
+                else still(selected, line) { moved ->
+                    if (moved != null) done(moved)
+                    else if (!ask(K5ViewerProtocol.setMenu(15, ch - 1)) { r2 ->
+                            val no = RadioMenu.refusal(status(r2)); if (no != null) done(no) else reread(s, v, done) }) done(problem)
+                }
+            }
+            if (!sent) done(problem)
+        }
+        if (s.line) still(selected, line) { if (it != null) done(it) else send() } else send()
     }
 
     private fun reread(s: RadioMenu.Setting, want: Int, done: (String?) -> Unit) = read(listOf(listOf(s.pos)), generation) { ok ->
