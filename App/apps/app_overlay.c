@@ -301,7 +301,6 @@ static bool     k1rAppSpectrum;  /* appli du raccourci Spectre (F+5) */
 uint32_t        gK1R_SpectrumUntil;      /* fin de la demande en cours, 0 = aucune */
 #define K1R_SP_HISTORY     0x064u
 #define K1R_SP_I           0x032u
-#define K1R_SP_F           0x03Cu
 #define K1R_SP_CORR        0x014u
 #define K1R_SPECTRUM_10MS  5u            /* une trame toutes les 50 ms au plus */
 
@@ -321,7 +320,10 @@ static bool k1r_spectrum_push(const uint8_t *ctx, const uint8_t *s)
     const uint16_t *h = (const uint16_t *)(s + K1R_SP_HISTORY);
     uint32_t count = *(const uint16_t *)(s + K1R_SP_COUNT);
     uint32_t pos   = *(const uint16_t *)(s + K1R_SP_I);
-    const uint32_t start = *(const uint32_t *)(s + K1R_SP_F) - pos * *(const uint16_t *)(s + K1R_SP_STEP);
+    /* r45 : début calculé depuis la fréquence réglée, comme l'écran de l'appli (pas < 2,5 kHz : elle est au centre).
+     * Avant, il partait de la mesure en cours et sautait d'un pas à chaque retour du balayage. */
+    const uint32_t step = *(const uint16_t *)(s + K1R_SP_STEP);
+    const uint32_t start = *(const uint32_t *)(s + K1R_SP_FREQ) - (step < 250u ? step * count / 2u : 0u);
     if (count > 128u) {
         pos = pos * 128u / count;
         count = 128u;

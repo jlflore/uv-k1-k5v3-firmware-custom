@@ -30,7 +30,7 @@ def bt(e,*d,ms=400):
     return r,(quand[0]-t)/48000 if quand else None
 e=boote(False); e.run(800); ok('éteint par défaut',not e.r8('gBtOn') and not alim(e)); r,_=bt(e,9); ok('éteint : muet',not out); ok('éteint : canal DMA libre pour KISS BT',not e.reg.get(0x40020008,0)&1)
 e=boote(True); e.run(800); ok('allumé : module alimenté',e.r8('gBtOn')==1 and alim(e),hex(e.bk.get(0x33,0)))
-r,t=bt(e,4); ok('présence, sans câble',len(r)>7 and r[1]==0 and r[2]==75 and b'r44' in r,r); ok('réponse plus de 80 ms après la demande',t and 80<t<190,t); ok('rien sur le câble',not replies(e))
+r,t=bt(e,4); ok('présence, sans câble',len(r)>7 and r[1]==0 and r[2]==75 and b'r45' in r,r); ok('réponse plus de 80 ms après la demande',t and 80<t<190,t); ok('rien sur le câble',not replies(e))
 r,_=bt(e,9); ok('état : 56 octets',len(r)==56 and r[0]==9,len(r))
 r,_=bt(e,0x0A,1,40); b0=r[-1] if r else None; r,_=bt(e,1,40,1-(b0 or 0),0); ok('réglage du bip',r[:2]==b'\1\0',r.hex()); r,_=bt(e,0x0A,1,40); ok('bip relu',bool(r),r.hex())
 r,_=bt(e,0x10,0,0xFE,0xFF); ok('fréquence libre',r[:2]==b'\x10\0',r.hex()); f=44600625; r,_=bt(e,2,f&255,f>>8&255,f>>16&255,f>>24,0); ok('fréquence réglée',r[:2]==b'\2\0',r.hex()); r,_=bt(e,9); ok('fréquence relue',struct.unpack('<I',r[9:13])[0]==f,r[:20].hex())
