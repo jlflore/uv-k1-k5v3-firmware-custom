@@ -8,6 +8,12 @@ preparer)
     export ANDROID_USER_HOME="$D/telephone"
     ./gradlew --no-daemon -q assembleDebug                       # Gradle crée la clé locale, comme Code on the Go
     cp app/build/outputs/apk/debug/*.apk "$D/telephone.apk"
+    # Garde-fou de Gradle : bonne empreinte acceptée, autre empreinte arrêtée
+    sh outils/cle-commune.sh | sed -n 's/.*: //p' | head -1 > signature-commune.txt
+    env -u CI ./gradlew --no-daemon -q packageDebug --rerun-tasks
+    printf '%064d' 0 > signature-commune.txt
+    if env -u CI ./gradlew --no-daemon -q packageDebug --rerun-tasks > "$D/garde" 2>&1; then echo "ÉCHEC : autre clé acceptée par Gradle"; exit 1; fi
+    grep -q "Clé de signature différente" "$D/garde"; rm signature-commune.txt
     export CLE_SORTIE="$D/CLE_APK.txt"; sh outils/cle-commune.sh; sh outils/cle-commune.sh exporter > /dev/null
     cp "$D/telephone.apk" "$D/github.apk"; bash outils/retirer-signature.sh "$D/github.apk"
     CLE=$(cat "$CLE_SORTIE") bash outils/signer.sh "$D/github.apk"
