@@ -24,7 +24,7 @@ def mesure(s,dem):
 n,o,D,I=mesure(3,False); print('image : ',n,'envois,',o,'octets,',I,'images en 3 s'); ok('sans demande : aucune trame de spectre',not D and I>0)
 r=cmd(e,0x0B,1); n,o,D,I=mesure(3,True); print('données :',n,'envois,',o,'octets,',len(D),'trames en 3 s'); ok('avec demande : 15 à 20 trames par seconde, aucune image',45<=len(D)<=61 and I==0,(len(D),I))
 import struct; ok('r45 : le début d\'axe ne bouge jamais pendant le balayage',len({struct.unpack('<I',d[26:30])[0] for d in D})==1,{struct.unpack('<I',d[26:30])[0] for d in D})
-d=D[-1]; nb=d[31]; ok('trame : statut 0, contexte comme 0x06, 64 niveaux',d[1]==0 and nb==64 and len(d)==32+nb and d[4:26]==cmd(e,6)[2:24][:22] or d[4:8]==cmd(e,6)[2:6],d.hex())
+d=D[-1]; nb=d[31]; ok('trame : statut 0, contexte comme 0x06, 64 niveaux',d[1]==0 and nb==64 and len(d)==32+nb and (d[4:26]==cmd(e,6)[2:24][:22] or d[4:8]==cmd(e,6)[2:6]),d.hex())
 ok('numéros qui se suivent',all((D[i+1][2]-D[i][2])&255==1 for i in range(len(D)-1))); NV[:]=[60,62]; mesure(2,True); n,o,D2,I=mesure(3,True); ok('bruit seul : la position avance',len({x[3] for x in D2})>5,(D2[-1][7],sorted({x[3] for x in D2})[:12]))
 fq=struct.unpack('<I',d[10:14])[0]; stp=struct.unpack('<H',d[14:16])[0]; deb=struct.unpack('<I',d[26:30])[0]; ok('début de l\'axe cohérent avec la fréquence',deb in (fq,fq-nb*stp//2),(fq,stp,deb))
 ok('niveaux plausibles (30 à 45)',sum(30<=x<=45 for x in d[32:])>nb//2,list(d[32:50]))

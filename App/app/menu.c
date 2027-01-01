@@ -1870,6 +1870,7 @@ static void MENU_Key_0_to_9(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             value = gInputBox[0];
         }
 
+        value = UI_MENU_FromNumber(value);
         if (value > 0 && value <= allCount)
         {
             gMenuCategory  = CAT_ALL;
@@ -1895,6 +1896,7 @@ static void MENU_Key_0_to_9(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
                 gInputBoxIndex = 0;
 
                 Value = (gInputBox[0] * 10) + gInputBox[1];
+                Value = UI_MENU_FromNumber(Value);
 
                 if (Value > 0 && Value <= gMenuListCount)
                 {

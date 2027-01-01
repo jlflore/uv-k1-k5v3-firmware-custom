@@ -169,9 +169,6 @@
     MENU_ITEM("KeyInf",      MENU_KEYHELP       )
 
     MENU_ITEM("SetRGB",      MENU_SET_RGB       )
-#ifdef ENABLE_BT
-    MENU_ITEM("BlueTh",      MENU_BT            ) // module Bluetooth de la radio
-#endif
 
     // hidden menu items from here on
     // enabled if pressing both the PTT and upper side button at power-on
@@ -191,5 +188,10 @@
     MENU_ITEM("BatCal",      MENU_BATCAL        ) // battery voltage calibration
     MENU_ITEM("BatTyp",      MENU_BATTYP        ) // battery type (UV-K10 Pro: K10 packs only)
     MENU_ITEM("Reset",       MENU_RESET         ) // might be better to move this to the hidden menu items ?
+
+#ifdef ENABLE_BT
+    // Ajout Fusion PTT : toujours APRES les menus d'origine, pour n'en decaler aucun numero. Visible meme sans les menus caches.
+    MENU_ITEM("BlueTh",      MENU_BT            ) // module Bluetooth de la radio
+#endif
 
     MENU_ITEM("",                              0xff               ) // end of list - DO NOT delete or move this this

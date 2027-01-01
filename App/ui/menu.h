@@ -318,6 +318,11 @@ extern uint8_t gCpyCfgProgress;   // CpyCfg gauge, 0..64 px; 16 steps of 4 (one 
 #endif
 int UI_MENU_GetCurrentMenuId();
 uint8_t UI_MENU_GetMenuIdx(uint8_t id);
+#ifdef ENABLE_BT
+uint8_t UI_MENU_FromNumber(uint8_t n);
+#else
+#define UI_MENU_FromNumber(n) (n)
+#endif
 uint8_t UI_MENU_GetViewIndex(uint8_t position);
 uint8_t UI_MENU_GetViewPos(uint8_t id);
 void UI_MENU_BuildView(void);

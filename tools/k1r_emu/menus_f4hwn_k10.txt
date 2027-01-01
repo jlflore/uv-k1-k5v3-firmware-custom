@@ -1,0 +1,92 @@
+Step
+Power
+RxDCS
+RxCTCS
+TxDCS
+TxCTCS
+TxODir
+TxOffs
+W/N
+BusyCL
+Compnd
+Mode
+TXLock
+ChList
+ChSave
+ChDele
+ChName
+ScList
+ScPri
+PriCh1
+PriCh2
+ScnRev
+F1Shrt
+F1Long
+F2Shrt
+F2Long
+F3Shrt
+F3Long
+M Long
+KeyLck
+TxTOut
+BatSav
+BatTxt
+Mic
+MicBar
+ChDisp
+POnMsg
+BLTime
+BLMin
+BLMax
+BLTxRx
+Beep
+Roger
+STE
+RP STE
+1 Call
+UPCode
+DWCode
+PTT ID
+D ST
+D Prel
+D Live
+VOX
+SysInf
+RxMode
+Sql
+SetPwr
+SetPTT
+SetTOT
+SetEOT
+SetCtr
+SetInv
+SetLck
+SetMet
+SetGUI
+SetRxA
+SetRxG
+SetTmr
+SetOff
+SetNFM
+SetVol
+SetKey
+SetScn
+SetSav
+SetCfg
+SetFnt
+GPS
+GpsTZ
+GpsDST
+MyCall
+AprsRx
+AprsAk
+AprsBn
+RfLog
+KeyMap
+KeyInf
+SetRGB
+F Lock
+350 En
+BatCal
+BatTyp
+Reset

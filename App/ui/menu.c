@@ -73,6 +73,13 @@ _Static_assert(ARRAY_SIZE(MenuListId) == ARRAY_SIZE(MenuListName), "menu list ta
 
 const uint8_t FIRST_HIDDEN_MENU_ITEM = MENU_F_LOCK;
 
+#ifdef ENABLE_BT
+// BlueTh porte le numero qui suit le dernier menu d'origine (93) ; sans les menus caches, il prend
+// dans la liste la place du premier d'entre eux, sans changer de numero.
+#define MENU_BT_NUMBER (ARRAY_SIZE(MenuListId) - 1u)
+#define MENU_BT_PLACE  (MENU_BT_NUMBER - 5u)
+#endif
+
 static const char gBatCalLabel[][4] FW_ASSET =
 {
     "CAL"
@@ -704,8 +711,12 @@ uint8_t UI_MENU_GetCategoryAt(uint8_t position)
 uint8_t UI_MENU_CategoryItemCount(uint8_t cat)
 {
     if (cat == CAT_ALL)
+#ifdef ENABLE_BT
+        return gF_LOCK ? MENU_BT_NUMBER : MENU_BT_PLACE;
+#else
         return gF_LOCK ? ARRAY_SIZE(MenuListId) - 1u
                        : UI_MENU_GetMenuIdx(FIRST_HIDDEN_MENU_ITEM);
+#endif
 
     uint8_t n = 0;
     const cat_list_t *cl = &CategoryLists[cat];
@@ -785,6 +796,10 @@ uint8_t UI_MENU_GetViewIndex(uint8_t position)
 #endif
 
     // All follows MenuListId directly: normal entries first, then service items.
+#ifdef ENABLE_BT
+    if (!gF_LOCK && position == MENU_BT_PLACE - 1u)
+        return MENU_BT_NUMBER - 1u;
+#endif
     return position;
 }
 
@@ -799,9 +814,18 @@ void UI_MENU_BuildView(void)
     }
 #endif
 
-    gMenuListCount = gF_LOCK ? ARRAY_SIZE(MenuListId) - 1u
-                             : UI_MENU_GetMenuIdx(FIRST_HIDDEN_MENU_ITEM);
+    gMenuListCount = UI_MENU_CategoryItemCount(CAT_ALL);
 }
+
+#ifdef ENABLE_BT
+// Numero tape au clavier -> place dans la liste complete, a partir de 1 (0xFF : menu cache).
+uint8_t UI_MENU_FromNumber(uint8_t n)
+{
+    if (!gF_LOCK && n >= MENU_BT_PLACE)      // les autres categories sont bien plus courtes
+        return n == MENU_BT_NUMBER ? MENU_BT_PLACE : 0xFF;
+    return n;
+}
+#endif
 
 int32_t gSubMenuSelection;
 
@@ -1219,7 +1243,16 @@ void UI_DisplayMenu(void)
 
     #ifdef ENABLE_FEAT_F4HWN
             if (!UI_MENU_FormatPageIndicator(String, m))
-                sprintf(String, "%02u/%02u", 1 + menu_index, menu_count);
+            {
+                unsigned int number = 1 + menu_index, total = menu_count;
+#ifdef ENABLE_BT
+                if (gMenuCategory == CAT_ALL) {
+                    number = 1 + UI_MENU_GetViewIndex(menu_index);
+                    total  = number == MENU_BT_NUMBER ? number : total - 1;   // les numeros et le total d'origine
+                }
+#endif
+                sprintf(String, "%02u/%02u", number, total);
+            }
             UI_PrintStringSmallNormal(String, 6, 0, 6);
     #endif
         }
