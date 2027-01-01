@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="fr.jlambert.k1remote.SpectrumTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2027-01-01T20:57:01.259Z" hostname="runnervmtxfie" time="0.003">
+  <properties/>
+  <testcase name="commandes" classname="fr.jlambert.k1remote.SpectrumTest" time="0.001"/>
+  <testcase name="touchesEtFrequenceLiees" classname="fr.jlambert.k1remote.SpectrumTest" time="0.001"/>
+  <testcase name="trameDeLaRadio" classname="fr.jlambert.k1remote.SpectrumTest" time="0.0"/>
+  <testcase name="finDeBalayage" classname="fr.jlambert.k1remote.SpectrumTest" time="0.001"/>
+  <testcase name="tramesAbimeesIgnorees" classname="fr.jlambert.k1remote.SpectrumTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

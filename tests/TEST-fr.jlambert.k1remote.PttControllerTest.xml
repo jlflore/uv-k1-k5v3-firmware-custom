@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="fr.jlambert.k1remote.PttControllerTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2027-01-01T20:57:00.644Z" hostname="runnervmtxfie" time="0.025">
+  <properties/>
+  <testcase name="boutonSortiDeLEcran" classname="fr.jlambert.k1remote.PttControllerTest" time="0.006"/>
+  <testcase name="relacheInitialRate" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="emissionAnnonceeSeulementSiLaRadioConfirme" classname="fr.jlambert.k1remote.PttControllerTest" time="0.001"/>
+  <testcase name="ecrituresRatees" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="sansConfirmationPossible" classname="fr.jlambert.k1remote.PttControllerTest" time="0.003"/>
+  <testcase name="relacheAvantChaqueMaintenu" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="imageEnRetardPendantLeCodeDeDebut" classname="fr.jlambert.k1remote.PttControllerTest" time="0.003"/>
+  <testcase name="temoinEteintSansConfirmationPossible" classname="fr.jlambert.k1remote.PttControllerTest" time="0.001"/>
+  <testcase name="silenceApresConfirmation" classname="fr.jlambert.k1remote.PttControllerTest" time="0.002"/>
+  <testcase name="trenteSecondes" classname="fr.jlambert.k1remote.PttControllerTest" time="0.003"/>
+  <testcase name="radioQuiArreteVraiment" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="refusDeLaRadio" classname="fr.jlambert.k1remote.PttControllerTest" time="0.002"/>
+  <testcase name="liaisonPerdue" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="imageEnRetardNeCoupePas" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="etatReelDeLaRadio" classname="fr.jlambert.k1remote.PttControllerTest" time="0.0"/>
+  <testcase name="radioMuettePendantUnLongCodeDeDebut" classname="fr.jlambert.k1remote.PttControllerTest" time="0.002"/>
+  <testcase name="envoisEnAttenteJetes" classname="fr.jlambert.k1remote.PttControllerTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="fr.jlambert.k1remote.PageRulesTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2027-01-01T20:57:00.640Z" hostname="runnervmtxfie" time="0.002">
+  <properties/>
+  <testcase name="nomsDeFichiers" classname="fr.jlambert.k1remote.PageRulesTest" time="0.001"/>
+  <testcase name="seulsLesFichiersDeLaPageSontServis" classname="fr.jlambert.k1remote.PageRulesTest" time="0.0"/>
+  <testcase name="types" classname="fr.jlambert.k1remote.PageRulesTest" time="0.0"/>
+  <testcase name="unSeulServeurExterieur" classname="fr.jlambert.k1remote.PageRulesTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

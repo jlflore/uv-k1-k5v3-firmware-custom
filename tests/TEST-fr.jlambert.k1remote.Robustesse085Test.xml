@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="fr.jlambert.k1remote.Robustesse085Test" tests="11" skipped="0" failures="0" errors="0" timestamp="2027-01-01T20:57:00.745Z" hostname="runnervmtxfie" time="0.453">
+  <properties/>
+  <testcase name="deplacementInterrompu" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.036"/>
+  <testcase name="bornes" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.004"/>
+  <testcase name="modele" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.0"/>
+  <testcase name="reponseHorsNorme" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.004"/>
+  <testcase name="modeleInconnuEcriture" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.0"/>
+  <testcase name="refus" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.0"/>
+  <testcase name="deplacementsEnChaine" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.4"/>
+  <testcase name="decalage" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.001"/>
+  <testcase name="touchesLaterales" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.0"/>
+  <testcase name="couleurDeLEcran" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.001"/>
+  <testcase name="deplacementDeCanal" classname="fr.jlambert.k1remote.Robustesse085Test" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
