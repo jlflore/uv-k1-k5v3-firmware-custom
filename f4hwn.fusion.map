@@ -1,0 +1,3192 @@
+Archive member included to satisfy reference by file (symbol)
+
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+                              CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj (__aeabi_uidivmod)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o) (__aeabi_idiv0)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o (exit)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o (__libc_init_array)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o (memset)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o) (__stdio_exit_handler)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o) (__sread)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o) (_lseek_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o) (_read_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o) (_fwalk_sglue)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+                              CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj (memcmp)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o) (_write_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o) (__retarget_lock_init_recursive)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o) (_fflush_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o) (_malloc_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o) (_close_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o) (errno)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o) (_impure_ptr)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o) (__malloc_lock)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o) (_sbrk_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+                              /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o) (_free_r)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (__gnu_thumb1_case_sqi)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (__gnu_thumb1_case_uqi)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (__gnu_thumb1_case_shi)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (__gnu_thumb1_case_uhi)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (__clzsi2)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (memmove)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strcat)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strchr)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strcmp)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strcpy)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (memcpy)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strlen)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strncmp)
+/opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+                              /tmp/ccxHTrTF.ltrans0.ltrans.o (strncpy)
+
+Discarded input sections
+
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .rodata.all_implied_fbits
+                0x00000000       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .data.__dso_handle
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .text          0x00000000       0x80 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .ARM.extab     0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .ARM.exidx     0x00000000       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .debug_line_str
+                0x00000000       0xcb /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .ARM.attributes
+                0x00000000       0x1b /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+ .text          0x00000000        0x0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data          0x00000000        0x0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss           0x00000000        0x0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text._out_null
+                0x00000000        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text          0x00000000       0x14 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+ .data          0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+ .bss           0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+ .text          0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+ .data          0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+ .bss           0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+ .text          0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .data          0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .text.exit     0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .debug_frame   0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-exit.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.std      0x00000000       0x6c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.stdio_exit_handler
+                0x00000000       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.cleanup_stdio
+                0x00000000       0x3c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__fp_lock
+                0x00000000       0x18 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__fp_unlock
+                0x00000000       0x18 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.global_stdio_init.part.0
+                0x00000000       0x3c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__sfp_lock_acquire
+                0x00000000       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__sfp_lock_release
+                0x00000000       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__sfp    0x00000000       0xa8 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__sinit  0x00000000       0x30 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__fp_lock_all
+                0x00000000       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text.__fp_unlock_all
+                0x00000000       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .data.__sglue  0x00000000        0xc /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .bss.__sf      0x00000000      0x138 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .bss.__stdio_exit_handler
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .debug_frame   0x00000000      0x138 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-findfp.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text.__sread  0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text.__seofread
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text.__swrite
+                0x00000000       0x38 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text.__sseek  0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text.__sclose
+                0x00000000        0xc /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .debug_frame   0x00000000       0x90 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-stdio.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .text._lseek_r
+                0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lseekr.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .text._read_r  0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-readr.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .text._fwalk_sglue
+                0x00000000       0x38 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .debug_frame   0x00000000       0x34 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fwalk.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .text._write_r
+                0x00000000       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-writer.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_init
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_init_recursive
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_close
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_close_recursive
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_acquire
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_acquire_recursive
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_try_acquire
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_try_acquire_recursive
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_release
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_release_recursive
+                0x00000000        0x2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___arc4random_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___dd_hash_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___tz_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___env_recursive_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___malloc_recursive_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___at_quick_exit_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___atexit_recursive_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .bss.__lock___sfp_recursive_mutex
+                0x00000000        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .debug_frame   0x00000000       0xb0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-lock.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .text.__sflush_r
+                0x00000000      0x10c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .text._fflush_r
+                0x00000000       0x56 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .text.fflush   0x00000000       0x30 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .debug_frame   0x00000000       0x68 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-fflush.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .text.sbrk_aligned
+                0x00000000       0x44 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .text._malloc_r
+                0x00000000      0x100 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .bss.__malloc_sbrk_start
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .bss.__malloc_free_list
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .debug_frame   0x00000000       0x50 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mallocr.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .text._close_r
+                0x00000000       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-closer.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .text._reclaim_reent
+                0x00000000       0xd4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .bss.errno     0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-reent.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .data._impure_ptr
+                0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .data._impure_data
+                0x00000000       0x4c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-impure.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .text.__malloc_lock
+                0x00000000       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .text.__malloc_unlock
+                0x00000000       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .debug_frame   0x00000000       0x40 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-mlock.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .text._sbrk_r  0x00000000       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-sbrkr.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .text._free_r  0x00000000       0x94 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .debug_frame   0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .ARM.attributes
+                0x00000000       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-freer.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .rodata.all_implied_fbits
+                0x00000000       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .eh_frame      0x00000000        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .text          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+ .data          0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+ .bss           0x00000000        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+RAM              0x20000000         0x00004000         xrw
+FLASH            0x08002000         0x0001e000         xr
+FW_ASSETS        0x90000000         0x00003fe0         r
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/crt0.o
+                0x00000000                        __min_heap_size = 0x0
+LOAD CMakeFiles/f4hwn.fusion.dir/Core/Src/main.c.obj
+LOAD /tmp/ccxHTrTF.ltrans0.ltrans.o
+LOAD CMakeFiles/f4hwn.fusion.dir/Core/Src/py32f071_it.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Core/Src/system_py32f071.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_rcc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_pwr.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_dma.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_gpio.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_utils.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_adc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_comp.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_crc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_dac.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_exti.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_i2c.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_rtc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_spi.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_tim.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_lptim.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Drivers/PY32F071_HAL_Driver/Src/py32f071_ll_usart.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/backlight.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/bk4829.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/py25q16.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/gpio.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/i2c.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/keyboard.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/st7565.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/system.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/systick.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/action.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/app.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/chFrScanner.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/common.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/dtmf.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/generic.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/main.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/menu.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/scanner.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/audio.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/bitmaps.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/board.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/dcs.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/font.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/frequencies.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/functions.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/helper/battery.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/helper/boot.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/misc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/radio.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/scheduler.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/settings.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/battery.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/helper.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/inputbox.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/main.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/menu.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/scanner.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/status.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/ui.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/welcome.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/version.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/main.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/external/printf/printf.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/crc.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/eeprom_compat.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/gps.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/bluetooth.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/vcp.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/usb/usbd_cdc_if.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/uart.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/bk1080.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/fm.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/apps/app_overlay.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/apps/app_menu.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/stack_usage.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/k5viewer.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/app/rxtx_log.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/ui/multiboot.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/fw_assets.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/App/font_alt.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Middlewares/CherryUSB/core/usbd_core.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Middlewares/CherryUSB/port/usb_dc_py32.c.obj
+LOAD CMakeFiles/f4hwn.fusion.dir/Middlewares/CherryUSB/class/cdc/usbd_cdc.c.obj
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libm.a
+START GROUP
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a
+END GROUP
+START GROUP
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc_nano.a
+END GROUP
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+                0x20004000                        _estack = (ORIGIN (RAM) + LENGTH (RAM))
+                0x00000000                        _Min_Heap_Size = DEFINED (__min_heap_size)?__min_heap_size:0x200
+                0x00000400                        _Min_Stack_Size = 0x400
+                0x00001280                        _Stack_Floor_App = 0x1280
+                0x00000a80                        _Stack_Floor_Rx = 0xa80
+
+.isr_vector     0x08002000       0xc0
+                0x08002000                        . = ALIGN (0x4)
+ *(.isr_vector)
+ .isr_vector    0x08002000       0xc0 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+                0x08002000                g_pfnVectors
+                0x080020c0                        . = ALIGN (0x4)
+
+.text           0x080020c0    0x1c24c
+                0x080020c0                        . = ALIGN (0x4)
+ *(.text)
+ .text          0x080020c0      0x114 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+                0x080020c0                __udivsi3
+                0x080020c0                __aeabi_uidiv
+                0x080021cc                __aeabi_uidivmod
+ .text          0x080021d4        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+                0x080021d4                __aeabi_ldiv0
+                0x080021d4                __aeabi_idiv0
+ .text          0x080021d8       0x14 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+                0x080021d8                __gnu_thumb1_case_sqi
+ .text          0x080021ec       0x14 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+                0x080021ec                __gnu_thumb1_case_uqi
+ .text          0x08002200       0x14 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+                0x08002200                __gnu_thumb1_case_shi
+ .text          0x08002214       0x14 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+                0x08002214                __gnu_thumb1_case_uhi
+ .text          0x08002228       0x3c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+                0x08002228                __clzsi2
+ .text          0x08002264       0x14 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+                0x08002264                strcmp
+ .text          0x08002278        0xe /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
+                0x08002278                strlen
+ *(.text*)
+ *fill*         0x08002286        0x2 
+ .text.deregister_tm_clones
+                0x08002288       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .text.register_tm_clones
+                0x080022a8       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .text.__do_global_dtors_aux
+                0x080022d0       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .text.frame_dummy
+                0x080022fc       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .text.LL_APB1_GRP1_EnableClock.lto_priv.0
+                0x08002320       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.LL_APB1_GRP2_EnableClock.lto_priv.0
+                0x0800233c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cdc_notify_handler
+                0x08002358        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800235a        0x2 
+ .text.LL_IOP_GRP1_EnableClock.lto_priv.0
+                0x0800235c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_RGB_PinAF
+                0x08002378       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_RGB_TimerInit
+                0x080023c4       0x9c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_RGB_Compare
+                0x08002460       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_RGB_Set
+                0x08002488       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_SetHardwareBrightness
+                0x0800250c       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_Update
+                0x08002524       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_SetBrightness
+                0x08002580       0x9c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_TurnOff
+                0x0800261c       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_WriteU8
+                0x08002644      0x124 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_ReadRegister
+                0x08002768      0x208 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_WriteRegister
+                0x08002970      0x2a0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_Init
+                0x08002c10      0x1cc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetAGC
+                0x08002ddc       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_EmergencyTxOff
+                0x08002e0c       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_ToggleGpioOut
+                0x08002e78       0x68 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_K10SetSupply
+                0x08002ee0       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetCDCSSCodeWord
+                0x08002f0c       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetCTCSSFrequency
+                0x08002f44       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_EnableVox
+                0x08002f8c       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetFrequency
+                0x08002fd4       0x16 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08002fea        0x2 
+ .text.BK4819_SetAF
+                0x08002fec       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_RX_TurnOn
+                0x08003000       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_PickRXFilterPathBasedOnFrequency
+                0x08003024       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_DisableScramble
+                0x08003054       0x1e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetCompander
+                0x08003072       0x22 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_DisableVox
+                0x08003094       0x16 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080030aa        0x2 
+ .text.BK4819_EnableDTMF
+                0x080030ac       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_EnterTxMute
+                0x080030c8       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_ExitTxMute
+                0x080030d8       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_Sleep
+                0x080030e8       0x16 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080030fe        0x2 
+ .text.BK4819_TurnsOffTones_TurnsOnRX
+                0x08003100       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_Conditional_RX_TurnOn_and_GPIO6_Enable
+                0x0800312c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_ExitDTMF_TX
+                0x08003148       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_EnableTXLink
+                0x0800317c       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_EnterDTMF_TX
+                0x0800318c       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_PlayDTMF
+                0x080031b8       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_GetRSSI
+                0x08003234        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08003242        0x2 
+ .text.BK4819_SetRxAudioGain
+                0x08003244       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_GetCxCSSScanResult
+                0x08003268       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetScanFrequency
+                0x080032c0       0x16 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080032d6        0x2 
+ .text.SPI_WriteByte.lto_priv.0
+                0x080032d8       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.WriteAddr
+                0x080032f4       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ReadStatusReg
+                0x08003310       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.WriteEnable
+                0x08003330       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPIO_IsPttPressed.lto_priv.0
+                0x08003344       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_RemoteTxStart
+                0x08003364       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_RemoteTxExpired
+                0x08003390       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_RemotePttContext
+                0x080033bc       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cols_all_high
+                0x080033f4       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.HideFKeyIcon
+                0x0800341c       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_Gauge
+                0x08003434       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SYSTICK_DelayUs
+                0x08003480       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SYSTEM_DelayMs
+                0x080034b8        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080034c6        0x2 
+ .text.BK4819_PlayToneRaw
+                0x080034c8       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_UpdateTickless
+                0x080034f4       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_PlaySingleTone
+                0x08003514       0x74 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_TransmitTone
+                0x08003588       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.WaitWIP  0x080035d4       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SectorErase
+                0x080035f4       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_SectorErasePhysical
+                0x08003638       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.I2C_Start
+                0x08003650       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.I2C_Stop
+                0x08003684       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.I2C_Read
+                0x080036b8       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.I2C_Write
+                0x08003750       0xb4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_PollHardware
+                0x08003804       0xc0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_Poll
+                0x080038c4       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_GetKey
+                0x08003920       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Power
+                0x08003944       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_SwitchDemodul
+                0x08003978       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_1750
+                0x0800399c       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_GetRxMode
+                0x08003a0c       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_SetRxMode
+                0x08003a38       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_RxMode
+                0x08003a74       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_MainOnly
+                0x08003aa8       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Ptt
+                0x08003b08       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Mute
+                0x08003b34       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Power_High
+                0x08003b6c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Remove_Offset
+                0x08003b88       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.__NVIC_SystemReset.lto_priv.0
+                0x08003ba4       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverRandom
+                0x08003bc0       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverDrawMatrixGlyph
+                0x08003be0       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverExit
+                0x08003c60       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_FullWatchReset
+                0x08003c84       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FullWatchReplacementVfo
+                0x08003cb4       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_GetFullWatchDisplayVfo
+                0x08003ccc       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.VoxUpdateThresholds
+                0x08003d08       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.VoxResetDetector
+                0x08003d74       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_TargetIs
+                0x08003d98       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_MenuK10Only
+                0x08003de0       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_MenuAt
+                0x08003df8       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_MenuCount
+                0x08003e64       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_FreqOk
+                0x08003e90       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanRangeSkipSync
+                0x08003ebc       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanRangeSkipSampleForFrequency
+                0x08003f18       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanRssiSparklinePush
+                0x08003f64       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanFastResetState
+                0x08003f98       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanFastReadRssi
+                0x08003fc0       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanFastTune
+                0x08003fe8       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanFastReadCandidateRssi
+                0x08004034       0x8c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanFastIsCandidate
+                0x080040c0       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.AdvanceMemScanList
+                0x08004158       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CHFRSCANNER_ScanRange
+                0x08004174       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.COMMON_KeypadLockToggle
+                0x080041c8       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.COMMON_SwitchVFOs
+                0x080041f8       0x74 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DTMF_GetCharacter
+                0x0800426c       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GENERIC_Key_F
+                0x0800428c       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_ApplyRgbPreview
+                0x080042f8       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_CancelRgbEditor
+                0x08004334       0x88 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_IsUnavailable
+                0x080043bc       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_FindSetting
+                0x080043e8       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SCANNER_IsScanning
+                0x0800440c       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_ChannelsBusy
+                0x0800442c       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SCANNER_Stop
+                0x08004478       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DCS_GetOption
+                0x080044dc       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_StatusTone
+                0x080044f4       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DCS_GetGolayCodeWord
+                0x08004550       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DCS_GetCdcssCode
+                0x08004594       0x52 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080045e6        0x2 
+ .text.DCS_GetCtcssCode
+                0x080045e8       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DCS_GetApprovedIndex.part.0
+                0x08004614       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FONT_GetSmallFont
+                0x08004638       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FREQUENCY_GetSortedIdxFromStepIdx
+                0x08004660       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FREQUENCY_GetBand
+                0x0800467c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FREQUENCY_RoundToStep
+                0x08004698       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_SetFreqByStepAndLimits
+                0x080046fc       0x2a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08004726        0x2 
+ .text.ScanRangeNextFrequency
+                0x08004728       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RX_freq_check
+                0x080047a4       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.TX_freq_check
+                0x080047d8      0x188 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FUNCTION_IsRx
+                0x08004960       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FUNCTION_Init
+                0x08004978       0x90 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_KnobConfirmedOff
+                0x08004a08       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K10_MainPowerOff
+                0x08004a30      0x148 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BATTERY_VoltsToPercent
+                0x08004b78       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FUNCTION_NOP
+                0x08004be8        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08004bea        0x2 
+ .text.MR_FindInCache
+                0x08004bec       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MR_FindOldestCacheEntry
+                0x08004c08       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MR_InvalidateChannelAttributesCache
+                0x08004c2c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_IsChannelInScanList
+                0x08004c48       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_GetAdjacentScanList
+                0x08004c90       0x42 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_ValidateAndSetCode
+                0x08004cd2       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_ApplyOffset
+                0x08004cf2       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08004d0e        0x2 
+ .text.RADIO_SelectCurrentVfo
+                0x08004d10       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SelectVfos
+                0x08004d44       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_IsRxCompanderOn
+                0x08004d8c       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_GetLimits
+                0x08004da8      0x134 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SetupAGC
+                0x08004edc       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SetVfoState
+                0x08004f4c       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_TxCodeStopped
+                0x08004f98       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_GetFreqHiLimit
+                0x08004fd0       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_GetFreqLoLimit
+                0x08004fe0       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveVfoIndices
+                0x08004ff0       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DrawPixelBuffer
+                0x08005008       0x22 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800502a        0x2 
+ .text.UI_DrawLineBuffer
+                0x0800502c       0x94 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DrawRectangleBuffer
+                0x080050c0       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.INPUTBOX_GetAscii
+                0x08005114       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanProgress_ResetSession
+                0x08005138       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MAIN_NotifyScanListChanged
+                0x08005174       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DrawLevelBar
+                0x0800519c       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_GetCategoryAt
+                0x08005220       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_CategoryItemCount
+                0x08005240       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_GetViewIndex
+                0x08005298       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_GetCurrentMenuId
+                0x08005308       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_IsTextMenu
+                0x08005340       0x1a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800535a        0x2 
+ .text.MENU_IsEditingName
+                0x0800535c       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_GetViewPos
+                0x08005390       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_BuildView
+                0x080053c8       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GUI_DisplayScreen
+                0x080053f8       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text._out_buffer
+                0x08005414        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text._atoi    0x0800541c       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text._ntoa_minimal_buffer
+                0x0800543c       0xa8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CRC_Calculate
+                0x080054e4       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.AddrTranslate
+                0x0800551c       0x9c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_Send
+                0x080055b8       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_Field
+                0x080055e0       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_Num2
+                0x08005620       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_Coord
+                0x08005634       0x88 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_FixIsRecent
+                0x080056bc       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_SetSky
+                0x080056e8       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_StatusIcon
+                0x08005728       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.Power    0x08005750       0xe4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cdc_acm_cancel_send
+                0x08005834       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_ReadRegister
+                0x08005874       0x42 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_WriteRegister
+                0x080058b6       0x32 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_Mute
+                0x080058e8       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK1080_SetFrequency
+                0x08005904       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_serial_flush
+                0x08005958       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_flash_owned_sector
+                0x08005988       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_flash_protected_touched
+                0x080059e8       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_nav_dir
+                0x08005a4c       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_led  0x08005a64        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_rssi_dbm
+                0x08005a70       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_bk_read
+                0x08005a94        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_bk_write
+                0x08005a9c        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_set_af
+                0x08005aa4        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_audio_path
+                0x08005aac       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_play_tone_raw
+                0x08005abe        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08005ac6        0x2 
+ .text.app_rx_freq
+                0x08005ac8       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_ticks_ms
+                0x08005ad8       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_rand32
+                0x08005ae8       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_afc_select_pa4
+                0x08005b00       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BOARD_ADC_GetBatteryInfo
+                0x08005b30       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_af_capture_open
+                0x08005b7c       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_af_capture_sample
+                0x08005be0       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_af_capture_close
+                0x08005c0c       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_cycles_raw
+                0x08005c4c       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_cycles_48mhz
+                0x08005c84       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_by_phone
+                0x08005c98       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_state
+                0x08005cc0       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_tone
+                0x08005d18        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_mute
+                0x08005d24       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08005d36        0x2 
+ .text.app_tx_carrier
+                0x08005d38       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_freq
+                0x08005d64       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_fm_enter
+                0x08005d74       0xbc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_fm_exit
+                0x08005e30       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_fm_valid
+                0x08005e64       0x8c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_fm_state
+                0x08005ef0       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_fm_commit
+                0x08005f3c        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_NotifySlotChanged
+                0x08005f48       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_copy
+                0x08005f5c       0x26 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08005f82        0x2 
+ .text.STACK_FreeNow
+                0x08005f84       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.STACK_FreeMinimum
+                0x08005f98       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K5VIEWER_StateFlags
+                0x08005fc0       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K5VIEWER_Chunk
+                0x08005ffc       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_IsBlankFlashEntry
+                0x0800605c       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_UpdateSessionMeters
+                0x08006074       0xac /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_wait_release
+                0x08006120       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_draw_progress_outline
+                0x0800614c       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_class_event_notify_handler
+                0x08006184       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_add_endpoint
+                0x080061a8       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.pyusb_write_packet
+                0x080061d4       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_ep_start_write
+                0x080061f8      0x110 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_cdc_acm_bulk_in
+                0x08006308       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cdc_acm_data_send_with_dtr
+                0x08006330       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K5VIEWER_Update
+                0x08006390      0x204 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_viewer_update
+                0x08006594       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text._ntoa_minimal.constprop.0
+                0x080065b8       0xdc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_Crc8.constprop.0
+                0x08006694       0x2e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_IsValidFlashEntry
+                0x080066c2       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.IsEmptyName.constprop.0
+                0x0800670e       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800673e        0x2 
+ .text.LL_DMA_DisableChannel.constprop.0
+                0x08006740       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ReadBufferRaw
+                0x0800675c      0x10c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_ReadBuffer
+                0x08006868       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MR_GetChannelAttributes
+                0x08006884       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_CheckValidList
+                0x08006900       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_NextValidList
+                0x08006944       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_CheckValidChannel
+                0x0800698c       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_FindNextChannel
+                0x080069f8       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.COMMON_SwitchVFOMode
+                0x08006a44       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_LoadSetting
+                0x08006ac4      0x478 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_ConfigureSquelchAndOutputPower
+                0x08006f3c      0x1f4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_power
+                0x08007130       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_LoadCalibration
+                0x08007154      0x18c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_FetchChannelName
+                0x080072e0       0x4e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800732e        0x2 
+ .text.SETTINGS_FetchRfLog
+                0x08007330       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_LoadLogo
+                0x08007358       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_mr_read
+                0x08007384       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_sector_addr
+                0x080073d4       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_log_sector
+                0x08007440       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_read_validated_header
+                0x0800745c       0xbc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_SlotInfo
+                0x08007518       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_SlotOrder
+                0x0800754c       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_log_walk
+                0x08007578       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SectorProgram
+                0x080075d4      0x13c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_WriteBufferPhysical
+                0x08007710       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_OverlayWriteSector
+                0x08007728       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_SlotSetOrder
+                0x08007760       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_Security
+                0x080077d0       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_HwStop
+                0x08007804       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_PrepareToPlayTone.constprop.0
+                0x08007834       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.AUDIO_PlayBeep.part.0
+                0x08007860       0xec /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.AUDIO_PlayBeep
+                0x0800794c       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_play_tone
+                0x08007984       0x1e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_prepare_tone
+                0x080079a2        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080079aa        0x2 
+ .text.usbd_ep_start_read.isra.0
+                0x080079ac       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_event_ep_in_complete_handler.part.0
+                0x08007a2c       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_ep_set_stall.isra.0
+                0x08007a6c       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_ep_open.isra.0
+                0x08007ab4      0x120 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_set_endpoint
+                0x08007bd4       0x22 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08007bf6        0x2 
+ .text.usbd_setup_request_handler.constprop.0
+                0x08007bf8      0x36c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_event_ep_out_complete_handler
+                0x08007f64       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SPI_WriteByte.isra.0
+                0x08007fc8       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DrawLine
+                0x08007fe0       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_WriteByte
+                0x08008034       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_BlitScreen
+                0x08008048       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_BlitFullScreen
+                0x080080a4        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_blit_full
+                0x080080ae        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_backup_progress
+                0x080080bc       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_BlitLine
+                0x080080f0       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_BlitStatusLine
+                0x08008102        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_Feed
+                0x0800810c       0xb4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_Cmd
+                0x080081c0       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_ContrastAndInv
+                0x08008208       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_FixInterfGlitch
+                0x0800822c       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_ApplyDisplayOnOff
+                0x08008250       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ST7565_FillScreen.constprop.0
+                0x08008274       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_SetFilterBandwidth.isra.0
+                0x080082c0       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Wn
+                0x080082dc       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SetTxParametersEx
+                0x08008334      0x154 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_PrepareTx
+                0x08008488        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_set_params
+                0x08008492       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SetModulation
+                0x080084a4      0x198 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_RxA
+                0x0800863c       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.LL_GPIO_Init.isra.0
+                0x0800867c       0xb6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08008732        0x2 
+ .text.SPI_Init.lto_priv.0
+                0x08008734       0xd8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_UartStart
+                0x0800880c      0x1e4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_HwStart
+                0x080089f0       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_SerialAcquire
+                0x08008a3c       0x88 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_serial_claim
+                0x08008ac4       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_serial_read
+                0x08008b34       0xe8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_serial_write
+                0x08008c1c       0xd4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_serial_ctl
+                0x08008cf0       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_AppendU32
+                0x08008d40       0x2e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_append_i32
+                0x08008d6e       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08008d82        0x2 
+ .text.PY25Q16_SectorErase
+                0x08008d84       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_StatusLine
+                0x08008dc4      0x13c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_BuildStatus
+                0x08008f00      0x210 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScanRssiSparklineReset
+                0x08009110       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DTMF_clear_input_box_memory
+                0x08009134       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DTMF_clear_input_box
+                0x08009148       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cancelUserInputModes
+                0x0800916c       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GUI_SelectNextDisplay
+                0x080091d0       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SCANNER_StartCssScanAtFrequency
+                0x0800922c       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_InitInfo
+                0x08009298       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_ConfigureChannel
+                0x080092f0      0x39c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.channelMoveSwitch
+                0x0800968c       0xc0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_FetchChannelScanDisplayInfo
+                0x0800974c       0xf8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FullWatchInitialize
+                0x08009844      0x170 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_CleanMyCall
+                0x080099b4       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_FetchMyCall
+                0x080099f4       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_MyCall
+                0x08009a10       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_SetMyCall
+                0x08009a68       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayClear
+                0x08009a98       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_StatusClear
+                0x08009aac       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverRenderMatrix
+                0x08009ac0       0xb4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverTryDisplay
+                0x08009b74       0xa8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.INPUTBOX_Append
+                0x08009c1c       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayAudioScopeOverlay.part.0
+                0x08009c4c      0x128 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayAudioScopeOverlay
+                0x08009d74       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_ResetData
+                0x08009d8c       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_shortcut_slot
+                0x08009dc0       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_IsAvailable
+                0x08009e44       0x90 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Execute
+                0x08009ed4       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_scan_slots
+                0x08009f00       0xa8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FW_ASSETS_Read
+                0x08009fa8       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DrawBattery
+                0x08009fdc       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GUI_DisplaySmallest
+                0x0800a038       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GUI_DisplaySmallestInverse
+                0x0800a0bc       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_status_bar
+                0x0800a120       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MAIN_DrawFullWatchArrows
+                0x0800a158       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FW_ASSETS_ReadStr
+                0x0800a1d4       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_AppWalk
+                0x0800a1ec      0x19c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_AppCtl
+                0x0800a388       0x9c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_Sound
+                0x0800a424       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BACKLIGHT_TurnOn
+                0x0800a450      0x114 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BATTERY_GetReadings
+                0x0800a564      0x160 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BATTERY_Sample
+                0x0800a6c4       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_battery_sample
+                0x0800a6fc        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_backlight_on
+                0x0800a706        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0800a712        0x2 
+ .text.K1R_SetStealth
+                0x0800a714       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_StealthTick
+                0x0800a75c       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ScreenSaverAnimate
+                0x0800a78c       0x9c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_ModalBacklightTick
+                0x0800a828       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_backlight_update
+                0x0800a898       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_WaitKeyRelease
+                0x0800a8a8       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_StartNameEdit
+                0x0800a8f0       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.StrToUL  0x0800a970       0x2a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringBuffer
+                0x0800a99a       0x32 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringSmallBufferNormal
+                0x0800a9cc       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringWithFont
+                0x0800a9ec      0x12c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintString
+                0x0800ab18       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayFrequencyWithFont
+                0x0800ab30       0xd0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayFrequency
+                0x0800ac00       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DrawMenuKeyHints
+                0x0800ac14       0x68 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_DrawFixedCapsule
+                0x0800ac7c       0xdc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.cdc_acm_class_interface_request_handler
+                0x0800ad58       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_K10FetchRgb
+                0x0800adbc       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringSmall
+                0x0800adec       0x78 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringSmallNormal
+                0x0800ae64       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_draw_frequency
+                0x0800ae8c       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MENU_DrawEditBox.constprop.0
+                0x0800af24       0xac /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringSmallNormalInverse.constprop.0
+                0x0800afd0       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintStringSmallBold
+                0x0800b068       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.usbd_cdc_acm_bulk_out
+                0x0800b090       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SendReply_VCP
+                0x0800b100       0x78 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_beam_get
+                0x0800b178       0xb4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_beam_save
+                0x0800b22c       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_vfo_stage
+                0x0800b280       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_mr   0x0800b2cc      0x154 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_handoff
+                0x0800b420       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_handoff_read
+                0x0800b4a4       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_rec_log
+                0x0800b504      0x35c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K5VIEWER_ParseInput
+                0x0800b860      0x44c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_TxDelayMs
+                0x0800bcac       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.BK4819_PlayDTMFString.part.0
+                0x0800bce0       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_k5viewer_service
+                0x0800bd40        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_show_message
+                0x0800bd4e       0x4a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_get_key
+                0x0800bd98       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_prepare_progress_screen.constprop.0
+                0x0800bddc       0x4c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K5VIEWER_SendReply
+                0x0800be28       0x90 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_Tick500ms
+                0x0800beb8       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.KEYBOARD_TakeCommand.constprop.0
+                0x0800bf14       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UART_IsCommandAvailable.constprop.0
+                0x0800bf50      0x1a8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_LoadEepromDtmf.constprop.0
+                0x0800c0f8       0x68 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.k1r_spectrum_push.isra.0
+                0x0800c160      0x120 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_map_read
+                0x0800c280       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_journal_write
+                0x0800c2d4       0xb4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_flash_ctl
+                0x0800c388      0x190 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_journal_config
+                0x0800c518       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.PY25Q16_WriteBuffer
+                0x0800c574      0x114 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_PutChannel
+                0x0800c688       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_SaveRgbEditor
+                0x0800c6c0       0x94 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MR_SaveChannelAttributesToFlash
+                0x0800c754       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveVfoIndicesFlush
+                0x0800c774       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveSettings
+                0x0800c7d0      0x3dc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveMyCall
+                0x0800cbac       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveChannelName
+                0x0800cbd4       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_WriteCurrentState
+                0x0800cc14       0x8c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_SaveSettings
+                0x0800cca0       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_SetEnabled
+                0x0800ccc8       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Gps
+                0x0800cd10       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_WriteEntry
+                0x0800cd30       0xe8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_EndActive
+                0x0800ce18       0xa8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_CaptureSession
+                0x0800cec0       0xc4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_WriteSessionMarker.part.0
+                0x0800cf84       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RXTX_LOG_Switch
+                0x0800cfb8       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MR_SetChannelAttributes
+                0x0800cfe4       0xa8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_UpdateChannel
+                0x0800d08c       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.toggle_chan_scanlist
+                0x0800d108       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_SaveChannel
+                0x0800d174       0xe8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_FactoryReset
+                0x0800d25c       0xd8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_cfg_load
+                0x0800d334       0x94 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_cfg_save
+                0x0800d3c8       0x74 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_config_proxy_resolve
+                0x0800d43c       0xc0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SETTINGS_InitEEPROM
+                0x0800d4fc      0x924 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintActionPickerLabel
+                0x0800de20       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.sprintf_
+                0x0800de70      0x180 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_GenerateChannelStringEx
+                0x0800dff0       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DisplayRSSIBar
+                0x0800e060      0x218 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_FormatFrequency
+                0x0800e278       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_PrintScanRangeCss
+                0x0800e2a4       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayMain
+                0x0800e33c     0x181c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayMenu
+                0x0800fb58     0x1534 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayScanner
+                0x0801108c      0x19c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DrawStatusBattery.constprop.0
+                0x08011228       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_DisplayStatus
+                0x080112c0      0x39c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FUNCTION_Select
+                0x0801165c      0x280 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CheckForIncoming
+                0x080118dc       0x94 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.HandlePowerSave
+                0x08011970       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_StartListening
+                0x08011984      0x1d4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.HandleIncoming
+                0x08011b58       0xa4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SetupRegisters
+                0x08011bfc      0x22c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Monitor
+                0x08011e28       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.DualwatchAlternate
+                0x08011e98      0x194 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_Commit
+                0x0801202c       0xd4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_ReloadChannels
+                0x08012100       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CHFRSCANNER_Stop
+                0x08012130       0xc4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.HandleReceive
+                0x080121f4      0x200 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.NextFreqChannel
+                0x080123f4      0x1b0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.NextMemChannel
+                0x080125a4      0x2bc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CHFRSCANNER_Start
+                0x08012860      0x128 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CHFRSCANNER_ManualResume
+                0x08012988       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Scan.part.0
+                0x080129bc       0x94 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_ScanRestart
+                0x08012a50       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.CHFRSCANNER_ContinueScanning
+                0x08012a60       0x90 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.VFO_RestoreBackup.part.0
+                0x08012af0       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_AcceptSettingId
+                0x08012b44      0x6d4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_Accept
+                0x08013218       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.K1R_RunCommand
+                0x08013254      0xd08 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.k1r_app_poll
+                0x08013f5c      0x32c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_get_key.lto_priv.0
+                0x08014288       0x5c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SCANNER_Start
+                0x080142e4      0x128 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.startCssScan
+                0x0801440c       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.RADIO_SendEndOfTransmission
+                0x0801445c      0x214 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_EndTransmission
+                0x08014670       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_HandleEndTransmission
+                0x08014698       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Vox
+                0x080146d0       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.VoxSuspendForUserInput
+                0x08014768       0x7c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GENERIC_Key_PTT
+                0x080147e4      0x134 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MENU_ProcessKeys
+                0x08014918      0xee0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.SCANNER_ProcessKeys
+                0x080157f8      0x318 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_beam_prepare
+                0x08015b10       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_tx_end
+                0x08015b60       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08015b72        0x2 
+ .text.RADIO_PrepareTX
+                0x08015b74      0x154 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_beam_draw
+                0x08015cc8       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_draw_battery
+                0x08015d04        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x08015d0e        0x2 
+ .text.snprintf_.constprop.0
+                0x08015d10      0x1fc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.GPS_Poll
+                0x08015f0c      0x34c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_radio_ctl
+                0x08016258      0x254 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_gps_position
+                0x080164ac      0x110 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_scan_slots
+                0x080165bc       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.FW_ASSETS_Init
+                0x080165ec       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_span
+                0x08016630       0x7a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x080166aa        0x2 
+ .text.UART_HandleCommand.part.0
+                0x080166ac      0xec4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UART_ServiceCommands
+                0x08017570       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_get_key.lto_priv.1
+                0x08017580       0xe8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_asset_read
+                0x08017668       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_assets_crc
+                0x080176ec       0x58 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_assets_write
+                0x08017744       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_cfg_commit
+                0x08017778       0xd4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_LaunchOverlay
+                0x0801784c      0x8d8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_LaunchApp
+                0x08018124       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Beam
+                0x08018148        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_ToneCall
+                0x08018152        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_GpsInfo
+                0x0801815c        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_RxTxLog
+                0x08018166        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_FoxHunt
+                0x08018170        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_Beacon
+                0x0801817a        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ACTION_FM
+                0x08018184        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801818e        0x2 
+ .text.APP_MenuOpen
+                0x08018190      0x528 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.processK1KeyFunction
+                0x080186b8      0x36c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.ProcessKey
+                0x08018a24      0x904 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.APP_Update
+                0x08019328      0x630 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.StopTransmitting
+                0x08019958       0x34 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.MAIN_ProcessKeys
+                0x0801998c      0x8c0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.app_leaf_load
+                0x0801a24c       0xe8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.UI_MultibootSelector
+                0x0801a334      0x36c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.mb_adopt_internal_as_main
+                0x0801a6a0       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .text.startup.main
+                0x0801a6f0     0x234c /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801a6f0                main
+ .text.NMI_Handler
+                0x0801ca3c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca3c                NMI_Handler
+ *fill*         0x0801ca3e        0x2 
+ .text.PY25Q16_InvalidateCache
+                0x0801ca40       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca40                PY25Q16_InvalidateCache
+ .text.HardFault_Handler
+                0x0801ca50       0x3c /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca50                HardFault_Handler
+ .text.SVC_Handler
+                0x0801ca8c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca8c                SVC_Handler
+ .text.PendSV_Handler
+                0x0801ca8e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca8e                PendSV_Handler
+ .text.SystemInit
+                0x0801ca90       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ca90                SystemInit
+ .text.DMA1_Channel4_5_6_7_IRQHandler
+                0x0801caa0       0x84 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801caa0                DMA1_Channel4_5_6_7_IRQHandler
+ .text.EXTI4_15_IRQHandler
+                0x0801cb24       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801cb24                EXTI4_15_IRQHandler
+ .text.SysTick_Handler
+                0x0801cb44      0x318 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801cb44                SysTick_Handler
+ .text.USB_IRQHandler
+                0x0801ce5c      0x3ac /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x0801ce5c                USB_IRQHandler
+ .text.Reset_Handler
+                0x0801d208       0x50 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+                0x0801d208                Reset_Handler
+ .text.Default_Handler
+                0x0801d258        0x2 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+                0x0801d258                TIM1_CC_IRQHandler
+                0x0801d258                PVD_IRQHandler
+                0x0801d258                I2C1_IRQHandler
+                0x0801d258                SPI1_IRQHandler
+                0x0801d258                EXTI2_3_IRQHandler
+                0x0801d258                I2C2_IRQHandler
+                0x0801d258                TIM17_IRQHandler
+                0x0801d258                USART3_IRQHandler
+                0x0801d258                RTC_IRQHandler
+                0x0801d258                LCD_IRQHandler
+                0x0801d258                TIM16_IRQHandler
+                0x0801d258                TIM3_IRQHandler
+                0x0801d258                RCC_IRQHandler
+                0x0801d258                DMA1_Channel1_IRQHandler
+                0x0801d258                Default_Handler
+                0x0801d258                TIM14_IRQHandler
+                0x0801d258                TIM7_IRQHandler
+                0x0801d258                TIM15_IRQHandler
+                0x0801d258                EXTI0_1_IRQHandler
+                0x0801d258                SPI2_IRQHandler
+                0x0801d258                WWDG_IRQHandler
+                0x0801d258                TIM2_IRQHandler
+                0x0801d258                DMA1_Channel2_3_IRQHandler
+                0x0801d258                ADC_COMP_IRQHandler
+                0x0801d258                USART2_IRQHandler
+                0x0801d258                TIM6_LPTIM1_DAC_IRQHandler
+                0x0801d258                FLASH_IRQHandler
+                0x0801d258                USART1_IRQHandler
+                0x0801d258                TIM1_BRK_UP_TRG_COM_IRQHandler
+ *fill*         0x0801d25a        0x2 
+ .text.__aeabi_idiv
+                0x0801d25c       0x20 CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+                0x0801d25c                __aeabi_idiv
+                0x0801d25c                __divsi3
+                0x0801d25c                __aeabi_idivmod
+ .text.mb_spi_byte
+                0x0801d27c       0x4c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_spi_polled_mode
+                0x0801d2c8       0x44 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_ext_crc32
+                0x0801d30c       0xa4 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_ext_read
+                0x0801d3b0       0x60 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_ext_wren
+                0x0801d410       0x1e CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ *fill*         0x0801d42e        0x2 
+ .text.mb_ext_wait_wip
+                0x0801d430       0x48 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_ext_program
+                0x0801d478       0xcc CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_read_header
+                0x0801d544       0x64 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_validate
+                0x0801d5a8       0x44 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_copy_str.constprop.0
+                0x0801d5ec       0x26 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ *fill*         0x0801d612        0x2 
+ .text.mb_k10_cal_crc.constprop.0
+                0x0801d614       0x2c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_ext_sector_erase
+                0x0801d640       0x78 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_k10_cal_restore_stage
+                0x0801d6b8       0xb4 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.MB_ExternalFlashCrc32Continue
+                0x0801d76c       0x44 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d76c                MB_ExternalFlashCrc32Continue
+ .text.MB_ExternalFlashCrc32
+                0x0801d7b0       0x16 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d7b0                MB_ExternalFlashCrc32
+ .text.MB_K10CalibrationCrc
+                0x0801d7c6       0x14 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d7c6                MB_K10CalibrationCrc
+ *fill*         0x0801d7da        0x2 
+ .text.MB_K10CalibrationRead
+                0x0801d7dc       0x40 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d7dc                MB_K10CalibrationRead
+ .text.MB_K10CalibrationStageBegin
+                0x0801d81c       0x2c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d81c                MB_K10CalibrationStageBegin
+ .text.MB_K10CalibrationStageWrite
+                0x0801d848       0x40 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d848                MB_K10CalibrationStageWrite
+ .text.MB_ValidateSlot
+                0x0801d888       0x12 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d888                MB_ValidateSlot
+ *fill*         0x0801d89a        0x2 
+ .text.MB_RestoreSlot
+                0x0801d89c      0x114 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d89c                MB_RestoreSlot
+ .text.MB_SlotInfo
+                0x0801d9b0       0x12 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d9b0                MB_SlotInfo
+ *fill*         0x0801d9c2        0x2 
+ .text.MB_SlotErase
+                0x0801d9c4       0x48 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801d9c4                MB_SlotErase
+ .text.MB_SlotWrite
+                0x0801da0c       0x54 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801da0c                MB_SlotWrite
+ .text.MB_AssetValidate
+                0x0801da60       0xa8 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801da60                MB_AssetValidate
+ .text.MB_AssetErase
+                0x0801db08       0x40 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801db08                MB_AssetErase
+ .text.MB_AssetWrite
+                0x0801db48       0x4c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801db48                MB_AssetWrite
+ .text.MB_Crc32Bytes
+                0x0801db94       0x30 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801db94                MB_Crc32Bytes
+ .text.mb_k10_cal_marker_valid
+                0x0801dbc4       0x3c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.MB_K10CalibrationRecover
+                0x0801dc00       0x68 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801dc00                MB_K10CalibrationRecover
+ .text.MB_K10CalibrationCommit
+                0x0801dc68       0xc0 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801dc68                MB_K10CalibrationCommit
+ .text.mb_read_state_copy
+                0x0801dd28       0xd4 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_read_active_state
+                0x0801ddfc       0xc4 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.mb_commit_state
+                0x0801dec0       0xa8 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .text.MB_BankBase
+                0x0801df68       0x18 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801df68                MB_BankBase
+ .text.MB_ReadActiveState
+                0x0801df80        0xa CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801df80                MB_ReadActiveState
+ .text.MB_SetActiveSlot
+                0x0801df8a       0x58 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801df8a                MB_SetActiveSlot
+ .text.MB_SetActiveBank
+                0x0801dfe2       0x52 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801dfe2                MB_SetActiveBank
+ .text.MB_BankErase
+                0x0801e034       0x48 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801e034                MB_BankErase
+ .text.MB_InternalMatchesSlot
+                0x0801e07c       0x34 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801e07c                MB_InternalMatchesSlot
+ .text.MB_InternalMatchesState
+                0x0801e0b0       0x2c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801e0b0                MB_InternalMatchesState
+ .text.MB_BackupInternalToSlot0
+                0x0801e0dc       0xdc CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801e0dc                MB_BackupInternalToSlot0
+ .text.__libc_init_array
+                0x0801e1b8       0x48 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+                0x0801e1b8                __libc_init_array
+ .text.memset   0x0801e200       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+                0x0801e200                memset
+ .text.memcmp   0x0801e210       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+                0x0801e210                memcmp
+ .text.memmove  0x0801e22c       0x24 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+                0x0801e22c                memmove
+ .text.strcat   0x0801e250       0x1a /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+                0x0801e250                strcat
+ .text.strchr   0x0801e26a       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+                0x0801e26a                strchr
+ .text.strcpy   0x0801e286       0x10 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+                0x0801e286                strcpy
+ .text.memcpy   0x0801e296       0x12 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+                0x0801e296                memcpy
+ .text.strncmp  0x0801e2a8       0x22 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+                0x0801e2a8                strncmp
+ .text.strncpy  0x0801e2ca       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+                0x0801e2ca                strncpy
+ *(.glue_7)
+ .glue_7        0x0801e2f2        0x0 linker stubs
+ *(.glue_7t)
+ .glue_7t       0x0801e2f2        0x0 linker stubs
+ *(.eh_frame)
+ *fill*         0x0801e2f2        0x2 
+ .eh_frame      0x0801e2f4        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ *(.init)
+ .init          0x0801e2f4        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+                0x0801e2f4                _init
+ .init          0x0801e2f8        0x8 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+ *(.fini)
+ .fini          0x0801e300        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+                0x0801e300                _fini
+ .fini          0x0801e304        0x8 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+                0x0801e30c                        . = ALIGN (0x4)
+                0x0801e30c                        _etext = .
+
+.vfp11_veneer   0x0801e30c        0x0
+ .vfp11_veneer  0x0801e30c        0x0 linker stubs
+
+.v4_bx          0x0801e30c        0x0
+ .v4_bx         0x0801e30c        0x0 linker stubs
+
+.iplt           0x0801e30c        0x0
+ .iplt          0x0801e30c        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+
+.rodata         0x0801e30c     0x10f4
+                0x0801e30c                        . = ALIGN (0x4)
+ *(.rodata)
+ .rodata        0x0801e30c       0xfc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *(.rodata*)
+ .rodata.BK4819_Init.str1.1
+                0x0801e408       0x11 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.ScanFastReadCandidateRssi.cst2
+                0x0801e408        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                                  0x4 (size before relaxing)
+ .rodata.ScanFastIsCandidate.cst2
+                0x0801e40e        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.mb_status_bar.str1.1
+                0x0801e40e       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.BATTERY_GetReadings.str1.1
+                0x0801e40e        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DrawMenuKeyHints.str1.1
+                0x0801e40e        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_MENU_DrawEditBox.constprop.0.str1.1
+                0x0801e40e        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.mb_prepare_progress_screen.constprop.0.str1.1
+                0x0801e40e       0x22 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.SETTINGS_UpdateChannel.str1.1
+                0x0801e40e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.SETTINGS_InitEEPROM.str1.1
+                0x0801e40e       0x13 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_GenerateChannelStringEx.str1.1
+                0x0801e40e       0x17 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.DisplayRSSIBar.str1.1
+                0x0801e40e       0x1a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.DisplayRSSIBar.cst2
+                0x0801e40e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_FormatFrequency.str1.1
+                0x0801e40e        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_PrintScanRangeCss.str1.1
+                0x0801e40e       0x1a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DisplayMain.str1.1
+                0x0801e40e       0xb9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DisplayMenu.str1.1
+                0x0801e40e      0x248 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DisplayScanner.str1.1
+                0x0801e40e       0x26 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DrawStatusBattery.constprop.0.str1.1
+                0x0801e40e        0xf /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DisplayStatus.str1.1
+                0x0801e40e        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.K1R_RunCommand.str1.1
+                0x0801e40e        0xb /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.MENU_ProcessKeys.str1.1
+                0x0801e40e       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.snprintf_.constprop.0.str1.1
+                0x0801e40e        0xb /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.GPS_Poll.str1.1
+                0x0801e40e        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.mb_scan_slots.str1.1
+                0x0801e40e       0x1e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.APP_MenuOpen.str1.1
+                0x0801e40e        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_MultibootSelector.str1.1
+                0x0801e40e       0x97 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.mb_adopt_internal_as_main.str1.1
+                0x0801e40e        0xa /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.main.str1.1
+                0x0801e40e       0x4d /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e40e        0x2 
+ .rodata.app_debug
+                0x0801e410       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatService
+                0x0801e428        0x5 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatGps
+                0x0801e42d        0x3 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatDtmf
+                0x0801e430        0x5 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatRadio
+                0x0801e435        0xb /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatAudio
+                0x0801e440        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatTimers
+                0x0801e446        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatDisplay
+                0x0801e44a        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatPower
+                0x0801e458        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatKeys
+                0x0801e45c        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatScan
+                0x0801e46a        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CatChannels
+                0x0801e470       0x15 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e485        0x1 
+ .rodata.CSWTCH.71
+                0x0801e486        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e48e        0x2 
+ .rodata.app_api
+                0x0801e490      0x1b8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CSWTCH.189
+                0x0801e648        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e651        0x1 
+ .rodata.BK1080_RegisterTable
+                0x0801e652       0x44 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.spectrum_scan_bw.2
+                0x0801e696        0xf /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e6a5        0x1 
+ .rodata.spectrum_listen_bw.3
+                0x0801e6a6        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.app_beam_byte_map
+                0x0801e6ac       0x12 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.Version
+                0x0801e6be        0xd /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.Obfuscation
+                0x0801e6cb       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gpsFilter
+                0x0801e6db       0x1d /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gpsFilterSky
+                0x0801e6f8       0x1d /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gpsSystems
+                0x0801e715       0x23 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gpsBauds
+                0x0801e738        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.HSIFreqTable
+                0x0801e744       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.AHBPrescTable
+                0x0801e764       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.APBPrescTable
+                0x0801e7a4       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.ADDR_MAPPINGS
+                0x0801e7c4       0x70 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.UI_DisplayFunctions
+                0x0801e834       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gpsTzQuarters
+                0x0801e844       0x26 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CTCSS_ExtraIdx
+                0x0801e86a        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.DCS_ExtraIdx
+                0x0801e876       0x15 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.BuildCommit
+                0x0801e88b        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.BuildTime
+                0x0801e893        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.BuildDate
+                0x0801e89c        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.str1.1
+                0x0801e8a8       0x75 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gModulationStr
+                0x0801e8a8        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gMicGain_dB2
+                0x0801e8b4        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801e8bd        0x1 
+ .rodata.lim.1  0x0801e8be        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.lim.0  0x0801e8c6        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.FSK_RogerTable
+                0x0801e8ce        0xe /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.am_profiles.2
+                0x0801e8dc       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.fm_profiles.1
+                0x0801e8f4       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.lowPercentUhf.3
+                0x0801e908        0x5 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.lowPercentVhf.4
+                0x0801e90d        0x5 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.k10Order.5
+                0x0801e912        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gStepFrequencyTable
+                0x0801e918       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.Voltage2PercentageCurve
+                0x0801e948       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gFontSmallFamilies
+                0x0801e964        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gFontSmallBoldFamilies
+                0x0801e970        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.DCS_OptionsLow
+                0x0801e97c       0x68 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.BEEP_Classic_array
+                0x0801e9e4       0x2a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801ea0e        0x2 
+ .rodata.CategoryLists
+                0x0801ea10       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CSWTCH.29
+                0x0801ea70       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.gMenuSettings
+                0x0801ea98       0xc0 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.StepSortedIndexes
+                0x0801eb58       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CSWTCH.19
+                0x0801eb70        0x6 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801eb76        0x2 
+ .rodata.ProcessKeysFunctions
+                0x0801eb78       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CTCSS_Options
+                0x0801eb88       0x64 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.HandleFunction_fn_table
+                0x0801ebec       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.glyphs.10
+                0x0801ec08       0x18 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.action_opt_table
+                0x0801ec20       0x6c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.cmds   0x0801ec8c        0xb /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801ec97        0x1 
+ .rodata.kRows  0x0801ec98       0x28 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CSWTCH.63
+                0x0801ecc0       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.kStockCode
+                0x0801ecd0       0x19 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x0801ece9        0x3 
+ .rodata.kCols  0x0801ecec       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CSWTCH.87
+                0x0801ed0c        0x3 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.CHANNEL_OFFSET_TAB.lto_priv.0
+                0x0801ed0f        0x7 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.value  0x0801ed16        0xb /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.SHIFT_TAB_OCxx
+                0x0801ed21        0x7 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.OFFSET_TAB_CCMRx
+                0x0801ed28        0x7 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.cdc_descriptor
+                0x0801ed2f       0x9e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.MenuListId
+                0x0801edcd       0x5e /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.Edition
+                0x0801ee2b       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.DisplayVersion
+                0x0801ee3b        0xd /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.frequencyBandTable
+                0x0801ee48       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .rodata.MB_BackupInternalToSlot0.str1.1
+                0x0801ee80      0x560 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                                 0x17 (size before relaxing)
+ .rodata.mb_flash_timing
+                0x0801f3e0       0x20 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                0x0801f400                        . = ALIGN (0x4)
+
+.note.gnu.build-id
+                0x0801f400       0x20
+                0x0801f400                        . = ALIGN (0x4)
+                0x0801f400                        __fw_build_id = .
+ *(.note.gnu.build-id)
+ .note.gnu.build-id
+                0x0801f400       0x20 linker stubs
+
+.fw_assets      0x90000000     0x28c8
+                0x90000000                        __fw_assets_start = .
+ *(.fw_assets)
+ .fw_assets     0x90000000     0x28c8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *(.fw_assets.*)
+                0x900028c8                        __fw_assets_end = .
+
+.ARM.extab
+ *(.ARM.extab* .gnu.linkonce.armextab.*)
+
+.ARM            0x0801f420        0x0
+                0x0801f420                        __exidx_start = .
+ *(.ARM.exidx*)
+                0x0801f420                        __exidx_end = .
+
+.preinit_array  0x0801f420        0x0
+                0x0801f420                        PROVIDE (__preinit_array_start = .)
+ *(.preinit_array*)
+                0x0801f420                        PROVIDE (__preinit_array_end = .)
+
+.init_array     0x0801f420        0x4
+                0x0801f420                        PROVIDE (__init_array_start = .)
+ *(SORT_BY_NAME(.init_array.*))
+ *(.init_array*)
+ .init_array    0x0801f420        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+                0x0801f424                        PROVIDE (__init_array_end = .)
+
+.fini_array     0x0801f424        0x4
+                [!provide]                        PROVIDE (__fini_array_start = .)
+ *(SORT_BY_NAME(.fini_array.*))
+ *(.fini_array*)
+ .fini_array    0x0801f424        0x4 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+                [!provide]                        PROVIDE (__fini_array_end = .)
+                0x0801f428                        _sidata = LOADADDR (.data)
+
+.data           0x20000000       0x5c load address 0x0801f428
+                0x20000000                        . = ALIGN (0x4)
+                0x20000000                        _sdata = .
+ *(.RamFunc)
+ *(.RamFunc*)
+ *(.data)
+ *(.data*)
+ .data.app_rng_state
+                0x20000000        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.g_scope_floor.2
+                0x20000004        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.dBmCorrTable
+                0x20000006        0x7 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.lastSettings.0
+                0x2000000d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.edit_last_key
+                0x2000000e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSetting_set_rxg
+                0x2000000f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSetting_set_pwr
+                0x20000010        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSquelchLevelOriginal
+                0x20000011        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSetting_set_scn
+                0x20000012        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x20000013        0x1 
+ .data.scanFastNoiseFloor
+                0x20000014        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gActionPickerSelection
+                0x20000016        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gScreenSaverWakeKey
+                0x20000018        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSleepWakeKey
+                0x20000019        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gK1R_LastCmdPort
+                0x2000001a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x2000001b        0x1 
+ .data.gBatterySaveCountdown_10ms
+                0x2000001c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gTxTimeoutToneAlert
+                0x2000001e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gFullWatchSequenceIndex
+                0x20000020        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gFullWatchCurrentBackground
+                0x20000021        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gMatrixRandom
+                0x20000022        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gScheduleScanListen
+                0x20000024        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSetting_set_ctr
+                0x20000025        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.feedPage
+                0x20000026        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gRemotePttSettle
+                0x20000027        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.reg_47_cache
+                0x20000028        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.reg_30_cache
+                0x2000002a        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gK5startup
+                0x2000002c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.k10RgbGreen
+                0x2000002d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.k10RgbRed
+                0x2000002e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x2000002f        0x1 
+ .data.SystemCoreClock
+                0x20000030        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gRunningSlot
+                0x20000034        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *fill*         0x20000035        0x3 
+ .data.cdc_in_ep
+                0x20000038        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.cdc_out_ep
+                0x20000040        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.SectorCacheAddr
+                0x20000048        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gRgbMenuLabelVisible
+                0x2000004c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gKeyFromSerial
+                0x2000004d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.scanRangeCssCandidate
+                0x2000004e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gScanRangeCssCode
+                0x2000004f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.previousStateFlags
+                0x20000050        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.keepAlive
+                0x20000051        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gScheduleDualWatch
+                0x20000052        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.shownIcon.0
+                0x20000053        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gSetting_set_off
+                0x20000054        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gRequestDisplayScreen
+                0x20000055        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gKeyReading1
+                0x20000056        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gKeyReading0
+                0x20000057        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .data.gMenuCategory
+                0x20000058        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+                0x2000005c                        . = ALIGN (0x4)
+ *fill*         0x20000059        0x3 
+                0x2000005c                        _edata = .
+
+.tm_clone_table
+                0x2000005c        0x0 load address 0x0801f484
+ .tm_clone_table
+                0x2000005c        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .tm_clone_table
+                0x2000005c        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+
+.igot.plt       0x2000005c        0x0 load address 0x0801f484
+ .igot.plt      0x2000005c        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+
+.noncacheable   0x2000005c      0x160 load address 0x0801f484
+                0x2000005c                        . = ALIGN (0x4)
+                0x2000005c                        _sbss = .
+                0x2000005c                        __bss_start__ = _sbss
+ *(.noncacheable)
+ .noncacheable  0x2000005c      0x160 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *(.noncacheable*)
+                0x200001bc                        . = ALIGN (0x4)
+
+.preoverlay_bss
+                0x200001bc       0x80 load address 0x0801f484
+                0x200001bc                        . = ALIGN (0x4)
+                0x200001bc                        __preoverlay_bss_start = .
+ *(.bss.preoverlay.status)
+ .bss.preoverlay.status
+                0x200001bc       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *(.bss.preoverlay.status*)
+ *(.bss.preoverlay.rxtx)
+ *(.bss.preoverlay.rxtx*)
+                0x2000023c                        . = ALIGN (0x4)
+                0x2000023c                        __preoverlay_bss_end = .
+                0x00000001                        ASSERT ((__preoverlay_bss_end <= (ORIGIN (RAM) + 0x280)), Pre-overlay RAM overlaps the fixed community-app VMA at 0x20000280)
+
+.mb_ramfunc     0x20000280      0x374 load address 0x0801f484
+                0x20000280                        . = ALIGN (0x4)
+                0x20000280                        __mb_ramfunc_start = .
+ *(.MBRamFunc)
+ .MBRamFunc     0x20000280      0x374 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ *(.MBRamFunc*)
+                0x200005f4                        . = ALIGN (0x4)
+                0x200005f4                        __mb_ramfunc_end = .
+                [!provide]                        PROVIDE (__load_start_mb_ramfunc = LOADADDR (.mb_ramfunc))
+                [!provide]                        PROVIDE (__load_stop_mb_ramfunc = (LOADADDR (.mb_ramfunc) + SIZEOF (.mb_ramfunc)))
+
+.rel.dyn        0x200005f4        0x0 load address 0x0801f7f8
+ .rel.iplt      0x200005f4        0x0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+
+.mb_workspace   0x20000280     0x1000 load address 0x0801f7f8
+                0x20001280                        . = ALIGN (0x4)
+                0x20000280                        __mb_workspace_start = .
+ *(.bss.mb_workspace)
+ .bss.mb_workspace
+                0x20000280     0x1000 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ *(.bss.mb_workspace*)
+                0x20001280                        . = ALIGN (0x4)
+                0x20001280                        __mb_workspace_end = .
+                [!provide]                        PROVIDE (__load_start_mb_workspace = LOADADDR (.mb_workspace))
+                [!provide]                        PROVIDE (__load_stop_mb_workspace = (LOADADDR (.mb_workspace) + SIZEOF (.mb_workspace)))
+                0x0801f484                        __mb_ramfunc_load_start = LOADADDR (.mb_ramfunc)
+                0x00000374                        __mb_ramfunc_size = SIZEOF (.mb_ramfunc)
+                0x00001000                        __mb_workspace_size = SIZEOF (.mb_workspace)
+                0x00000001                        ASSERT ((__mb_ramfunc_size <= __mb_workspace_size), Multiboot RAM stub does not fit in PY25Q16 sector-cache overlay)
+                0x00000001                        ASSERT (((__mb_ramfunc_size == 0x0) || (__mb_workspace_size == 0x1000)), Multiboot overlay workspace is not the 4 KiB sector cache)
+                0x00000001                        ASSERT (((__mb_ramfunc_size == 0x0) || (ADDR (.mb_ramfunc) == ADDR (.mb_workspace))), Multiboot RAM stub and workspace do not share the same VMA)
+                0x00000001                        ASSERT (((__mb_ramfunc_size == 0x0) || (LOADADDR (.mb_ramfunc) != ADDR (.mb_ramfunc))), Multiboot RAM stub load and execution addresses must differ)
+                0x00000001                        ASSERT (((LOADADDR (.mb_ramfunc) + SIZEOF (.mb_ramfunc)) <= (ORIGIN (FLASH) + LENGTH (FLASH))), FLASH overflowed by multiboot RAM-stub load image)
+                0x0801f7f8                        _eflash_used = (LOADADDR (.mb_ramfunc) + SIZEOF (.mb_ramfunc))
+                0x20001280                        . = ALIGN (0x4)
+
+.bss            0x20001280     0x167c load address 0x08020800
+ *(SORT_BY_ALIGNMENT(.bss*))
+ .bss.g_pyusb_udc
+                0x20001280      0x180 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.object.0  0x20001400       0x18 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .bss.last.1    0x20001418        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAssetsDelta
+                0x2000141c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionFrequency
+                0x20001420        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.since     0x20001424        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialLastByte
+                0x20001428        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_log_boot
+                0x2000142c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_log   0x20001430       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsLongitudeCas
+                0x20001468        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsLatitudeCas
+                0x2000146c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsUpdated10ms
+                0x20001470        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_cyc_base
+                0x20001474        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_beam_pending
+                0x20001478       0x2c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_beam_vfo
+                0x200014a4       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_RxBufPointer
+                0x200014ec        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.exitSince.5
+                0x200014f0        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_SpectrumUntil
+                0x200014f4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.last.4    0x200014f8        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rAppCrc
+                0x200014fc        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_Timestamp
+                0x20001500        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_Command
+                0x20001504      0x100 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_ReplyBuf.0
+                0x20001604       0x98 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.read_buffer
+                0x2000169c       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.cdc_acm_rx_total
+                0x2000171c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsRmcSequence
+                0x20001720        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSink   0x20001724        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsLastPoll10ms
+                0x20001728        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsFixUpdated10ms
+                0x2000172c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSerialBaud
+                0x20001730        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionStep
+                0x20001734        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionRangeStop
+                0x20001738        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionRangeStart
+                0x2000173c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.RxOnVfofrequency
+                0x20001740        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCustomAesKey
+                0x20001744       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMR_ChannelAttributes_Cache
+                0x20001754       0x50 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCurrentVfo
+                0x200017a4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_afc   0x200017a8       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanMixEditorMask
+                0x200017c4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.edit_index
+                0x200017c8        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVfoBackup
+                0x200017cc       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastDisplayVfo
+                0x20001814       0x48 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.initialFrqOrChan
+                0x2000185c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastPrevFrequency
+                0x20001860        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanRangeStop
+                0x20001864        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanRangeSkip
+                0x20001868       0x8c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.since.2   0x200018f4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gGlobalSysTickCounter
+                0x200018f8        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_LinkTick
+                0x200018fc        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBlinkCounter
+                0x20001900        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanWatchWorkspace
+                0x20001904      0x100 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFullWatchBackgroundVfo
+                0x20001a04        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFullWatchForegroundVfo
+                0x20001a0c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.lastFoundFrqOrChanOld
+                0x20001a10        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.lastFoundFrqOrChan
+                0x20001a14        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRxVfo    0x20001a18        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.BlackHole
+                0x20001a1c        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTickMultiplier
+                0x20001a20        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.BankBase  0x20001a24        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.usbd_intf_head
+                0x20001a28        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.intf1     0x20001a2c       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.intf0     0x20001a50       0x24 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.client_rx_buf
+                0x20001a74        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextTrafficSequence
+                0x20001a80        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextSequence
+                0x20001a84        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextFlashAddress
+                0x20001a88        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.app_state
+                0x20001a8c      0x11c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanRangeStart
+                0x20001ba8        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanVerifyHarmonic
+                0x20001bac        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanVerifyFundamental
+                0x20001bb0        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanFrequency
+                0x20001bb4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gGps      0x20001bb8       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxVfo    0x20001bd4        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSubMenuSelection
+                0x20001bd8        0x4 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gEeprom   0x20001bdc      0x128 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.mb_spi_err
+                0x20001d04        0x4 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .bss.gSessionChannel
+                0x20001d08        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.previousHash
+                0x20001d0a       0x80 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gStackProbe
+                0x20001d8a       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.BK1080_BaseFrequency
+                0x20001dde        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.BK1080_FrequencyDeviation
+                0x20001de0        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_ReadIndex
+                0x20001de2        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSerialReadPos
+                0x20001de4        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsReadPos
+                0x20001de6        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_scope_buf.4
+                0x20001de8       0x56 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressLastMemoryIndex
+                0x20001e3e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressMemoryTotal
+                0x20001e40        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gEEPROM_RSSI_CALIB
+                0x20001e42       0x38 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFM_Channels
+                0x20001e7a       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemotePttIdle
+                0x20001eda        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemotePttHeld
+                0x20001edc        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastStallCounter.0
+                0x20001ede        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVfoSaveCountdown_10ms
+                0x20001ee0        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxTimerCountdownAlert_500ms
+                0x20001ee2        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanChannel
+                0x20001ee4        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.last.0    0x20001ee6        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFreqChannelBackup
+                0x20001ee8        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScreenChannelBackup
+                0x20001eea        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.prev_mr_chan.0
+                0x20001eec        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastReg30
+                0x20001eee        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanRssiSparkline
+                0x20001ef0       0x30 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_LastCmdId
+                0x20001f20        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxNoiseLastTick
+                0x20001f22        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxNoiseLowSamples
+                0x20001f24       0x10 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxReleaseThreshold
+                0x20001f34        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxTriggerThreshold
+                0x20001f36        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxNoiseFloor
+                0x20001f38        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTailNoteEliminationCountdown_10ms
+                0x20001f3a        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextMrChannel
+                0x20001f3c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxStopCountdown_10ms
+                0x20001f3e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanPauseDelayIn_10ms
+                0x20001f40        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRequestSaveChannel
+                0x20001f42        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.fadeStep  0x20001f44        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.currentBrightness
+                0x20001f46        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.targetBrightness
+                0x20001f48        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBK4819_GpioOutState
+                0x20001f4a        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rTxStall
+                0x20001f4c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.stealthHold_10ms.7
+                0x20001f4e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanVerifyFundamentalRssi
+                0x20001f50        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDualWatchCountdown_10ms
+                0x20001f52        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxPauseCountdown
+                0x20001f54        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxResumeCountdown
+                0x20001f56        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUiTick10ms
+                0x20001f58        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionTicks500ms
+                0x20001f5a        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.lowBatteryCountdown
+                0x20001f5c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryCheckCounter
+                0x20001f5e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryCalibration
+                0x20001f60        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPowerSave_10ms
+                0x20001f6c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSleepModeCountdown_500ms
+                0x20001f6e        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBacklightCountdown_500ms
+                0x20001f70        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMenuCountdown
+                0x20001f72        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRxTimerCountdown_500ms
+                0x20001f74        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxTimerCountdown_500ms
+                0x20001f76        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gKeyLockCountdown
+                0x20001f78        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryVoltageAverage
+                0x20001f7a        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDebounceCounter
+                0x20001f7c        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryVoltages
+                0x20001f7e        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryCurrent
+                0x20001f86        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryCurrentVoltage
+                0x20001f88        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.completed.1
+                0x20001f8a        0x1 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .bss.seq.0     0x20001f8b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.zlp_flag  0x20001f8c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.usb_ep0_state
+                0x20001f8d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionFlags
+                0x20001f8e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.forcedGroup
+                0x20001f8f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gReplyToBt
+                0x20001f90        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCmdBt    0x20001f91        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCmdBuf   0x20001f92        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCmdLen   0x20001f9b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialSeen
+                0x20001f9c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.show_version.1
+                0x20001f9d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.selected_slot.2
+                0x20001f9e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.held.0    0x20001f9f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k5v_state
+                0x20001fa0        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k5v_read_ptr
+                0x20001fac        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAppLastSlot
+                0x20001fad        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gIsInitBK1080
+                0x20001fae        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsValid  0x20001faf        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAppVfoExit
+                0x20001fb0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VCP_RxBuf
+                0x20001fb1      0x100 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.cdc_acm_config_count
+                0x200020b1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.exitDown.6
+                0x200020b2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rAppSpectrum
+                0x200020b3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.tx_late   0x200020b4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.dtr_enable
+                0x200020b5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.ep_tx_busy_flag
+                0x200020b6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.rd        0x200020b7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.seen      0x200020b8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.ring      0x200020b9       0x40 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSky    0x200020f9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSinkLen
+                0x200020fa        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsLine   0x200020fb       0x54 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSerialRestoreHw
+                0x2000214f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSerialBorrowed
+                0x20002150        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsHwRunning
+                0x20002151        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsConfigured
+                0x20002152        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsLineLen
+                0x20002153        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsDma    0x20002154      0x200 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_scope_ready.1
+                0x20002354        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_scope_write.3
+                0x20002355        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionScanList
+                0x20002356        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionIsMemory
+                0x20002357        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.clean.0   0x20002358        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.RxLine    0x20002359        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressPriorityState
+                0x2000235a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressPrevResetVfosFlag
+                0x2000235b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressSessionActive
+                0x2000235c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.inputBoxAscii
+                0x2000235d        0x9 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVfoStateChanged
+                0x20002366        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_fnt
+                0x20002367        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_gui
+                0x20002368        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_met
+                0x20002369        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.bHasCustomAesKey
+                0x2000236a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gListName
+                0x2000236b       0x60 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScheduleVfoSave
+                0x200023cb        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryVoltageIndex
+                0x200023cc        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_TxStartCode
+                0x200023cd        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.stepSetting
+                0x200023ce        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gShowChPrefix
+                0x200023cf        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gConfigBankExitPending
+                0x200023d0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanMixEditorCursor
+                0x200023d1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCatLastPos
+                0x200023d2        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAskForConfirmation
+                0x200023de        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.edit_original
+                0x200023df       0x11 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.edit_char_index
+                0x200023f0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.edit_is_uppercase
+                0x200023f1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_ptt
+                0x200023f2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.edit      0x200023f3       0x11 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRgbMenuChannel
+                0x20002404        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRgbMenuOriginal
+                0x20002405        0x3 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRgbMenuValues
+                0x20002408        0x3 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressForceRebuild
+                0x2000240b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMenuListCount
+                0x2000240c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMenuCatCursor
+                0x2000240d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gInputBox
+                0x2000240e        0x8 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBackup_CROSS_BAND_RX_TX
+                0x20002416        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_ReplyState
+                0x20002417        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_PreviousIndex
+                0x20002418        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.initialCROSS_BAND_RX_TX
+                0x20002419        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.currentScanList
+                0x2000241a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastDisplayVfoValid
+                0x2000241b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFastLastFullTuneCandidate
+                0x2000241c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanRssiSparklineCount
+                0x2000241d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanRssiSparklineWrite
+                0x2000241e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK10Key3ShortAction
+                0x2000241f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_InputBox
+                0x20002420        0xf /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagRefreshSetting
+                0x2000242f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagAcceptSetting
+                0x20002430        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK10Key3LongAction
+                0x20002431        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK10KeypadMap
+                0x20002432        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPttWasPressed
+                0x20002433        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.flagSaveSettings
+                0x20002434        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.flagSaveVfo
+                0x20002435        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_InputBox_Index
+                0x20002436        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUnlockAllTxConfCnt
+                0x20002437        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.want.3    0x20002438        0x7 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.rec.1     0x2000243f       0x1c /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBacklightTimeOriginal
+                0x2000245b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBackLight
+                0x2000245c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.VfoState  0x2000245d        0x2 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gIsInSubMenu
+                0x2000245f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rCommitAfterApp
+                0x20002460        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.flagSaveChannel
+                0x20002461        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagResetVfos
+                0x20002462        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRequestSaveVFO
+                0x20002463        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.goToSleep.9
+                0x20002464        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSchedulePowerSave
+                0x20002465        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPttWasReleased
+                0x20002466        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxTimeoutReached
+                0x20002467        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_tot
+                0x20002468        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxTimeoutReachedAlert
+                0x20002469        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxNoiseLearning
+                0x2000246a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxAttackPending
+                0x2000246b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagEndTransmission
+                0x2000246c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFullWatchArrowsVisible
+                0x2000246d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_350EN
+                0x2000246e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFullWatchScrollPhase
+                0x2000246f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFullWatchBackgroundCount
+                0x20002470        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanKeepResult
+                0x20002471        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRxVfoIsActive
+                0x20002472        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_backlight_on_tx_rx
+                0x20002473        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gEnableSpeaker
+                0x20002474        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextTimeslice40ms
+                0x20002475        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gEndOfRxDetectedMaybe
+                0x20002476        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFoundCDCSSCountdown_10ms
+                0x20002477        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFoundCTCSSCountdown_10ms
+                0x20002478        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagTailNoteEliminationComplete
+                0x20002479        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFoundCDCSS
+                0x2000247a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFoundCTCSS
+                0x2000247b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCurrentCodeType
+                0x2000247c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRxReceptionMode
+                0x2000247d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScreenSaverTick
+                0x2000247e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_sav
+                0x2000247f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMatrixSpeeds
+                0x20002480       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMatrixHeads
+                0x200024a0       0x20 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemoveOffset
+                0x200024c0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVfoConfigureMode
+                0x200024c1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPowerHigh
+                0x200024c2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMute     0x200024c3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_nfm
+                0x200024c4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_audio_fm
+                0x200024c5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_audio_am
+                0x200024c6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.cb.0      0x200024c7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.dw.1      0x200024c8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.cycle.2   0x200024c9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSaveRxMode
+                0x200024ca        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagReconfigureVfos
+                0x200024cb        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRequestSaveSettings
+                0x200024cc        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVOX_NoiseDetected
+                0x200024cd        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialQuiet10ms
+                0x200024ce        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFlagPrepareTX
+                0x200024cf        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_lck
+                0x200024d0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanPauseMode
+                0x200024d1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMonitor  0x200024d2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_inv
+                0x200024d3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.feedCol   0x200024d4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gWasFKeyPressed
+                0x200024d5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialKeyHoldCount
+                0x200024d6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialKeyLong
+                0x200024d7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemotePttBlocked
+                0x200024d8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemotePttExpired
+                0x200024d9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxByRemote
+                0x200024da        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTxRemoteLost
+                0x200024db        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.TC_Flag   0x200024dc        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.backlightOn
+                0x200024dd        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBacklightBrightnessOld
+                0x200024de        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.currentIndex
+                0x200024df        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUpdateBacklight
+                0x200024e0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k10RgbBlue
+                0x200024e1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_PaMayBeOn
+                0x200024e2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gActiveBank
+                0x200024e3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBtOn     0x200024e4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLastIsMarker
+                0x200024e5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLogHasTraffic
+                0x200024e6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionBattVolt
+                0x200024e7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionSMeter
+                0x200024e8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSuspended
+                0x200024e9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gEnabled  0x200024ea        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gFrameBuffer
+                0x200024eb      0x380 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAssetsValid
+                0x2000286b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRgbMenuBlinkTicks
+                0x2000286c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRgbMenuEditorActive
+                0x2000286d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLastKeySerial
+                0x2000286e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gKeyReading1Phone
+                0x2000286f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gKeyBeingHeld
+                0x20002870        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gK1R_Stealth
+                0x20002871        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPttDebounceCounter
+                0x20002872        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPttOnePushCounter
+                0x20002873        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.remoteClassic.8
+                0x20002874        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRemotePttActive
+                0x20002875        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSerialConfigCountDown_500ms
+                0x20002876        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanRangeCssHitCount
+                0x20002877        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanRangeCssType
+                0x20002878        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanUseCssResult
+                0x20002879        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanCssResultType
+                0x2000287a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanCssResultCode
+                0x2000287b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanFreqVerifyState
+                0x2000287c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.scanHitCount
+                0x2000287d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanDelay_10ms
+                0x2000287e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.wasConnected
+                0x2000287f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.hasConnectionPing
+                0x20002880        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUART_LockK5Viewer
+                0x20002881        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gTx1750Active
+                0x20002882        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_ptt_session
+                0x20002883        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.s_was_tx.5
+                0x20002884        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rDtmfIdle
+                0x20002885        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rDtmf   0x20002886        0xc /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.k1rDtmfLen
+                0x20002892        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_SquelchLost
+                0x20002893        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDualWatchActive
+                0x20002894        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPowerSaveCountdownExpired
+                0x20002895        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_VOX_Lost
+                0x20002896        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_CTCSS_Lost
+                0x20002897        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCDCSSCodeType
+                0x20002898        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_CDCSS_Lost
+                0x20002899        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.g_CxCSS_TAIL_Found
+                0x2000289a        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_live_DTMF_decoder
+                0x2000289b        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanListNameCountdown_10ms
+                0x2000289c        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRTTECountdown_10ms
+                0x2000289d        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVoxAttackCountdown_10ms
+                0x2000289e        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScreenSaverDisplayed
+                0x2000289f        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_mic_bar
+                0x200028a0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gRxIdleMode
+                0x200028a1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsBaudIdx
+                0x200028a2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsPresence
+                0x200028a3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsSilence500ms
+                0x200028a4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gpsProbeOnly
+                0x200028a5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSessionActive
+                0x200028a6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLowBatteryConfirmed
+                0x200028a7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLowBatteryBlink
+                0x200028a8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gLowBattery
+                0x200028a9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanSingleFrequency
+                0x200028aa        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanProgressIndicator
+                0x200028ab        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanCssState
+                0x200028ac        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScannerSaveState
+                0x200028ad        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.RxBlinkLedCounter
+                0x200028ae        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.RxBlinkLed
+                0x200028af        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_eot
+                0x200028b0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gVFOStateResumeCountdown_500ms
+                0x200028b1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gPttIsPressed
+                0x200028b2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanMixEditorActive
+                0x200028b3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_InputMode
+                0x200028b4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScanStateDir
+                0x200028b5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_battery_text
+                0x200028b6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.counter.0
+                0x200028b7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gWakeUp   0x200028b8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCssBackgroundScan
+                0x200028b9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gAskToSave
+                0x200028ba        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gScreenToDisplay
+                0x200028bb        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_RX_live
+                0x200028bc       0x14 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.center_line
+                0x200028d0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_RX_live_timeout
+                0x200028d1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gHasVfoBackup
+                0x200028d2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBeepToPlay
+                0x200028d3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gInputBoxIndex
+                0x200028d4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gKeyInputCountdown
+                0x200028d5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCurrentFunction
+                0x200028d6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_set_tmr
+                0x200028d7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gKeypadLocked
+                0x200028d8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gActionPickerTimeout_500ms
+                0x200028d9        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gActionPickerKey
+                0x200028da        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextTimeslice_500ms
+                0x200028db        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gNextTimeslice
+                0x200028dc        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUpdateDisplay
+                0x200028dd        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gUpdateStatus
+                0x200028de        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.boot_counter_10ms
+                0x200028df        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gReducedService
+                0x200028e0        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gBatteryDisplayLevel
+                0x200028e1        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gChargingWithTypeC
+                0x200028e2        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gSetting_F_LOCK
+                0x200028e3        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMenuCursor
+                0x200028e4        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gMenuLevel
+                0x200028e5        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gF_LOCK   0x200028e6        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gCB       0x200028e7        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDW       0x200028e8        0x1 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.gDTMF_String
+                0x200028e9        0xf /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .bss.mb_k10_cal_commit_active
+                0x200028f8        0x1 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ *(COMMON)
+                0x200028fc                        . = ALIGN (0x4)
+ *fill*         0x200028f9        0x3 
+
+.aprs_shared    0x200028fc        0x0
+                0x200028fc                        . = ALIGN (0x4)
+                0x200028fc                        __aprs_shared_start = .
+ *(.aprs_shared)
+ *(.aprs_shared*)
+                0x200028fc                        . = ALIGN (0x4)
+                0x200028fc                        __aprs_shared_end = .
+                0x200028fc                        _ebss = .
+                0x200028fc                        __bss_end__ = _ebss
+                0x00000001                        ASSERT (((ABSOLUTE (__aprs_shared_start) + _Stack_Floor_App) <= _estack), Static RAM leaves overlay apps less stack than _Stack_Floor_App)
+                0x00000001                        ASSERT (((ABSOLUTE (_ebss) + _Stack_Floor_Rx) <= _estack), Static RAM leaves less stack than _Stack_Floor_Rx while APRS RX runs)
+
+._user_heap_stack
+                0x200028fc      0x404 load address 0x08021e7c
+                0x20002900                        . = ALIGN (0x8)
+ *fill*         0x200028fc        0x4 
+                [!provide]                        PROVIDE (end = .)
+                [!provide]                        PROVIDE (_end = .)
+                0x20002900                        . = (. + _Min_Heap_Size)
+                0x20002d00                        . = (. + _Min_Stack_Size)
+ *fill*         0x20002900      0x400 
+                0x20002d00                        . = ALIGN (0x8)
+
+/DISCARD/
+ libc.a(*)
+ libm.a(*)
+ libgcc.a(*)
+
+.ARM.attributes
+                0x00000000       0x28
+ *(.ARM.attributes)
+ .ARM.attributes
+                0x00000000       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crti.o
+ .ARM.attributes
+                0x0000001e       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtbegin.o
+ .ARM.attributes
+                0x0000004a       0x2a /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .ARM.attributes
+                0x00000074       0x22 CMakeFiles/f4hwn.fusion.dir/Core/startup_py32f071xx.s.obj
+ .ARM.attributes
+                0x00000096       0x1c CMakeFiles/f4hwn.fusion.dir/App/compact_div.S.obj
+ .ARM.attributes
+                0x000000b2       0x2c CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+ .ARM.attributes
+                0x000000de       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+ .ARM.attributes
+                0x000000fc       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+ .ARM.attributes
+                0x0000011a       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+ .ARM.attributes
+                0x00000138       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+ .ARM.attributes
+                0x00000156       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+ .ARM.attributes
+                0x00000174       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+ .ARM.attributes
+                0x00000192       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+ .ARM.attributes
+                0x000001b0       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+ .ARM.attributes
+                0x000001dc       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+ .ARM.attributes
+                0x00000208       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+ .ARM.attributes
+                0x00000234       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+ .ARM.attributes
+                0x00000260       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+ .ARM.attributes
+                0x0000028c       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+ .ARM.attributes
+                0x000002b8       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+ .ARM.attributes
+                0x000002d4       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+ .ARM.attributes
+                0x00000300       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+ .ARM.attributes
+                0x0000032c       0x1c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
+ .ARM.attributes
+                0x00000348       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+ .ARM.attributes
+                0x00000374       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+ .ARM.attributes
+                0x000003a0       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtend.o
+ .ARM.attributes
+                0x000003cc       0x1e /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/crtn.o
+OUTPUT(f4hwn.fusion.elf elf32-littlearm)
+LOAD linker stubs
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libc.a
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libm.a
+LOAD /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a
+
+.comment        0x00000000       0x45
+ .comment       0x00000000       0x46 /tmp/ccxHTrTF.ltrans0.ltrans.o
+ .comment       0x00000000       0x45 CMakeFiles/f4hwn.fusion.dir/App/driver/mb_flash.c.obj
+                                 0x46 (size before relaxing)
+
+.debug_frame    0x00000000      0x1c8
+ .debug_frame   0x00000000       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+ .debug_frame   0x00000020       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-init.o)
+ .debug_frame   0x0000004c       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memset.o)
+ .debug_frame   0x0000006c       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcmp.o)
+ .debug_frame   0x00000098       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memmove.o)
+ .debug_frame   0x000000c0       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcat.o)
+ .debug_frame   0x000000e8       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strchr.o)
+ .debug_frame   0x00000108       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+ .debug_frame   0x00000128       0x20 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcpy.o)
+ .debug_frame   0x00000148       0x28 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-memcpy-stub.o)
+ .debug_frame   0x00000170       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncmp.o)
+ .debug_frame   0x0000019c       0x2c /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strncpy.o)
+
+.debug_line_str
+                0x00000000      0x1b2
+ .debug_line_str
+                0x00000000      0x1b2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_udivsi3.o)
+                                 0xc2 (size before relaxing)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_dvmd_tls.o)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_sqi.o)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uqi.o)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_shi.o)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_thumb1_case_uhi.o)
+ .debug_line_str
+                0x000001b2       0xc2 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/thumb/v6-m/nofp/libgcc.a(_clzsi2.o)
+ .debug_line_str
+                0x000001b2       0xdd /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strcmp.o)
+ .debug_line_str
+                0x000001b2       0xe0 /opt/toolchain/bin/../lib/gcc/arm-none-eabi/13.3.1/../../../../arm-none-eabi/lib/thumb/v6-m/nofp/libg_nano.a(libc_a-strlen.o)
