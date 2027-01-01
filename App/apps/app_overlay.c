@@ -326,7 +326,7 @@ static bool k1r_spectrum_push(const uint8_t *ctx, const uint8_t *s)
     f[35] = s[K1R_SP_CORR];
     f[36] = (uint8_t)count;
     for (uint32_t i = 0; i < count; i++)
-        f[37 + i] = h[i] > 0x1FFu ? 0xFFu : (uint8_t)(h[i] >> 1);
+        f[37 + i] = h[i] > 0x1FFu ? 0xFFu : (uint8_t)(h[i] >= 0x1FEu ? 0xFEu : h[i] >> 1);
     f[37 + count] = 0x0A;
     K5VIEWER_SendBlock(f, (uint8_t)(38u + count));
     return true;
@@ -2917,8 +2917,10 @@ static uint8_t app_launch(uint8_t slot)
     entry(&app_api);
     app_state.app_running = false;
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
-    if (!app_state.silent_service)
+    if (!app_state.silent_service) {
         KEYBOARD_RemotePttContext(false);
+        KEYBOARD_DropSerialKey();
+    }
 #endif
 
     /* A capture the app left open must not keep PA4 and the DAC. */

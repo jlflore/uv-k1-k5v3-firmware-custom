@@ -187,11 +187,13 @@ void cdc_acm_init(cdc_acm_rx_buf_t rx_buf)
 }
 
 volatile uint8_t dtr_enable = 0;
+static uint8_t tx_late;      /* envois abandonnés d'affilée (r41) */
 
 void usbd_cdc_acm_set_dtr(uint8_t intf, bool dtr)
 {
     if (dtr) {
         dtr_enable = 1;
+        tx_late = 0;
     } else {
         dtr_enable = 0;
     }
@@ -206,9 +208,14 @@ void cdc_acm_data_send_with_dtr(const uint8_t *buf, uint32_t size)
         uint32_t timeout = 100000;
         while (ep_tx_busy_flag && --timeout)
             ;
-        if (!timeout) {
-            ep_tx_busy_flag = false;
-            dtr_enable = 0;  // Consider USB disconnected
+        if (timeout) {
+            tx_late = 0;
+        } else {
+            /* r41 : l'envoi est annulé avant de rendre le tampon, qui est sur la pile. Un hôte lent n'est plus
+             * pris pour un départ au premier retard : 8 envois manqués d'affilée. */
+            cdc_acm_cancel_send();
+            if (++tx_late >= 8)
+                dtr_enable = 0;
         }
     }
 }

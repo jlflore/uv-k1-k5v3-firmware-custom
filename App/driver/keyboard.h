@@ -88,6 +88,8 @@ bool KEYBOARD_RemoteTxExpired(void);
 bool KEYBOARD_RemoteTxReleased(void);
 // K1 Remote — commandes directes (AA 55 08 len data… chk) en attente d'exécution
 bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len);
+bool KEYBOARD_InjectSpectrumKey(uint8_t key);   // appui court, demandé par l'op 0x0B
+void KEYBOARD_DropSerialKey(void);
 // K1 Remote — vrai juste après une touche envoyée par le téléphone : bip coupé
 bool KEYBOARD_SerialQuiet(void);
 #endif

@@ -1946,7 +1946,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "40"
+#define K1R_REVISION "41"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2500,6 +2500,10 @@ void K1R_OverlayPoll(bool spectrum, const uint8_t *ctx)
         case 0x0B:                       // spectre en données : 0B 1 (à renouveler avant 5 s), 0B 0 (r39)
             if (spectrum && ctx != NULL) {
                 extern uint32_t gK1R_SpectrumUntil;
+                if (n > 2 && c[1] == 2) {        // 0B 2 touche (r41) : touche pour le spectre, et pour lui seul
+                    r[1] = KEYBOARD_InjectSpectrumKey(c[2]) ? 0 : 2;
+                    break;
+                }
                 gK1R_SpectrumUntil = (n > 1 && c[1]) ? SCHEDULER_GetTick10ms() + 500u : 0;
                 if (!gK1R_SpectrumUntil) K5VIEWER_ForceFullFrame();
                 r[1] = 0;
@@ -2574,8 +2578,9 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
     if (n >= 3 && c[1] < sizeof(rec)) {
         if (c[1] + n - 2u > sizeof(rec)) r[1] = 1;
         else memcpy(&rec[c[1]], &c[2], n - 2u);
-    } else if (n == 4 && c[1] == 0x81) {
-        if (!IS_MR_CHANNEL(ch)) r[1] = 2;
+    } else if (n >= 4 && c[1] == 0x81) {
+        if (n == 5 && c[4] != K1R_Bank()) r[1] = 8;       // 0F 81 ch16 banque (r41)
+        else if (!IS_MR_CHANNEL(ch)) r[1] = 2;
         else {
             r[3] = c[2]; r[4] = c[3];
             K1R_PutChannel(ch, &r[5], false);         // les 6 derniers octets du nom, inutilisés, sont recouverts
@@ -2613,6 +2618,10 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
                 K1R_PutChannel(ch, old, true);
                 PY25Q16_WriteBuffer(0x8000u + ch * 2u, oldAtt, 2, false);
                 MR_InvalidateChannelAttributesCache();
+                K1R_PutChannel(ch, chk, false);
+                PY25Q16_ReadBuffer(0x8000u + ch * 2u, w, 2);
+                if (memcmp(chk, old, sizeof(old)) != 0 || memcmp(w, oldAtt, 2) != 0)
+                    r[1] = 10;                        // remise impossible : contenu du canal incertain (r41)
             }
             else if (gEeprom.ScreenChannel[0] == ch || gEeprom.ScreenChannel[1] == ch ||
                      gEeprom.SCANLIST_PRIORITY_CH[0] == ch || gEeprom.SCANLIST_PRIORITY_CH[1] == ch)
@@ -2825,6 +2834,8 @@ static void K1R_RunCommand(void)
         }
         case 0x02: {
             if (n < 5) { status = 1; break; }
+            // r41 : 02 f32 ligne -> refusé (8) si ce n'est plus la ligne active
+            if (n == 6 && c[5] != gEeprom.TX_VFO) { status = 8; break; }
             if (!IS_FREQ_CHANNEL(gTxVfo->CHANNEL_SAVE)) { status = 3; break; }   // ligne en mode canal
             uint32_t f = (uint32_t)c[1] | ((uint32_t)c[2] << 8) | ((uint32_t)c[3] << 16) | ((uint32_t)c[4] << 24);
             if (!K1R_FreqOk(f)) { status = 4; break; }
@@ -2916,7 +2927,7 @@ static void K1R_RunCommand(void)
         case 0x05: {
             // Diagnostic : état d'émission vu par la radio
             const uint32_t f = gTxVfo->pTX->Frequency;
-            uint8_t d[31] = { 0x05, 0,
+            uint8_t d[32] = { 0x05, 0,
                 (uint8_t)VfoState[0], (uint8_t)VfoState[1], gSetting_F_LOCK, gTxVfo->TX_LOCK,
                 (uint8_t)gSerialConfigCountDown_500ms,
 #ifdef ENABLE_TX1750
@@ -2933,7 +2944,8 @@ static void K1R_RunCommand(void)
                 gEeprom.DTMF_SIDE_TONE, (uint8_t)gTxVfo->DTMF_PTT_ID_TX_MODE,
                 !GPIO_IsInputPinSet(GPIO_PIN_PTT), gRemotePttActive, gPttIsPressed,
                 (uint8_t)gTxTimerCountdown_500ms,
-                (uint8_t)gK1R_LastCmdId, (uint8_t)(gK1R_LastCmdId >> 8), gK1R_LastCmdPort };
+                (uint8_t)gK1R_LastCmdId, (uint8_t)(gK1R_LastCmdId >> 8), gK1R_LastCmdPort,
+                (uint8_t)BK4819_ReadRegister(BK4819_REG_30) };     // r41 : bit 1 émission, bit 0 réception
             K5VIEWER_SendReply(d, sizeof(d));
             return;
         }
