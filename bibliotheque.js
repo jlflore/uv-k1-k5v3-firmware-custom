@@ -1,0 +1,72 @@
+// Produit depuis ChannelLibrary.kt de l'appli Android (outils/DumpLib.kt) : mêmes listes, mêmes sources. Ne pas modifier à la main.
+const BIB = [{"title":"Aviation · Lyon","source":"AIP France (SIA), fiche LFLL du 19 mars 2026 et LFLY","warn":"Écoute seule : la radio n'émet jamais en AM.","ch":[
+ {"name":"ATIS StEx","hz":126175000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Tour StEx","hz":120450000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Sol StEx","hz":121825000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Prevol SE","hz":121650000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"SIV Lyon","hz":135200000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"ATIS Bron","hz":128125000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Tour Bron","hz":118100000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Aviation · Genève","source":"Bases aéronautiques publiques (metarcentral, airport-lookup), relevé du 23/11/2026 ; à vérifier sur l'AIP suisse (skyguide)","warn":"Écoute seule : la radio n'émet jamais en AM. Les fréquences d'un aéroport changent parfois : vérifiez-les avant de compter dessus.","ch":[
+ {"name":"ATIS GVA","hz":135575000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Tour GVA","hz":118700000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Sol GVA","hz":121675000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Approche","hz":120300000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Depart GVA","hz":119525000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Arrivee","hz":136250000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Detresse","hz":121500000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Aviation · Zermatt et Alpes suisses","source":"Air Zermatt (consignes d'approche de l'héliport, 1er contact « Heli 1 ou VHF 130.005 ») ; OFAC, fréquence de montagne suisse 130,355 (juin 2026)","warn":"Écoute seule. La fréquence de montagne est celle où les pilotes s'annoncent autour des places d'atterrissage en montagne : utile pour entendre arriver un hélicoptère.","ch":[
+ {"name":"Zermatt H","hz":130000000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"Mont. CH","hz":130350000,"mode":1,"narrow":false,"step":6,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Fluvial · Saône (Lyon, Rochetaillée)","source":"Guides de navigation (bateaux.com) et guide VNF cité par ChatGPT ; à confirmer sur place","warn":"Écoute seulement : l'émission sur ces voies est réservée aux bateaux équipés et autorisés. Ces canaux sont marqués « écoute seule » : le firmware Fusion PTT r25 ou plus y refuse toute émission. Avec un firmware plus ancien, ce verrou est ignoré et la radio pourrait émettre.","ch":[
+ {"name":"VHF10","hz":156500000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"VHF18 Lyon","hz":156900000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"VHF20","hz":157000000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"VHF22 Roch","hz":157100000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Secours montagne · Canal E (Alpes FR-IT-CH)","source":"Canal E 161,300 MHz : Haute-Savoie, Valais, Vallée d'Aoste (CAF Annecy, Région Vallée d'Aoste) ; Suisse, réseau de la Rega (OFCOM). Sous-canal 123 Hz pour la France et l'Italie.","warn":"DÉTRESSE UNIQUEMENT. Le 112 reste le premier réflexe. Le canal E ne couvre que certains massifs, et rien ne garantit qu'il soit écouté à l'endroit où vous êtes. Restez à l'écoute après l'appel. L'émission n'est pas bloquée : en détresse, il faut pouvoir appeler.","ch":[
+ {"name":"Canal E","hz":161300000,"mode":0,"narrow":false,"step":4,"power":7,"rxOnly":false,"rx":null,"tx":"123,0 Hz"}]},
+{"title":"Montagne · réseaux bénévoles PMR446","source":"Rete Radio Montana (Italie) : « canale 8-16 » = PMR 8 + CTCSS 16 ; « Canal 7-7 » (initiative née aux Canaries, relayée en France) = PMR 7 + CTCSS 7. Codes CTCSS numérotés selon la table PMR habituelle (7 = 85,4 Hz, 16 = 114,8 Hz).","warn":"Ce ne sont PAS des canaux de secours officiels : seulement d'autres randonneurs, s'ils écoutent. Le 112 reste le premier réflexe. Dans les Pyrénées, aucun canal radio public de secours n'a été trouvé : 112 ou PGHM.","ch":[
+ {"name":"RRM 8-16","hz":446093750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":"114,8 Hz","tx":"114,8 Hz"},
+ {"name":"Canal 7-7","hz":446081250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":"85,4 Hz","tx":"85,4 Hz"}]},
+{"title":"Mer · France (VHF marine)","source":"Canaux et usages : ANFR (manuel CRR maritime : voie 79 = 156,975 / 161,575 MHz) et CROSS Gris-Nez ; bulletins météo des CROSS sur 79, 80 et 63 (voie de réception des stations côtières). Relevé du 24/11/2026.","warn":"Écoute seule, SAUF le canal 16 (détresse, sécurité, appel), où l'émission reste possible : en détresse, il faut pouvoir appeler. Le permis plaisance couvre l'opérateur, mais l'UV-K1 n'est pas une VHF marine certifiée : pour le trafic courant, une VHF marine reste nécessaire. À terre ou en mer, le 196 (CROSS) et le 112 restent les premiers réflexes.","ch":[
+ {"name":"C16 Detres","hz":156800000,"mode":0,"narrow":false,"step":5,"power":7,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"C09 Port","hz":156450000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C06 Nav","hz":156300000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C08 Nav","hz":156400000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C72 Nav","hz":156625000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C77 Nav","hz":156875000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C10 Semaph","hz":156500000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C12 Portu","hz":156600000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C14 Portu","hz":156700000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C67 CROSS","hz":156375000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C79 Meteo","hz":161575000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C80 Meteo","hz":161625000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"C63 Meteo","hz":160775000,"mode":0,"narrow":false,"step":5,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Relais · Lyon et Val de Saône","source":"RepeaterBook (liste France) et ADRA01 (fiche F1ZFH : entrée 145,0875, sortie 145,6875), relevé du 24/11/2026. Listes publiques parfois anciennes : un relais peut avoir changé ou s'être tu.","warn":"Écoute seule. Relais FM analogiques seulement (le K1 ne fait ni DMR, ni D-STAR, ni C4FM).","ch":[
+ {"name":"F1ZFG Lyon","hz":145600000,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"F1ZFH Yzer","hz":145687500,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"F5ZXY Lyon","hz":145412500,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"F5ZTI Lyon","hz":431625000,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Relais · Mont-Blanc et Arve","source":"REF 74 (F1ZJV pointe des Brasses, sortie 145,7875, analogique, CTCSS 74,4 Hz), relevé du 24/11/2026. Aucun relais FM analogique public trouvé dans la vallée de Chamonix elle-même.","warn":"Écoute seule. F1ZJV : usage libre mais prioritaire ADRASEC (secourisme radioamateur).","ch":[
+ {"name":"F1ZJV Bras","hz":145787500,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"Relais · Haut-Jura et Pays de Gex","source":"RepeaterBook (F1ZJD Nurieux 145,6375 ; F1ZOH Crozet 430,225 ; F5ZBP Mont Poupet 145,775), Radio-club du CERN (F1ZOH), ADRA01 (F5ZBP : entrée 145,175, sortie 145,775), relevé du 24/11/2026. Aucun relais FM analogique trouvé à Saint-Claude même.","warn":"Écoute seule. Mont Poupet est à environ 80 km de Saint-Claude : réception selon le relief.","ch":[
+ {"name":"F1ZJD Nuri","hz":145637500,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"F1ZOH Croz","hz":430225000,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null},
+ {"name":"F5ZBP Poup","hz":145775000,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":true,"rx":null,"tx":null}]},
+{"title":"PMR446 · 16 canaux","source":"Plan de fréquences PMR446 (446,00625 à 446,19375 MHz, pas de 12,5 kHz)","warn":"L'autorisation PMR446 vise des postes conformes à antenne intégrée : vérifiez l'usage de vos radios auprès de l'Arcep.","ch":[
+ {"name":"PMR 01","hz":446006250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 02","hz":446018750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 03","hz":446031250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 04","hz":446043750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 05","hz":446056250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 06","hz":446068750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 07","hz":446081250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 08","hz":446093750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 09","hz":446106250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 10","hz":446118750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 11","hz":446131250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 12","hz":446143750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 13","hz":446156250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 14","hz":446168750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 15","hz":446181250,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null},
+ {"name":"PMR 16","hz":446193750,"mode":0,"narrow":true,"step":4,"power":1,"rxOnly":false,"rx":null,"tx":null}]}];
