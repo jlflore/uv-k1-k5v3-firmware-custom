@@ -2657,7 +2657,7 @@ class MainActivity : Activity() {
                 contentDescription = "Préférences"; setOnClickListener { startActivity(Intent(this@MainActivity, PreferencesActivity::class.java)) }
             }, LinearLayout.LayoutParams(dp(44), dp(44)))
         }
-        val h = HomeScreen(k, head, if (prefs.remotePtt) pttRow(if (k.wide) 20f else 17f) else null, object : HomeScreen.Actions {
+        val h = HomeScreen(k, head, if (prefs.remotePtt) pttRow(if (k.wide && k.hDp >= 500) 20f else if (k.wDp < 350) 15f else 17f) else null, object : HomeScreen.Actions {
             override fun pickLine(line: Int) = chooseLine(line) {}
             override fun openSetting(line: Int, radio: String) = chooseLine(line) {
                 val s = RadioMenu.settings(Board.model).firstOrNull { it.radio == radio }

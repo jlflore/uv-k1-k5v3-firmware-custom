@@ -297,7 +297,7 @@ class RadioMenuActivity : Activity() {
         }
         col.addView(top)
 
-        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(k.dp(12), k.dp(6), k.dp(12), k.dp(20)) }
+        val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(k.dp(12), k.dp(6), k.dp(12), k.dp(20)); isFocusableInTouchMode = true }
         problem?.let { body.addView(info(it, "Relire") { load() }, k.lp(top = 4)) }
         if (loading) body.addView(info("Lecture des réglages dans la radio…", null) {}, k.lp(top = 4))
         when {

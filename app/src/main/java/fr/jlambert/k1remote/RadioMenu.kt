@@ -117,7 +117,7 @@ object RadioMenu {
         Section("tx", "Émission", "Puissance, micro, PTT, VOX", "antenna", listOf(
             Setting(2, "Puissance", "Power", "La plus faible qui passe : la batterie dure plus longtemps et vous êtes moins repérable.", line = true) { m ->
                 Kind.Choice(listOf(0 to "Selon SetPwr") + powers(m).mapIndexed { i, w -> i + 1 to w }) },
-            Setting(55, "Puissance « SetPwr »", "SetPwr", "Utilisée par les lignes réglées sur « Selon SetPwr ».") { m -> Kind.Choice(powers(m).mapIndexed { i, w -> i to w }) },
+            Setting(55, "Puissance « SetPwr »", "SetPwr", "Utilisée par les lignes réglées sur « Selon SetPwr ».") { m -> Kind.Choice(powers(m).mapIndexed { i, w -> i to w }) },
             Setting(29, "Durée maximale d'émission", "TxTOut", "Coupe l'émission si le PTT reste coincé.", kindOf = of(Kind.Choice((5..179).map { it to duration(it * 5 + 5) }))),
             Setting(57, "Alerte avant la coupure", "SetTOT", "Prévient quand la durée maximale approche.", kindOf = of(signalModes)),
             Setting(58, "Alerte de fin d'émission", "SetEOT", "Prévient quand votre émission s'arrête.", kindOf = of(signalModes)),
@@ -126,7 +126,7 @@ object RadioMenu {
             Setting(51, "Émission à la voix", "VOX", "La radio émet dès que vous parlez. 1 est le moins sensible.", kindOf = of(Kind.Choice(listOf(0 to "Non") + (1..10).map { it to it.toString() }))),
             Setting(56, "Mode du PTT", "SetPTT", "Une pression : on appuie pour émettre, on rappuie pour arrêter.", kindOf = of(list("Maintenir", "Une pression"))),
             Setting(41, "Bip de fin d'émission", "Roger", "Signale la fin de votre message. À éviter si vous voulez rester discret.", kindOf = of(list("Aucun", "Roger", "MDC"))),
-            Setting(42, "Couper le bruit de fin", "STE", "Supprime le « pschitt » à la fin des émissions.", kindOf = of(Kind.Switch)),
+            Setting(42, "Couper le bruit de fin", "STE", "Supprime le « pschitt » à la fin des émissions.", kindOf = of(Kind.Switch)),
             Setting(43, "Bruit de fin par un relais", "RP STE", "Même chose à travers un relais, avec un délai.", kindOf = of(Kind.Choice(listOf(0 to "Non") + (1..10).map { it to "${it * 100} ms" }))))),
         Section("rx", "Réception et son", "Squelch, double veille, volume, bips", "speaker", listOf(
             Setting(54, "Squelch", "Sql", "0 laisse tout passer. Plus haut, il faut un signal plus fort.", kindOf = of(Kind.Range(0, 9))),
@@ -139,7 +139,7 @@ object RadioMenu {
         Section("screen", "Écran", "Éclairage, police, affichage", "screen", listOf(
             Setting(36, "Durée de l'éclairage", "BLTime", "Temps avant que l'écran de la radio s'éteigne. Plus court, la batterie dure plus longtemps.", kindOf = of(Kind.Choice(listOf(0 to "Éteint") + (1..60).map { it to duration(it * 5) } + (61 to "Toujours")))),
             Setting(38, "Luminosité", "BLMax", "Écran allumé.", kindOf = of(Kind.Range(1, 10))),
-            Setting(37, "Luminosité au repos", "BLMin", "Écran « éteint ». 0 le rend noir.", kindOf = of(Kind.Range(0, 9))),
+            Setting(37, "Luminosité au repos", "BLMin", "Écran « éteint ». 0 le rend noir.", kindOf = of(Kind.Range(0, 9))),
             Setting(39, "Éclairage aux appels", "BLTxRx", "L'écran s'allume quand la radio émet ou reçoit.", kindOf = of(txRx)),
             Setting(59, "Contraste", "SetCtr", "", kindOf = of(Kind.Range(1, 15))),
             Setting(60, "Écran inversé", "SetInv", "", kindOf = of(Kind.Switch)),
@@ -183,13 +183,13 @@ object RadioMenu {
             Setting(0x85, "Heure d'été du GPS", "GpsDST", "Ajoute une heure.", only = K10, kindOf = of(Kind.Switch)),
             Setting(83, "Type de batterie", "BatTyp", "Sert à calculer le pourcentage affiché.", only = K1, kindOf = of(list("1600 mAh K5", "2200 mAh K5", "3500 mAh K5", "1400 mAh K1", "2500 mAh K1"))))),
         Section("safe", "Réglages protégés", "Bandes d'émission, étalonnage, remise à zéro", "shield", listOf(
-            Setting(13, "Respecter le plan de bandes", "TXLock", "Pour le canal ou la ligne active.", line = true, warning = "Sur « Non », ce canal peut émettre en dehors des bandes choisies par F Lock. $PROTECT_TX", kindOf = of(Kind.Switch)),
+            Setting(13, "Respecter le plan de bandes", "TXLock", "Pour le canal ou la ligne active.", line = true, warning = "Sur « Non », ce canal peut émettre en dehors des bandes choisies par F Lock. $PROTECT_TX", kindOf = of(Kind.Switch)),
             Setting(80, "Bandes d'émission", "F Lock", "Fréquences sur lesquelles la radio accepte d'émettre.", warning = "Change les fréquences où la radio peut émettre. $PROTECT_TX", kindOf = of(list(
                 "Par défaut (137-174, 400-470)", "FCC amateur (144-148, 420-450)", "CA amateur (144-148, 430-450)", "CE amateur (144-146, 430-440)", "GB amateur (144-148, 430-440)",
                 "137-174 et 400-430", "137-174 et 400-438", "PMR 446", "GMRS, FRS, MURS", "Tout bloquer", "Tout débloquer"))),
             Setting(81, "Réception 350-400 MHz", "350 En", "", warning = "Ouvre ou ferme cette bande.", kindOf = of(Kind.Switch)),
             Setting(82, "Étalonnage de la batterie", "BatCal", "Se règle avec un voltmètre.", warning = "Une mauvaise valeur fausse le niveau de batterie affiché.", kindOf = of(Kind.Range(1500, 3500))),
-            Setting(85, "Remise à zéro", "Reset", "", warning = "Efface tous vos canaux. « Tout » efface aussi vos réglages. L'étalonnage radio d'usine n'est pas touché. La radio redémarre.",
+            Setting(85, "Remise à zéro", "Reset", "", warning = "Efface tous vos canaux. « Tout » efface aussi vos réglages. L'étalonnage radio d'usine n'est pas touché. La radio redémarre.",
                 kindOf = of(list("Les canaux", "Tout"))))))
 
     val ALL: List<Setting> = SECTIONS.flatMap { it.settings }
