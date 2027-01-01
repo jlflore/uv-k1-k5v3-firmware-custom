@@ -68,6 +68,9 @@ static volatile uint8_t  gSerialQuiet10ms = 0;
 static uint8_t           gCmdBuf[9];
 static volatile uint8_t  gCmdLen = 0;        // > 0 : commande prête
 
+// Origine de la dernière touche vue, appui ou relâchement : sans durée, une lecture du clavier en retard ne la perd pas (r42)
+static bool gLastKeySerial = false;
+bool KEYBOARD_LastKeyFromPhone(void) { return gLastKeySerial; }
 bool KEYBOARD_SerialQuiet(void) { return gSerialQuiet10ms > 0 || gKeyFromSerial != KEY_INVALID; }
 
 bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len)
@@ -447,6 +450,7 @@ KEY_Code_t KEYBOARD_Poll(void)
     // which triggers the release path in app.c naturally.
     if (gKeyFromSerial != KEY_INVALID) {
         KEY_Code_t injected  = gKeyFromSerial;
+        gLastKeySerial       = true;
         uint8_t    threshold = gSerialKeyLong ? SERIAL_KEY_LONG_POLLS : SERIAL_KEY_SHORT_POLLS;
         if (++gSerialKeyHoldCount >= threshold) {
             gKeyFromSerial      = KEY_INVALID;
@@ -457,7 +461,10 @@ KEY_Code_t KEYBOARD_Poll(void)
     }
 #endif
 
-    return KEYBOARD_PollHardware();
+    const KEY_Code_t key = KEYBOARD_PollHardware();
+    if (key != KEY_INVALID)
+        gLastKeySerial = false;
+    return key;
 }
 
 // Clavier physique seul (K1 Remote : la sortie de secours du furtif profond ne doit
@@ -548,6 +555,9 @@ KEY_Code_t KEYBOARD_GetKey(void)
     if (btn == KEY_INVALID && GPIO_IsPttPressed())
     {
         btn = KEY_PTT;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+        gLastKeySerial = false;
+#endif
     }
     return btn;
 }
