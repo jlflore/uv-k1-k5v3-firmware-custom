@@ -7,26 +7,49 @@ const A = { link: null, port: null, real: false, gen: 0, model: 0, modelName: MO
   notice: null, undo: null, chans: null, read: 0, filter: 'all', cq: '', pending: false, pickLine: null, ptt: null, frame: null, frameAt: 0, chosen: null, calls: [], rlog: null, txOk: false, dialog: null, waiting: '', theme: mem.get('theme', 'ciel'), tiles: mem.get('tiles', false), byNum: mem.get('byNum', false) };
 const painted = {}; let held = false;
 function paint(id, html) { if (painted[id] === html || (held && id !== 'foot')) return; painted[id] = html; $(id).innerHTML = html; }
-const numOf = s => s.num[A.model], title = s => numOf(s) + ' · ' + s.name;
+/** Numéro affiché par la radio : BlueTh (0.95.044) décale les menus cachés qui le suivent sur le K10. */
+const numOf = s => s.num[A.model] + (A.model === 0 && Rev.now >= 44 && s.num[0] >= 88 && s.p !== 137 ? 1 : 0), title = s => numOf(s) + ' · ' + s.name;
 /** Liaison par le Bluetooth de la radio : réglages simples seulement. */
 const lite = () => !!(A.real && A.port && A.port.lite);
-const ask = (d, t) => A.link ? A.link.request(d, lite() ? Math.max(t || 0, 1800) : t) : Promise.resolve(null);
+/** Arrêt volontaire d'une opération : plus rien ne part vers la radio. */
+class Stop extends Error {}
+const isWrite = d => [1, 2, 3, 7, 0x0D, 0x10].includes(d[0]) || d[0] === 0x0F && d[1] !== 0x81 || d[0] === 0x0C && d.length === 5;
+/** Toute écriture passe par ici : refusée si le poste n'est pas reconnu, ou si la radio a changé depuis le début de l'opération. */
+function ask(d, t) {
+  if (isWrite(d)) { if (A.locked) return Promise.reject(new Stop(A.locked)); if (d[0] !== 0x0C && (!A.op || A.op.gen !== A.gen)) return Promise.reject(new Stop('la radio reliée a changé, rien de plus n’est écrit')); }
+  return A.link ? A.link.request(d, lite() ? Math.max(t || 0, 1800) : t) : Promise.resolve(null);
+}
+/** Une seule opération d'écriture à la fois, attachée à la radio de son début. Rend faux si elle n'a pas pu se faire. */
+async function op(fn) {
+  if (A.op) { say('Un envoi est déjà en cours'); return false; } if (A.locked) { say(A.locked); return false; }
+  if (!A.link || !A.snap && !A.frame) { say('Radio non connectée'); return false; } if (A.ptt) { say('Impossible pendant une émission'); return false; }
+  const o = A.op = { gen: A.gen }; A.pending = true; render();
+  try { return await fn(o); }
+  catch (e) { const moved = o.gen !== A.gen; if (!(e instanceof Stop) && !moved) console.error(e); A.undo = null; say('Interrompu : ' + (e instanceof Stop ? e.message : moved ? 'la radio reliée a changé' : 'erreur de la page, ' + e.message)); return false; }
+  finally { A.op = null; A.pending = false; if (A.stale && o.gen === A.gen) readChannels(true); render(); }
+}
+const freshStatus = async () => { const s = decodeStatus(await ask(Proto.STATUS)); if (s) onStatus(s); return s; };
+const shownOn = (s, i) => !!s && s.lines.some(l => l && l.kind === 0 && l.number === i + 1);
+/** « Annuler » d'une action qui ne touche que la page, pas la radio. */
+const local = f => Object.assign(f, { local: true });
 const notHere = what => { if (!lite()) return false; say(`${what} : par le câble ou le boîtier. Le Bluetooth de la radio ne fait que les réglages simples.`); return true; };
 const bank = () => A.snap ? A.snap.bank : 0;
 
 // ------------------------------------------------------------------ liaison
 async function connect(port, real) {
-  const gen = ++A.gen; if (A.port && A.port !== port) { if (A.real) A.port.close(); else A.port.onData = null; }
-  Object.assign(A, { port, real, link: new Link(port, (d, b) => window.trace && trace(d, b)), snap: null, seen: 0, names: {}, values: {}, chans: null, read: 0, frame: null, problem: null, rev: 0, txOk: !real, rlog: null, waiting: 'Recherche de la radio…' });
+  const gen = ++A.gen; if (A.ptt) pttStop(); A.then = A.dialog = null; if (A.undo && !A.undo.local) { A.undo = null; A.notice = null; } if (A.port && A.port !== port) { if (A.real) A.port.close(); else A.port.onData = null; }
+  Object.assign(A, { port, real, link: new Link(port, (d, b) => window.trace && trace(d, b)), snap: null, seen: 0, names: {}, values: {}, chans: null, read: 0, frame: null, problem: null, rev: 0, txOk: !real, rlog: null, up: null, stale: false, draft: null, agreed: null, unsure: false, heard: null, call: null, spec: null, locked: 'Radio pas encore reconnue', waiting: 'Recherche de la radio…' });
   if (!['home', 'menu'].includes(A.page)) go('home');
   port.onLost = why => { if (gen === A.gen) { A.link = null; A.snap = null; A.waiting = why; say(why); render(); } };
-  A.link.onPush = onSpectrum; A.link.onScreen = () => window.drawSet && drawSet(); render(); if (window.bench) bench();
+  // La radio disparaît derrière une liaison qui tient (boîtier) : tout s'arrête, et son retour repart de zéro.
+  port.onRadio = on => { if (A.port !== port) return; if (on) return void connect(port, real); pttCut('Radio débranchée'); if (A.spec) A.spec = null; A.gen++; A.link = null; A.snap = null; A.frame = null; A.locked = 'Radio débranchée'; A.waiting = 'Radio débranchée'; if (!real) A.waiting = 'Radio simulée débranchée'; render(); };
+  A.link.onPush = onSpectrum; A.link.onCode = onCaller; A.link.onScreen = () => window.drawSet && drawSet(); render(); if (window.bench) bench();
   while (gen === A.gen && A.link) {
     const r = await ask([4], 800);
     if (gen !== A.gen) return;
-    if (r && r[1] === 0 && r[2] === 75) {
-      const id = r[6]; A.model = id === 2 ? 0 : 1; A.modelName = ['UV-K1', 'UV-K5 V3', 'UV-K10 Pro'][id] || 'Modèle inconnu'; A.fw = String.fromCharCode(...r.slice(7)); A.rev = +(A.fw.match(/r(\d+)/) || [0, 0])[1]; A.waiting = '';
-      if (id > 2) A.problem = 'Cette page ne connaît pas ce modèle : rien ne sera écrit.'; else if (A.rev < 41) A.problem = 'Il faut le firmware 0.95.043 ou plus dans la radio (trouvé : ' + (A.fw || 'ancien') + ').';
+    if (r && r[1] === 0 && r[2] === 75 && r[3] === 49 && r[4] === 82 && r.length > 9) {
+      const id = r[6]; A.model = id === 2 ? 0 : 1; A.modelName = ['UV-K1', 'UV-K5 V3', 'UV-K10 Pro'][id] || 'Modèle inconnu'; A.fw = String.fromCharCode(...r.slice(7)); A.rev = +(A.fw.match(/r(\d+)/) || [0, 0])[1]; Rev.now = A.rev; A.waiting = '';
+      A.locked = A.problem = id > 2 ? 'Cette page ne connaît pas ce modèle : rien ne sera écrit et l’émission est bloquée.' : r[5] < 7 || A.rev < 43 ? 'Il faut le firmware 0.95.043 ou plus dans la radio (trouvé : ' + (A.fw || 'ancien') + '). Rien ne sera écrit.' : null;
       break;
     }
     if (r && r[1] === 4) { const s = decodeStatus(await ask(Proto.STATUS, 800)); if (gen !== A.gen) return; if (s && s.spectrum) { A.waiting = 'Fermeture du spectre resté ouvert sur la radio…'; render(); if (await closeSpectrum()) { await wait(300); continue; } } }
@@ -43,6 +66,7 @@ async function connect(port, real) {
   }
 }
 function onStatus(s) {
+  if (A.ptt && A.ptt.hz && s.fn === 1) { const l = s.lines[s.sel]; if (s.sel !== A.ptt.sel || !l || l.hz !== A.ptt.hz) pttCut('La ligne a changé sur la radio : émission coupée'); }
   const old = A.snap; A.snap = s; A.seen = performance.now(); A.waiting = ''; noteCall(s);
   const key = x => x && JSON.stringify(targetOf(x));
   if (key(s) !== key(old)) { A.values = Object.fromEntries(Object.entries(A.values).filter(([p]) => !byPos(+p).line)); if (A.page.startsWith('sec:') || A.page === 'menu') load(); }
@@ -53,13 +77,13 @@ function onStatus(s) {
 }
 function noteCall(s) {
   const now = s.fn === 1 ? 'tx' + s.sel : s.fn === 2 && s.src < 2 ? 'rx' + s.src : null, c = A.call;
-  if (c && c.id !== now) { c.end = Date.now(); A.calls.unshift(c); A.calls.length = Math.min(A.calls.length, 100); A.call = null; }
+  if (c && c.id !== now) { c.end = Date.now(); A.calls.unshift(c); A.calls.length = Math.min(A.calls.length, 100); A.call = null; if (A.heard) A.heard.live = false; }
   if (now && !A.call) { const i = +now[2], l = s.lines[i]; if (l) A.call = { id: now, at: Date.now(), tx: now[0] === 't', hz: l.hz, where: lineText(i).title, dbm: null }; }
   if (A.call && s.dbm !== null && !A.call.tx) A.call.dbm = Math.max(A.call.dbm ?? -999, s.dbm);
 }
 function say(text, undo) { A.notice = text; A.undo = undo || null; clearTimeout(A.nt); if (text) A.nt = setTimeout(() => say(null), undo ? 12000 : 6000); render(); }
-function go(p, open = 0) { if (A.page === 'spectrum' && p !== 'spectrum') leaveSpectrum(); A.page = p; A.open = open; A.query = ''; held = false; for (const k in painted) delete painted[k]; render(); $('view').scrollTop = 0;
-  if (p.startsWith('sec:') || p === 'menu' || p === 'configs') load(); if (p === 'channels' || p.startsWith('lib:')) readChannels(); if (p.startsWith('lib:')) A.libOff = []; if (p === 'screen' && A.real) ask([4], 800); /* la radio renvoie tout son écran */ if (open) { const e = document.querySelector(`[data-pos="${open}"]`); if (e) e.scrollIntoView({ block: 'start' }); } }
+let go = function (p, open = 0) { if (A.page === 'spectrum' && p !== 'spectrum') leaveSpectrum(); A.page = p; A.open = open; A.query = ''; held = false; for (const k in painted) delete painted[k]; render(); $('view').scrollTop = 0;
+  if (p.startsWith('sec:') || p === 'menu' || p === 'configs') load(); if (p === 'channels' || p.startsWith('lib:') || p === 'backups') readChannels(); if (ENTER[p.split(':')[0]]) ENTER[p.split(':')[0]](p); if (p.startsWith('lib:')) A.libOff = []; if (p === 'screen' && A.real) ask([4], 800); /* la radio renvoie tout son écran */ if (open) { const e = document.querySelector(`[data-pos="${open}"]`); if (e) e.scrollIntoView({ block: 'start' }); } }
 
 // ------------------------------------------------------------------ réglages
 let loadGen = 0;
@@ -70,28 +94,34 @@ async function load() {
   for (let i = 0; i < all.length; i += 7) { const part = all.slice(i, i + 7), v = decodeSettings(await ask([0x0A, part.length, ...part]), part); if (g !== loadGen || gen !== A.gen) return; if (v) Object.assign(A.values, v); else { A.problem = 'Lecture des réglages incomplète.'; break; } }
   A.loading = false; render();
 }
+const PAIR = { 3: 4, 4: 3, 5: 6, 6: 5 };                     // CTCSS et DCS d'un même sens : choisir l'un efface l'autre
 /** Écrit un réglage, puis le relit : il n'est annoncé enregistré que si la radio l'a vraiment. */
 async function write(s, v, t) {
-  const why = refusal(await ask(Proto.set(s.p, v, s.line ? t : null))); if (why) return why;
-  const r = decodeSettings(await ask([0x0A, 1, s.p]), [s.p]); if (!r) return 'pas relu dans la radio';
-  A.values[s.p] = r[s.p]; return r[s.p] === v ? null : 'la radio a gardé ' + labelOf(s, r[s.p], A.model);
+  if (s.line && !t) return 'ligne active inconnue';
+  const why = refusal(await ask(Proto.set(s.p, v, s.line ? t : null))), at = PAIR[s.p] ? [s.p, PAIR[s.p]] : [s.p], r = decodeSettings(await ask([0x0A, at.length, ...at]), at);
+  for (const p of at) delete A.values[p]; if (r) Object.assign(A.values, r); if (s.line && t.channel < 1024) await rereadChannel(t.channel, t.bank);
+  return why || (!r ? 'pas relu dans la radio' : r[s.p] === v ? null : 'la radio a gardé ' + labelOf(s, r[s.p], A.model));
 }
-async function choose(s, v) {
+/** Un réglage de ligne modifie aussi le canal affiché : sa fiche lue avant n'est plus bonne. */
+async function rereadChannel(i, b) { if (!A.chans || A.chBank !== b || !A.read) return; if (A.real) await wait(120); const f = await readRec(i, b); if (!f) A.stale = true; else if (Rec.empty(f)) delete A.chans[i]; else A.chans[i] = f; }
+async function readRec(i, b) { for (let k = 0; k < 3; k++) { const f = Rec.parse(await ask(Proto.readChannel(i, b), 1200), i); if (f) return f; await wait(150); } return null; }
+function choose(s, v) {
   const old = A.values[s.p], t = targetOf(A.snap); A.open = 0;
   if (v === old && !isAction(s)) return render();
-  if (A.pending) return say('Un envoi est déjà en cours'); if (!t) return say('Ligne active inconnue, réessayez');
+  if (A.op) return say('Un envoi est déjà en cours'); if (!t) return say('Ligne active inconnue, réessayez');
   if (s.warn) return guard(s, v, t);
-  A.pending = true; render(); const why = await write(s, v, t); A.pending = false;
-  say(why ? `${title(s)} : non enregistré, ${why}` : `${title(s)} : ${labelOf(s, v, A.model)}, enregistré`, why || old == null ? null : async () => { const w = await write(s, old, t); say(w ? 'Non annulé : ' + w : `${title(s)} : ${labelOf(s, old, A.model)}, remis`); });
+  const pair = PAIR[s.p], was = pair && !old ? A.values[pair] : 0;      // l'autre sous-canal, effacé par ce choix
+  return op(async () => { const why = await write(s, v, t);
+    say(why ? `${title(s)} : non enregistré, ${why}` : `${title(s)} : ${labelOf(s, v, A.model)}, enregistré`, why || old == null ? null : async () => { const w = await write(s, old, t) || (was ? await write(byPos(pair), was, t) : null); say(w ? 'Non annulé : ' + w : `${title(s)} : ${labelOf(s, old, A.model)}, remis`); }); });
 }
 function guard(s, v, t, after) {
   const where = s.line ? `\n\nLigne ${LAB[t.line]}${t.channel < 1024 ? ', canal ' + (t.channel + 1) : ''}.` : '';
-  dialog(title(s) + ' : ' + labelOf(s, v, A.model), s.warn + where, s.p === 85 ? 'Effacer' : 'Confirmer', async () => {
+  dialog(title(s) + ' : ' + labelOf(s, v, A.model), s.warn + where, s.p === 85 ? 'Effacer' : 'Confirmer', () => op(async () => {
     const why = await protectedWrite(s.p, v, t);
     if (why) return say(`${title(s)} : ${why}`);
     if (isAction(s)) { A.names = {}; A.values = {}; A.chans = null; return say('Remise à zéro faite, la radio redémarre'); }
     delete A.values[s.p]; await load(); say(`${title(s)} : ${labelOf(s, v, A.model)}, enregistré`);
-  }, s.p === 85);
+  }), s.p === 85);
 }
 async function protectedWrite(p, v, t) {
   if (lite()) return 'réglage protégé : par le câble ou le boîtier seulement';
@@ -100,9 +130,9 @@ async function protectedWrite(p, v, t) {
   return refusal(await ask(Proto.confirm(p, v, t, r[8])));
 }
 async function pick(i) {
-  if (A.ptt || !A.snap || A.snap.sel === i || A.pickLine !== null) return; A.pickLine = i; render();
-  const why = refusal(await ask(Proto.select(i))); const s = decodeStatus(await ask(Proto.STATUS)); A.pickLine = null; if (s) onStatus(s);
-  if (why || !s || s.sel !== i) say('Ligne non changée : ' + (why || 'la radio ne l’a pas confirmée'));
+  if (A.ptt || A.op || !A.snap || A.snap.sel === i || A.pickLine !== null) return; A.pickLine = i; render();
+  await op(async () => { const why = refusal(await ask(Proto.select(i))), s = await freshStatus(); if (why || !s || s.sel !== i) { A.unsure = true; say('Ligne non changée : ' + (why || 'la radio ne l’a pas confirmée')); } });
+  A.pickLine = null; render();
 }
 
 // ------------------------------------------------------------------ configurations
@@ -112,63 +142,82 @@ function saveConfig() {
   dialog('Enregistrer les réglages', 'Sous quel nom ?', 'Enregistrer', () => { const name = (A.input || '').trim() || 'Configuration ' + (configs().length + 1);
     mem.set('configs', [...configs().filter(c => c.name !== name), { name, model: A.model, date: Date.now(), values: Object.fromEntries(storable().map(s => [s.p, A.values[s.p]])) }]); say(`« ${name} » enregistrée dans ce navigateur`); }, false, 'Montagne, Partie de nuit…');
 }
-async function recall(c) {
+function recall(c) {
   if (c.model !== A.model) return say(`« ${c.name} » vient d’un autre modèle de radio : non appliquée`);
-  const todo = storable().filter(s => c.values[s.p] !== undefined && c.values[s.p] !== A.values[s.p] && accepts(s, c.values[s.p], A.model)).map(s => [s, c.values[s.p]]);
-  if (!todo.length) return say('La radio a déjà ces réglages');
-  const run = async list => { const back = []; for (const [s, v] of list) { A.notice = `Envoi à la radio, encore ${list.length - back.length}…`; render(); const old = A.values[s.p], why = await write(s, v, null); if (why) return [back, title(s) + ', ' + why]; back.push([s, old]); } return [back, null]; };
-  A.pending = true; const [back, why] = await run(todo); A.pending = false;
-  say(why ? `Interrompue après ${back.length} réglage(s) : ${why}` : `« ${c.name} » : ${back.length} réglage(s) enregistré(s) dans la radio`, back.length ? async () => { const [, w] = await run(back); say(w ? 'Retour interrompu : ' + w : 'Réglages d’avant remis'); } : null);
+  return op(async () => {
+    const all = settingsOf(A.model).filter(s => !s.line && !s.warn && !isAction(s) && c.values[s.p] !== undefined && accepts(s, c.values[s.p], A.model)), now = {}; A.notice = 'Lecture des réglages de la radio…'; render();
+    for (let i = 0; i < all.length; i += 7) { const at = all.slice(i, i + 7).map(s => s.p), r = decodeSettings(await ask([0x0A, at.length, ...at]), at); if (!r) return say('Réglages de la radio non lus : rien n’a été changé'); Object.assign(now, r); }
+    Object.assign(A.values, now); const todo = all.filter(s => now[s.p] !== undefined && now[s.p] !== c.values[s.p]).map(s => [s, c.values[s.p]]); if (!todo.length) return say('La radio a déjà ces réglages');
+    const run = async list => { const back = []; for (const [s, v] of list) { A.notice = `Envoi à la radio, encore ${list.length - back.length}…`; render(); const old = A.values[s.p], why = await write(s, v, null); if (why) return [back, title(s) + ', ' + why]; back.push([s, old]); } return [back, null]; };
+    const [back, why] = await run(todo);
+    say(why ? `Interrompue après ${back.length} réglage(s) : ${why}` : `« ${c.name} » : ${back.length} réglage(s) enregistré(s) dans la radio`, back.length ? async () => { const [, w] = await run(back.reverse()); say(w ? 'Retour interrompu : ' + w : 'Réglages d’avant remis'); } : null);
+  });
 }
 
 // ------------------------------------------------------------------ canaux
+const ENTER = {};                                            // ce que fait un écran quand on y entre (plus.js)
 async function readChannels(again) {
-  if (!A.link || !A.snap) return setTimeout(() => A.page === 'channels' && readChannels(again), 400);
-  if (A.chans && !again) return; const gen = A.gen, b = bank(); A.chans = {}; A.read = 0; A.chBank = b; const job = A.job = {};
+  if (!A.link || !A.snap) { const g = A.gen; return void setTimeout(() => g === A.gen && (A.stale || /^(channels|backups|lib)/.test(A.page)) && readChannels(again), 400); }
+  if (A.chans && !again && A.chBank === bank()) return; const gen = A.gen, b = bank(); A.chans = {}; A.read = 0; A.chBank = b; const job = A.job = {};
   for (let i = 0; i < 1024; i++) {
     let f = null; for (let k = 0; k < 4 && !f; k++) { f = Rec.parse(await ask(Proto.readChannel(i, b), 1200), i); if (gen !== A.gen || job !== A.job) return; if (!f) await wait(300); }
     if (!f) { A.problem = null; say(`Lecture arrêtée au canal ${i + 1}`); A.chans = A.chans || {}; A.read = -1; return render(); }
     if (!Rec.empty(f)) { A.chans[i] = f; A.names[i + 1] = Rec.name(f); } A.read = i + 1; if (i % 32 === 31) render();
   }
-  render();
+  A.stale = false; render();
 }
-/** Écrit une fiche, la relit et la compare ; rend la raison d'un échec. */
-async function putChannel(i, rec) {
-  const b = A.chBank; if (b !== bank()) return 'la radio a changé de banque CFG : relisez les canaux';
-  const now = Rec.parse(await ask(Proto.readChannel(i, b)), i), had = A.chans[i] || Rec.blank(); if (!now) return 'canal non relu';
-  if (!Rec.same(had, now)) { if (Rec.empty(now)) delete A.chans[i]; else A.chans[i] = now; return 'il a changé dans la radio depuis la lecture ; le voici à jour'; }
-  for (const d of Rec.deposits(rec)) { const why = refusal(await ask(d)); if (why) return why; }
-  const why = refusal(await ask(Rec.commit(i, rec, b))); if (why) return why;
-  const got = Rec.parse(await ask(Proto.readChannel(i, b)), i); if (!got || !Rec.same(rec, got)) return 'contenu relu différent';
-  A.chans[i] = got; A.names[i + 1] = Rec.name(got); return null;
+/** Écrit une fiche, la relit et la compare ; rend la raison d'un échec. Sans relecture sûre, toute la liste est à relire. */
+async function putChannel(i, rec, b = A.chBank) {
+  if (b !== bank()) return 'la radio a changé de banque CFG : relisez les canaux'; const known = () => A.chans && A.chBank === b;
+  const now = await readRec(i, b), had = known() && A.chans[i] || Rec.blank(); if (!now) return 'canal non relu';
+  if (known() && A.read === 1024 && !Rec.same(had, now)) { if (Rec.empty(now)) delete A.chans[i]; else A.chans[i] = now; return 'il a changé dans la radio depuis la lecture ; le voici à jour'; }
+  let why = null; for (const d of Rec.deposits(rec)) if (!why) why = refusal(await ask(d)); if (!why) why = refusal(await ask(Rec.commit(i, rec, b)));
+  const got = await readRec(i, b); if (!got) { A.stale = true; return 'contenu incertain, relecture des canaux nécessaire'; }
+  if (Rec.empty(got)) { if (known()) delete A.chans[i]; delete A.names[i + 1]; } else { if (known()) A.chans[i] = got; A.names[i + 1] = Rec.name(got); }
+  return Rec.same(rec, got) ? null : why || 'contenu relu différent';
 }
-async function saveChannel(i, rec, text) {
-  if (notHere('Modifier un canal')) return;
-  if (A.pending) return say('Un envoi est déjà en cours'); const old = A.chans[i]; A.pending = true; render(); const why = await putChannel(i, rec); A.pending = false;
-  say(why ? `Canal ${i + 1} non enregistré : ${why}` : text || `Canal ${i + 1} enregistré`, why || !old ? null : async () => { const w = await putChannel(i, old); say(w ? 'Non annulé : ' + w : `Canal ${i + 1} remis`); });
+/** Efface un canal : même banque, même contenu que celui montré, affiché sur aucune ligne, et vide à la relecture. */
+async function wipeChannel(i, was, b) {
+  const s = await freshStatus(); if (!s) return 'état de la radio inconnu'; if (s.bank !== b) return 'la radio a changé de banque CFG : relisez les canaux'; if (shownOn(s, i)) return 'ce canal est affiché sur une ligne';
+  const now = await readRec(i, b); if (!now) return 'canal non relu'; if (was && !Rec.same(was, now)) { if (A.chans) { if (Rec.empty(now)) delete A.chans[i]; else A.chans[i] = now; } return 'il a changé dans la radio depuis son affichage'; }
+  const why = Rec.empty(now) ? null : await protectedWrite(16, i, targetOf(s)), got = await readRec(i, b); if (!got) { A.stale = true; return 'contenu incertain, relecture des canaux nécessaire'; }
+  if (!Rec.empty(got)) return why || 'le canal est toujours là'; if (A.chans) delete A.chans[i]; delete A.names[i + 1]; return null;
+}
+/** Canaux tels qu'ils seront : ceux de la radio, plus les changements préparés et pas encore envoyés (null = à effacer). */
+function seen() { if (!A.draft) return A.chans || {}; const c = { ...A.chans, ...A.draft }; for (const i in c) if (!c[i]) delete c[i]; return c; }
+function prepare(i, rec, text) { const had = A.draft[i], was = i in A.draft; A.draft[i] = rec; if (rec && A.chans[i] && Rec.same(rec, A.chans[i]) || !rec && !A.chans[i]) delete A.draft[i]; say(text, local(() => { if (!A.draft) return; if (was) A.draft[i] = had; else delete A.draft[i]; say('Changement retiré'); })); return true; }
+function sendDraft() {
+  const D = A.draft, b = A.chBank, ids = Object.keys(D).map(Number), put = ids.filter(i => D[i]), del = ids.filter(i => !D[i]); if (A.stale || A.read !== 1024 || b !== bank()) return say('Canaux de la radio pas encore relus : réessayez dans un instant'); if (!ids.length) return say('Aucun changement préparé'); if (del.some(i => shownOn(A.snap, i))) return say('Un canal à effacer est affiché sur une ligne : mettez-y d’abord un autre canal');
+  return op(async () => {
+    if (!storeBackup('Avant envoi groupé', A.chans)) return say('Rien n’a été envoyé : pas de place pour garder d’abord les canaux actuels'); let n = 0, why = null;
+    for (const i of [...put, ...del]) { A.notice = `Canal ${i + 1}, ${n + 1} sur ${ids.length}`; render(); why = D[i] ? await putChannel(i, D[i], b) : await wipeChannel(i, A.chans[i], b); if (why) { why = `canal ${i + 1}, ${why}`; break; } delete D[i]; n++; }
+    if (!why) A.draft = null; say(why ? `Interrompu après ${n} sur ${ids.length} : ${why}. Le reste est toujours préparé.` : `${n} changement${n > 1 ? 's' : ''} dans la radio. L’état d’avant est dans les sauvegardes.`);
+  });
+}
+function saveChannel(i, rec, text) {
+  if (notHere('Modifier un canal')) return Promise.resolve(); if (A.draft) return Promise.resolve(prepare(i, rec, `Canal ${i + 1} préparé, pas encore envoyé`)); const old = A.chans[i], b = A.chBank;
+  return op(async () => { const why = await putChannel(i, rec, b); say(why ? `Canal ${i + 1} non enregistré : ${why}` : text || `Canal ${i + 1} enregistré`, why ? null : async () => { const w = old ? await putChannel(i, old, b) : await wipeChannel(i, rec, b); if (!w && !old && A.page === 'chan:' + i) go('channels'); say(w ? 'Non annulé : ' + w : old ? `Canal ${i + 1} remis` : `Canal ${i + 1} retiré`); }); return !why; });
 }
 function eraseChannel(i) {
-  const name = Rec.name(A.chans[i]) || 'sans nom';
-  if (A.snap && A.snap.lines.some(l => l && l.kind === 0 && l.number === i + 1)) return say('Ce canal est affiché sur une ligne : mettez-y d’abord un autre canal');
-  dialog(`Effacer le canal ${i + 1} ?`, `« ${name} » sera effacé de la radio.`, 'Effacer', async () => { const old = A.chans[i], why = await protectedWrite(16, i, targetOf(A.snap)); if (!why) { delete A.chans[i]; delete A.names[i + 1]; go('channels'); } say(why ? 'Non effacé : ' + why : `Canal ${i + 1} effacé`, why ? null : async () => { const w = await putChannel(i, old); say(w ? 'Non remis : ' + w : `Canal ${i + 1} remis`); }); }, true);
+  if (notHere('Effacer un canal')) return; if (A.draft) { prepare(i, null, `Effacement du canal ${i + 1} préparé`); return go('channels'); } const old = A.chans[i], b = A.chBank, name = Rec.name(old) || 'sans nom';
+  if (shownOn(A.snap, i)) return say('Ce canal est affiché sur une ligne : mettez-y d’abord un autre canal');
+  dialog(`Effacer le canal ${i + 1} ?`, `« ${name} » sera effacé de la radio, banque ${b || 'M'}.`, 'Effacer', () => op(async () => { const why = await wipeChannel(i, old, b); if (!why) go('channels'); say(why ? 'Non effacé : ' + why : `Canal ${i + 1} effacé`, why ? null : async () => { const w = await putChannel(i, old, b); say(w ? 'Non remis : ' + w : `Canal ${i + 1} remis`); }); }), true);
 }
 /** Ajoute les canaux choisis d'une liste dans des places libres, un par un, chacun relu dans la radio. */
-async function addList(n) {
-  if (notHere('Ajouter des canaux')) return; if (A.pending || A.read !== 1024) return;
+function addList(n) {
+  if (notHere('Ajouter des canaux')) return; if (A.read !== 1024) return say('Canaux pas encore lus dans la radio');
   const start = +(A.libFrom ?? 101); if (!Number.isInteger(start) || start < 1 || start > 1024) return say('Numéro de canal de 1 à 1 024');
-  const list = BIB[n].ch.filter((c, i) => !(A.libOff || []).includes(i)), done = [], gen = A.gen, tone = t => t ? TONE_CTCSS.find(x => x[1] === t)[0] : 0; let i = start - 1, why = '';
-  A.pending = true;
-  for (const c of list) {
-    while (i < 1024 && A.chans[i]) i++; if (i > 1023) { why = 'plus de place libre après ce numéro'; break; }
-    const r = Rec.apply(null, { name: c.name, hz: c.hz, dir: 0, shift: 0, mode: c.mode, power: c.power, narrow: c.narrow, rxOnly: c.rxOnly, rx: tone(c.rx), tx: tone(c.tx), list: 0 }); r[14] = c.step;
-    A.notice = `Ajout ${done.length + 1} sur ${list.length} : ${c.name}`; render(); why = await putChannel(i, r); if (gen !== A.gen) { A.pending = false; return; } if (why) break; done.push(i);
-  }
-  A.pending = false; const where = done.length > 1 ? `canaux ${done[0] + 1} à ${done.at(-1) + 1}` : done.length ? `canal ${done[0] + 1}` : '';
-  say(why ? `${done.length} sur ${list.length} ajoutés : ${why}` : `Ajouté : ${where}`, !done.length ? null : async () => {
-    let left = 0; for (const k of done) { if (A.snap && A.snap.lines.some(l => l && l.kind === 0 && l.number === k + 1) || await protectedWrite(16, k, targetOf(A.snap))) left++; else { delete A.chans[k]; delete A.names[k + 1]; } }
-    say(left ? `${left} canaux non retirés : ils sont affichés ou la radio a refusé` : 'Canaux retirés'); });
+  const list = BIB[n].ch.filter((c, i) => !(A.libOff || []).includes(i)), done = [], b = A.chBank, tone = t => t ? TONE_CTCSS.find(x => x[1] === t)[0] : 0;
+  return op(async () => { let i = start - 1, why = '';
+    for (const c of list) {
+      while (i < 1024 && A.chans[i]) i++; if (i > 1023) { why = 'plus de place libre après ce numéro'; break; }
+      const r = Rec.apply(null, { name: c.name, hz: c.hz, dir: 0, shift: 0, mode: c.mode, power: c.power, narrow: c.narrow, rxOnly: c.rxOnly, rx: tone(c.rx), tx: tone(c.tx), list: 0 }); r[14] = c.step;
+      A.notice = `Ajout ${done.length + 1} sur ${list.length} : ${c.name}`; render(); why = await putChannel(i, r, b); if (why) break; done.push([i, r]);
+    }
+    const where = done.length > 1 ? `canaux ${done[0][0] + 1} à ${done.at(-1)[0] + 1}` : done.length ? `canal ${done[0][0] + 1}` : '';
+    say(why ? `${done.length} sur ${list.length} ajoutés : ${why}` : `Ajouté : ${where}`, !done.length ? null : async () => { let left = 0; for (const [k, r] of done) if (await wipeChannel(k, r, b)) left++; say(left ? `${left} canaux non retirés : affichés, modifiés depuis, ou refusés par la radio` : 'Canaux retirés'); }); });
 }
-async function place(i, line) { const why = refusal(await ask(Proto.select(line, i))), s = decodeStatus(await ask(Proto.STATUS)); if (s) onStatus(s); say(why ? 'Non changé : ' + why : `Ligne ${LAB[line]} : canal ${i + 1}${A.names[i + 1] ? ', ' + A.names[i + 1] : ''}`); }
+function place(i, line) { return op(async () => { const why = refusal(await ask(Proto.select(line, i))); await freshStatus(); if (why) A.unsure = true; say(why ? 'Non changé : ' + why : `Ligne ${LAB[line]} : canal ${i + 1}${A.names[i + 1] ? ', ' + A.names[i + 1] : ''}`); }); }
 /** « 446.00625 », « 446,00625 » ou « 446 006 25 » -> Hz, ou null hors de 18 à 1 300 MHz. Sans virgule, les trois premiers chiffres sont les MHz, comme au clavier du poste. */
 function parseMhz(t) { let s = String(t).replace(/[\s\u202f]|mhz/gi, '').replace(',', '.'); if (!/^\d+(\.\d+)?$/.test(s)) return null; if (!s.includes('.') && s.length > 4) s = s.slice(0, 3) + '.' + s.slice(3); const x = Math.round(parseFloat(s) * 1e5) * 10; return x >= 18e6 && x <= 1.3e9 ? x : null; }
 function askFreq(line, err) {
@@ -177,25 +226,32 @@ function askFreq(line, err) {
   const e = $('ask'); if (e) { e.inputMode = 'decimal'; e.value = typed; A.input = typed; }
 }
 function editField(i, f, v) {
-  const e = Rec.edit(A.chans[i]);
-  if (f === 'name') e.name = v; else if (f === 'hz' || f === 'shift') { const x = Math.round(parseFloat(String(v).replace(/\s/g, '').replace(',', '.')) * 1e5) * 10; if (f === 'hz' ? !(x >= 18e6 && x <= 1.3e9) : !(x > 0 && x < 1e9)) { painted.view = null; return say(f === 'hz' ? 'Fréquence de 18 à 1 300 MHz, pas enregistrée' : 'Décalage illisible, pas enregistré'); } e[f] = x; }
+  const e = Rec.edit(seen()[i]);
+  if (f === 'name') e.name = v; else if (f === 'hz' || f === 'shift') { const t = String(v).replace(/[\s\u202f]|mhz/gi, '').replace(',', '.'), x = f === 'hz' ? parseMhz(v) : /^\d+(\.\d+)?$/.test(t) ? Math.round(parseFloat(t) * 1e5) * 10 : 0; if (f === 'hz' ? !x : !(x > 0 && x < 1e9)) { painted.view = null; return say(f === 'hz' ? 'Fréquence de 18 à 1 300 MHz, pas enregistrée' : 'Décalage illisible, pas enregistré'); } e[f] = x; }
   else if (f === 'rxOnly') e.rxOnly = !e.rxOnly; else if (f === 'narrow') e.narrow = v === '1'; else { e[f] = +v; if (f === 'dir' && e.dir && !e.shift) e.shift = e.hz < 3e8 ? 600000 : 7600000; }
-  saveChannel(i, Rec.apply(A.chans[i], e));
+  saveChannel(i, Rec.apply(seen()[i], e));
 }
-function newChannel() { let i = 0; while (A.chans[i]) i++; if (i > 1023) return say('Mémoire pleine'); saveChannel(i, Rec.apply(null, { name: 'CANAL ' + (i + 1), hz: 446006250, power: 1, narrow: true, mode: 0, rx: 0, tx: 0, list: 0, rxOnly: false, dir: 0, shift: 0 }), `Canal ${i + 1} créé, à compléter`).then(() => A.chans[i] && go('chan:' + i)); }
+function newChannel() { let i = 0; while (seen()[i]) i++; if (i > 1023) return say('Mémoire pleine'); saveChannel(i, Rec.apply(null, { name: 'CANAL ' + (i + 1), hz: 446006250, power: 1, narrow: true, mode: 0, rx: 0, tx: 0, list: 0, rxOnly: false, dir: 0, shift: 0 }), `Canal ${i + 1} créé, à compléter`).then(() => seen()[i] && go('chan:' + i)); }
 
 // ------------------------------------------------------------------ PTT
-function pttStart() {
-  if (A.dialog) return;                                    // jamais d'émission derrière une fenêtre
-  if (notHere('Émettre')) return;
-  if (A.ptt || !A.link) return; if (!A.snap || A.pickLine !== null || performance.now() - A.seen > 2500) return say('État de la radio en cours de vérification, réessayez');
-  if (A.real && !A.txOk) return dialog('Émettre avec la vraie radio ?', `La radio émettra sur ${mhz(A.snap.lines[A.snap.sel].hz)} MHz tant que vous tenez le bouton. Antenne ou charge fictive branchée, sur une fréquence où vous y êtes autorisé.\n\nValable jusqu’à la fin de cette connexion.`, 'Autoriser', () => { A.txOk = true; say('Émission permise : tenez le bouton PTT'); });
-  const s = A.ptt = { since: performance.now(), air: false }; A.link.send(Proto.ptt(false)); A.link.send(Proto.ptt(true));
-  s.timer = setInterval(() => { const t = performance.now() - s.since; if (!A.link) return pttStop(); if (t > 29500) return pttCut('Émission coupée après 30 s'); if (!s.air && t > 2500) return pttCut('La radio n’émet pas : ' + whyNoTx()); if (s.air && performance.now() - A.seen > 4000) return pttCut('Plus de nouvelles de la radio'); A.link.send(Proto.ptt(true)); }, 200); render();
+async function pttStart() {
+  if (A.dialog || A.ptt || !A.link) return;                // jamais d'émission derrière une fenêtre
+  if (notHere('Émettre')) return; if (A.locked) return say(A.locked);
+  if (!A.snap || A.op || A.pickLine !== null) return say(A.op ? 'Un envoi est en cours : réessayez ensuite' : 'État de la radio en cours de vérification, réessayez');
+  const shown = A.snap, s = A.ptt = { since: performance.now(), air: false, gen: A.gen }; A.link.send(Proto.ptt(false)); render();
+  // Relu à chaque appui : la ligne a pu changer sur le poste, et la fréquence d'émission n'est pas toujours celle d'écoute.
+  const st = decodeStatus(await ask(Proto.STATUS, 700)), r = st && A.ptt === s ? await ask([5], 700) : null; if (A.ptt !== s) return;
+  const no = why => { A.ptt = null; say(why); }, tx = r && r.length > 13 ? u32(r, 10) * 10 : 0, l = st && st.lines[st.sel]; if (!l || !tx || s.gen !== A.gen) return no('La radio ne répond pas : pas d’émission'); 
+  const was = shown.lines[shown.sel], moved = A.unsure || shown.sel !== st.sel || !was || was.hz !== l.hz || was.kind !== l.kind || was.number !== l.number, id = [st.sel, l.kind, l.number, l.hz, tx].join(), where = `${mhz(tx)} MHz${tx !== l.hz ? `, écoute sur ${mhz(l.hz)}` : ''}`; onStatus(st); if (A.ptt !== s) return;
+  if (st.fn === 5) return no('La radio balaie : arrêtez d’abord le scan');
+  if (A.real && !A.txOk) { A.ptt = null; return dialog('Émettre avec la vraie radio ?', `Ligne ${LAB[st.sel]} : la radio émettra sur ${where}, tant que vous tenez le bouton. Antenne ou charge fictive branchée, sur une fréquence où vous y êtes autorisé.\n\nValable jusqu’à la fin de cette connexion.`, 'Autoriser', () => { A.txOk = true; A.agreed = id; A.unsure = false; say('Émission permise : tenez le bouton PTT'); }); }
+  if (moved || tx !== l.hz && A.agreed !== id) { A.agreed = id; A.unsure = false; return no(`Ligne ${LAB[st.sel]} : émission sur ${where}. Réappuyez pour émettre.`); }
+  s.since = performance.now(); s.sel = st.sel; s.hz = l.hz; A.link.send(Proto.ptt(true));
+  s.timer = setInterval(() => { const t = performance.now() - s.since; if (!A.link || s.gen !== A.gen) return pttStop(); if (t > 29500) return pttCut('Émission coupée après 30 s'); if (!s.air && t > 2500) return pttCut('La radio n’émet pas : ' + whyNoTx()); if (s.air && performance.now() - A.seen > 1800) return pttCut('Plus de nouvelles de la radio : émission coupée'); A.link.send(Proto.ptt(true)); }, 200); render();
 }
 const whyNoTx = () => { const l = A.snap && A.snap.lines[A.snap.sel]; return l && l.rxOnly ? 'ce canal est en écoute seule' : l && l.mode ? 'pas d’émission en ' + ['FM', 'AM', 'USB'][l.mode] : 'émission refusée sur cette fréquence'; };
 function pttStop() { const s = A.ptt; if (!s) return; clearInterval(s.timer); A.ptt = null; if (A.link) { A.link.send(Proto.ptt(false)); A.link.send(Proto.ptt(false)); } render(); }
-function pttCut(why) { pttStop(); say(why); }
+function pttCut(why) { if (A.ptt) pttStop(); say(why); }
 
 // ------------------------------------------------------------------ spectre
 /** État lu dans l'appli Spectrum : { view: 0 courbe, 1 saisie ou 2 vue fixe ; f } ou null si elle est fermée. */
@@ -305,7 +361,7 @@ function specPaint() {
   const i = f ? specIndex(f) : null, hz = f ? specHz(f) : null, q = specNow(), dbm = v => '−' + Math.abs(Math.round(v)) + ' dBm';
   set('sp-f', hz === null ? f ? 'Aucun signal' : '—' : mhz(hz)); set('sp-u', hz === null ? '' : 'MHz'); set('sp-d', i !== null && f.levels[i] !== null ? dbm(f.levels[i]) : ''); set('sp-m', i !== null && A.hold[i] > -200 ? 'max ' + dbm(A.hold[i]) : '');
   set('sp-l', f ? mhz(f.start).slice(0, -2) : ''); set('sp-c', f ? mhz(f.start + f.span / 2).slice(0, -2) : ''); set('sp-r', f ? mhz(f.start + f.span).slice(0, -2) : '');
-  set('sp-s', A.specWhy || (!f ? 'Ouverture du spectre sur la radio…' : A.turning ? 'Réglage en cours…' : !live ? 'Plus de nouvelles du spectre' : f.listening ? 'Arrêté sur ' + mhz(f.peak) + ' MHz' : A.chosen !== null ? 'Point choisi. Le balayage continue.' : 'Balayage. Touchez la courbe pour choisir un point.'));
+  set('sp-s', A.specWhy || (!f ? 'Ouverture du spectre sur la radio…' : A.turning ? 'Réglage en cours…' : !live ? 'Plus de nouvelles du spectre' : f.listening ? 'Arrêté sur ' + mhz(f.peak) + ' MHz' : A.chosen !== null ? 'Point choisi' : 'Balayage. Touchez la courbe.'));
   show('sp-go', live && f.listening); show('sp-x', A.chosen !== null);
   for (const id of ['sp-a', 'sp-b', 'sp-k']) off(id, !live || hz === null || A.turning); for (const id of ['sp-n1', 'sp-n2']) off(id, !live); for (const id of ['sp-v1', 'sp-v2', 'sp-j']) off(id, !on);
   const step = q && q.step >= 0 ? SP_STEPS[q.step] : f && f.step, pts = q && q.points >= 0 ? SP_POINTS[q.points] : f && f.steps;
@@ -313,16 +369,18 @@ function specPaint() {
   off('sp-w1', !on || !q || q.points <= 0); off('sp-w2', !on || !q || q.points < 0 || q.points > 2); off('sp-p1', !on || !q || q.step <= 0); off('sp-p2', !on || !q || q.step < 0 || q.step > 13);
   set('sp-t', f ? dbm(f.threshold) : '—'); set('sp-tn', f ? f.manual ? 'réglé à la main' : 'automatique' : ''); off('sp-t1', !on); off('sp-t2', !on); off('sp-ta', !on || !f || !f.manual);
 }
+/** Cascade des balayages passés : fermée tant qu'on ne l'ouvre pas ; le choix est gardé. */
+function specFall() { return A.fallOpen ?? (A.fallOpen = mem.get('fall', false)); }
 function drawSpectrum() {
   const c = $('spec'), f = A.frame; if (!c || !f) return; const d = devicePixelRatio || 1, W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H;
-  const g = c.getContext('2d'), st = getComputedStyle($('app')), col = v => st.getPropertyValue(v).trim(), h = H * .66, x = W / f.n, wave = col('--wave'); g.setLineDash([]); g.clearRect(0, 0, W, H);
+  const g = c.getContext('2d'), st = getComputedStyle($('app')), col = v => st.getPropertyValue(v).trim(), fall = specFall(), h = fall ? H * .6 : H, x = W / f.n, wave = col('--wave'); g.setLineDash([]); g.clearRect(0, 0, W, H);
   // Échelle : suit le bruit lentement et s'agrandit d'un coup pour un signal fort, sans trembler à chaque image.
   const sorted = f.levels.filter(v => v !== null).sort((a, b) => a - b), floor = sorted[sorted.length >> 2] ?? -120, top = Math.max(f.threshold + 8, floor + 36, ...A.hold.map(v => v + 6)), ax = A.axis || (A.axis = { lo: floor - 8, hi: top });
   ax.lo += (floor - 8 - ax.lo) * .05; ax.hi += (top - ax.hi) * (top > ax.hi ? 1 : .03); const lo = ax.lo, hi = ax.hi, y = v => h - Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (h - 4 * d);
   g.font = `${11 * d}px ${st.fontFamily}`; g.textBaseline = 'bottom'; for (let v = Math.ceil(lo / 20) * 20; v < hi; v += 20) { g.fillStyle = col('--bd'); g.fillRect(0, Math.round(y(v)), W, d); g.fillStyle = col('--mu'); if (y(v) > 15 * d) g.fillText('−' + Math.abs(v), 4 * d, y(v) - 1); }
   f.levels.forEach((v, i) => { const w = Math.max(d, x - Math.min(2 * d, x * .25)); if (v !== null) { g.fillStyle = v >= f.threshold ? `rgb(${wave})` : `rgba(${wave},.45)`; g.fillRect(i * x, y(v), w, h - y(v)); } if (A.hold[i] > -200) { g.fillStyle = col('--tx'); g.fillRect(i * x, y(A.hold[i]) - d, w, d); } });
   g.strokeStyle = '#C47A12'; g.lineWidth = 1.5 * d; g.setLineDash([6 * d, 5 * d]); g.beginPath(); g.moveTo(0, y(f.threshold)); g.lineTo(W, y(f.threshold)); g.stroke(); g.setLineDash([]);
-  const t = h + 5 * d, row = (H - t) / 60; A.fall.forEach((l, r) => l.forEach((v, i) => { const a = v === null ? 0 : Math.max(0, Math.min(1, (v - lo - 8) / (hi - lo - 8))); if (a > .12) { g.fillStyle = `rgba(${wave},${Math.min(1, a * 1.4)})`; g.fillRect(i * x, t + r * row, x + .5, row + .5); } }));
+  const t = h + 20 * d, row = (H - t) / 60; if (fall) { g.fillStyle = col('--bd'); g.fillRect(0, h + 2 * d, W, d); g.fillStyle = col('--mu'); g.textBaseline = 'top'; g.fillText(A.fall.length ? 'Cascade : balayage le plus récent en haut' : 'Cascade : se remplit quand la radio balaie', 4 * d, h + 5 * d); } if (fall) A.fall.forEach((l, r) => l.forEach((v, i) => { const a = v === null ? 0 : Math.max(0, Math.min(1, (v - lo - 8) / (hi - lo - 8))); if (a > .12) { g.fillStyle = `rgba(${wave},${Math.min(1, a * 1.4)})`; g.fillRect(i * x, t + r * row, x + .5, row + .5); } }));
   const i = specIndex(f); if (i !== null) { const m = (i + .5) * x; g.strokeStyle = g.fillStyle = col('--tx'); g.lineWidth = 2 * d; g.setLineDash(A.chosen === null ? [3 * d, 4 * d] : []); g.beginPath(); g.moveTo(m, 0); g.lineTo(m, H); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(m - 7 * d, 0); g.lineTo(m + 7 * d, 0); g.lineTo(m, 9 * d); g.fill(); }
 }
 async function tune(line) {
@@ -330,15 +388,30 @@ async function tune(line) {
 }
 /** Met une fréquence libre sur une ligne : ferme l'appli de la radio au besoin, choisit la ligne, écrit, relit. */
 async function setFreq(line, hz) {
-  if (A.ptt || !A.link || A.pickLine !== null) return say('Impossible pendant une émission ou un changement de ligne'); A.pickLine = line; go('home'); let why = 'le spectre ne se ferme pas sur la radio', s;
-  if (A.leaving) await A.leaving; if (await closeSpectrum()) why = null;
-  if (!why) why = refusal(await ask(Proto.select(line, 0xFFFE))); if (!why) why = refusal(await ask(Proto.freq(hz, line)));
-  let tx = hz; if (!why) { s = decodeStatus(await ask(Proto.STATUS)); const l = s && s.lines[line], d = await ask([5]); tx = d ? u32(d, 10) * 10 : 0; if (!l || s.sel !== line || l.kind !== 1 || l.hz !== hz || !tx) why = 'la radio n’affiche pas la fréquence demandée'; }
-  A.pickLine = null; if (s) onStatus(s); say(why ? 'Fréquence non réglée : ' + why : `Ligne ${LAB[line]} : ${mhz(hz)} MHz${tx !== hz ? '. Attention, émission sur ' + mhz(tx) + ' MHz' : ''}`);
+  if (A.ptt || A.op || !A.link || A.pickLine !== null) return say('Impossible pendant une émission ou un envoi'); A.pickLine = line; go('home');
+  if (A.leaving) await A.leaving; const out = await closeSpectrum();
+  if (!out) { A.pickLine = null; return say('Fréquence non réglée : le spectre ne se ferme pas sur la radio'); }
+  await op(async () => {
+    let why = refusal(await ask(Proto.select(line, 0xFFFE))), s, tx = hz; if (!why) why = refusal(await ask(Proto.freq(hz, line)));
+    if (!why) { s = decodeStatus(await ask(Proto.STATUS)); const l = s && s.lines[line], d = await ask([5]); tx = d ? u32(d, 10) * 10 : 0; if (!l || s.sel !== line || l.kind !== 1 || l.hz !== hz || !tx) why = 'la radio n’affiche pas la fréquence demandée'; }
+    if (s) onStatus(s); else A.unsure = true; say(why ? 'Fréquence non réglée : ' + why : `Ligne ${LAB[line]} : ${mhz(hz)} MHz${tx !== hz ? '. Attention, émission sur ' + mhz(tx) + ' MHz' : ''}`);
+  }); A.pickLine = null; render();
 }
 
 // ------------------------------------------------------------------ journal
-async function readLog() { A.rlog = []; render(); let from = 0xFFFF; for (let i = 0; i < 30; i++) { const r = await ask([0x11, from & 255, from >> 8]); if (!r || r[1]) { say('Journal non lu : ' + refusal(r)); break; } if (r.length < 33) break; from = u16(r, 3); const ch = u16(r, 11), tx = r[13] & 1; A.rlog.push({ on: !!(r[13] & 8), tx, hz: u32(r, 5) * 10, s: u16(r, 9), where: String.fromCharCode(...r.slice(19, 29)).replace(/\0.*$/s, '') || (ch < 1024 ? 'Canal ' + (ch + 1) : 'Fréquence libre'), m: r[14] }); } if (!A.rlog.length) A.rlog = null; render(); }
+async function readLog(more) {
+  const mine = A.logJob = {}, list = more && A.rlog ? A.rlog : []; A.rlog = list; A.logBusy = true; render(); let from = list.length ? list.at(-1).at : 0xFFFF;
+  for (let i = 0; i < 30; i++) {
+    const r = await ask([0x11, from & 255, from >> 8]); if (A.logJob !== mine || A.rlog !== list) return; if (!r || r[1]) { say('Journal non lu : ' + refusal(r)); break; } if (r.length < 33) { list.end = true; break; } from = u16(r, 3);
+    const ch = u16(r, 11), tx = r[13] & 1; list.push({ at: from, on: !!(r[13] & 8), tx, hz: u32(r, 5) * 10, s: u16(r, 9), where: String.fromCharCode(...r.slice(19, 29)).replace(/\0.*$/s, '') || (ch < 1024 ? 'Canal ' + (ch + 1) : 'Fréquence libre'), m: r[14] }); if (from === 0) { list.end = true; break; }
+  }
+  A.logBusy = false; if (!list.length) A.rlog = null; render();
+}
+/** Journal en fichier texte : appels de la page, journal de la radio, et trames du banc pour un rapport technique. */
+function exportLog() {
+  const t = d => new Date(d).toLocaleString('fr-FR'), out = ['UV-Kx OPS · ' + t(Date.now()), `${A.real ? A.port.label : 'Simulation'} · ${A.modelName} · ${A.fw}`, '', 'DANS CETTE PAGE', ...A.calls.map(c => `${t(c.at)} · ${c.tx ? 'Émission' : c.who || 'Réception'} · ${c.where} · ${mhz(c.hz)} MHz · ${Math.max(1, Math.round((c.end - c.at) / 1000))} s`), '', 'DANS LA RADIO', ...(A.rlog || []).map(x => x.on ? 'Radio allumée' : `${x.tx ? 'Émission' : 'Réception'} · ${x.where} · ${mhz(x.hz)} MHz · ${x.s} s`), '', 'DERNIÈRES TRAMES', ...(typeof lines !== 'undefined' ? lines.map(x => x.join(' ')) : [])];
+  saveFile('journal-uvkx.txt', new Blob([out.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
+}
 
 // ------------------------------------------------------------------ écrans
 function lineText(i) {
@@ -348,55 +421,59 @@ function lineText(i) {
     cells: [pw, toneText(l.rx), toneText(l.tx), ['Large', 'Étroite', 'Étroite +'][l.width] || '—', ['FM', 'AM', 'USB'][l.mode] || '—', l.list === 0 ? 'Aucune' : l.list === 25 ? 'Toutes' : 'Liste ' + l.list] };
 }
 function activity(i) { const s = A.snap; if (!s) return ['', 0]; const lv = s.sigLine === i && s.dbm !== null ? Math.max(0, Math.min(9, Math.trunc((s.dbm + 93) / 6) + 9)) : 0;
-  return s.fn === 1 && s.sel === i ? ['ÉMISSION', 0] : s.fn === 2 && s.src === i ? ['Reçoit · S' + lv, lv] : s.fn === 5 ? [s.spectrum ? 'Spectre' : s.sel === i ? 'Balayage' : 'Silence', 0] : ['Silence', 0]; }
+  return s.fn === 1 && s.sel === i ? ['ÉMISSION', 0] : s.fn === 2 && s.src === i ? [(A.heard && A.heard.live ? A.heard.who : 'Reçoit') + ' · S' + lv, lv] : s.fn === 5 ? [s.spectrum ? 'Spectre' : s.sel === i ? 'Balayage' : 'Silence', 0] : ['Silence', 0]; }
 const sel = i => (A.pickLine !== null ? A.pickLine : A.snap && A.snap.sel) === i;
 const strip = () => `<div class="strip">${[0, 1].map(i => { const t = lineText(i); return `<button data-a="pick:${i}" class="${sel(i) ? 'on' : ''}" aria-pressed="${sel(i)}"><span class="tag">${LAB[i]}</span><span><b>${t.freq}</b><small>${esc(t.title)} · ${esc(t.power)}</small></span></button>`; }).join('')}</div>`;
 /** Bandeau toujours visible : à quoi la page est reliée, quel modèle, quelle ligne ; et la banque là où l'on écrit. */
 function modeBar() {
-  const on = A.link && A.snap && !A.waiting, kind = !on ? 'off' : A.real ? 'real' : 'sim', write = /^(sec:|chan|lib:|configs)/.test(A.page), b = bank(), lost = A.waiting || 'Radio non connectée';
+  const on = A.link && A.snap && !A.waiting, kind = !on ? 'off' : A.real ? 'real' : 'sim', write = /^(sec:|chan|lib:|configs|backups|team|crew)/.test(A.page), b = bank(), lost = A.waiting || 'Radio non connectée';
   const right = [A.modelName && A.modelName.replace('UV-', ''), on && 'ligne ' + LAB[A.pickLine !== null ? A.pickLine : A.snap.sel], on && write && 'CFG ' + (b || 'M')].filter(Boolean).join(' · ');
   return `<button id="mode" class="${kind}" data-a="link" aria-label="Liaison : ${esc((A.real ? A.port.label : 'Simulation') + (on ? '' : ', ' + lost) + ', ' + right)}. Changer de radio"><i class="dot ${on ? '' : 'off'}"></i><b>${esc(A.real ? A.port.label : 'Simulation')}</b><span>${esc(on ? right : lost)}</span></button>`;
 }
 const headOf = (small, big, right = '') => `<div><div class="row"><button class="rnd" data-a="back" aria-label="Revenir">${icon('back')}</button><div class="grow"><div class="s mu">${esc(small)}</div><h1 class="title">${esc(big)}</h1></div>${right}</div>${strip()}</div>`;
 const info = (t, a, label) => `<div class="info"><span class="grow">${esc(t)}</span>${a ? `<button class="btn" data-a="${a}">${label}</button>` : ''}</div>`;
 const item = (a, left, b, small, right) => `<button class="it" data-a="${a}">${left}<span class="grow"><strong>${esc(b)}</strong><small>${esc(small)}</small></span>${right}</button>`;
+/** Lignes ajoutées à un thème du menu (plus.js). */
+const EXTRA = {};
+/** Menus sans réglage direct, à montrer aussi par numéro et dans la recherche (plus.js). */
+let MORE = () => [];
 const PAGES = {
   home() {
     const on = A.snap && !A.waiting, card = i => { const t = lineText(i), [doing, lv] = activity(i), R = ['Power', t.rx >= 2 ? 'RxDCS' : 'RxCTCS', t.tx >= 2 ? 'TxDCS' : 'TxCTCS', 'W/N', 'Mode', 'ChList'], N = ['Puissance', (t.rx >= 2 ? 'DCS' : 'CTCSS') + ' reçu', (t.tx >= 2 ? 'DCS' : 'CTCSS') + ' émis', 'Bande', 'Modulation', 'Balayage'];
-      return `<div class="card ${sel(i) ? 'on' : ''}"><button class="top" data-a="pick:${i}" aria-pressed="${sel(i)}"><span class="tag">${LAB[i]}</span><span>${esc(t.title)}</span><span class="s mu">${t.title === t.where ? '' : t.where}</span></button><button class="f" data-a="freq:${i}" aria-label="Changer la fréquence de la ligne ${LAB[i]}"><b>${t.freq}</b><span class="mu">MHz</span>${icon('edit')}<i>${doing}</i></button><div class="lv">${[...Array(9)].map((_, n) => `<u class="${n < lv ? 'on' : ''}"></u>`).join('')}</div><div class="cells">${R.map((r, n) => `<button data-a="cell:${i}:${r}"><small>${N[n]}</small><b>${esc(t.cells[n])}</b></button>`).join('')}</div></div>`; };
+      return `<div class="card ${sel(i) ? 'on' : ''}"><button class="top" data-a="pick:${i}" aria-pressed="${sel(i)}"><span class="tag">${LAB[i]}</span><span>${esc(t.title)}</span><span class="s mu">${t.title === t.where ? '' : esc(t.where)}</span></button><button class="f" data-a="freq:${i}" aria-label="Changer la fréquence de la ligne ${LAB[i]}"><b>${t.freq}</b><span class="mu">MHz</span>${icon('edit')}<i>${esc(doing)}</i></button><div class="lv">${[...Array(9)].map((_, n) => `<u class="${n < lv ? 'on' : ''}"></u>`).join('')}</div><div class="cells">${R.map((r, n) => `<button data-a="cell:${i}:${r}"><small>${N[n]}</small><b>${esc(t.cells[n])}</b></button>`).join('')}</div></div>`; };
     return { head: `<div class="row hm">${modeBar()}<button class="rnd" data-a="prefs" aria-label="Réglages de la page">${icon('gear')}</button></div><div class="logo">UV-Kx OPS</div>`,
-      view: (A.problem ? info(A.problem) : '') + `<div class="cards">${card(0)}${card(1)}</div><div class="g3"><button class="btn" data-a="call">Appel</button><button class="btn ${A.snap && A.snap.fn === 5 && !A.snap.spectrum ? 'main' : ''}" data-a="scan">Scan</button><button class="btn ${A.snap && A.snap.stealth ? 'main' : ''}" data-a="stealth">Furtif</button></div>
-<button class="menu" data-a="go:menu">${icon('sliders')}<span class="grow">Menu de la radio</span>${icon('next')}</button><div class="g4">${[['list', 'Canaux', 'go:channels'], ['bars', 'Spectre', 'spectrum'], ['team', 'Équipe', 'go:team'], ['radio', 'Écran radio', 'go:screen']].map(([i, n, a]) => `<button class="short" data-a="${a}">${icon(i)}${n}</button>`).join('')}</div>`,
-      foot: `<div class="row"><button class="short" style="width:64px;min-height:64px" data-a="go:log">${icon('list')}Journal</button><button id="ptt" class="ptt grow ${A.ptt ? A.ptt.air ? 'air' : 'ask' : ''}">${A.ptt ? A.ptt.air ? 'ÉMISSION' : 'Demande d’émission…' : 'Maintenir pour émettre (PTT)'}</button></div>` };
+      view: (A.problem ? info(A.problem) : '') + `<div class="cards">${card(0)}${card(1)}</div><div class="g4 quick"><button class="btn" data-a="call">Appel</button><button class="btn ${A.snap && A.snap.fn === 5 && !A.snap.spectrum ? 'main' : ''} ${lite() ? 'dim' : ''}" data-a="scan">Scan</button><button class="btn ${A.snap && A.snap.stealth ? 'main' : ''}" data-a="stealth">Furtif</button><button class="btn" data-a="go:cuts">Plus…</button></div>
+<button class="menu" data-a="go:menu">${icon('sliders')}<span class="grow">Menu de la radio</span>${icon('next')}</button><div class="g4">${[['list', 'Canaux', 'go:channels'], ['bars', 'Spectre', 'spectrum'], ['team', 'Équipe', 'go:team'], ['radio', 'Écran radio', 'go:screen']].map(([i, n, a]) => `<button class="short ${lite() && (a === 'spectrum' || a === 'go:screen') ? 'dim' : ''}" data-a="${a}">${icon(i)}${n}</button>`).join('')}</div>`,
+      foot: `<div class="row"><button class="short" style="width:64px;min-height:64px" data-a="go:log">${icon('list')}Journal</button><button id="ptt" class="ptt grow ${lite() ? 'dim' : ''} ${A.ptt ? A.ptt.air ? 'air' : 'ask' : ''}">${A.ptt ? A.ptt.air ? 'ÉMISSION' : 'Demande d’émission…' : lite() ? 'PTT : par le câble ou le boîtier' : 'Maintenir pour émettre (PTT)'}</button></div>` };
   },
   menu() {
     const q = A.query.trim(), plain = s => s.toLowerCase().normalize('NFD').replace(/\p{M}+/gu, ''), list = settingsOf(A.model);
     const row = (s, two) => item(`go:sec:${s.sec}:${s.p}`, `<b style="width:44px;font-size:20px">${numOf(s)}</b>`, s.name, two, `<b style="max-width:130px;text-align:right;font-size:15px">${esc(A.values[s.p] == null ? isAction(s) ? 'Choisir' : '…' : labelOf(s, A.values[s.p], A.model))}</b>`);
-    const hits = q ? list.filter(s => /^\d+$/.test(q) ? String(numOf(s)).startsWith(q) : plain(s.name).includes(plain(q)) || plain(s.radio).includes(plain(q))) : null;
-    const body = hits ? hits.length ? `<div class="list two">${hits.map(s => row(s, CAT.sections.find(x => x.id === s.sec).name)).join('')}</div>` : info('Aucun réglage trouvé. Essayez le nom affiché par la radio, par exemple « Sql ».')
-      : `<div class="seg"><button data-a="bynum:0" class="${A.byNum ? '' : 'on'}">Par thème</button><button data-a="bynum:1" class="${A.byNum ? 'on' : ''}">Par numéro</button></div>` + (A.byNum ? `<div class="list two">${list.map(s => row(s, s.radio)).join('')}</div>`
-        : A.tiles ? `<div class="tiles">${CAT.sections.map(s => `<button data-a="go:sec:${s.id}">${icon(s.icon)}<span><strong>${s.name}</strong><br><small class="mu">${s.set.filter(x => x.num[A.model] != null).length} réglages</small></span></button>`).join('')}</div>`
+    const hits = q ? list.filter(s => /^\d+$/.test(q) ? String(numOf(s)).startsWith(q) : plain(s.name).includes(plain(q)) || plain(s.radio).includes(plain(q))) : null, own = MORE().filter(s => q && (/^\d+$/.test(q) ? String(s.num[A.model]).startsWith(q) : plain(s.name + ' ' + s.radio).includes(plain(q))));
+    const body = hits ? hits.length + own.length ? `<div class="list two">${hits.map(s => row(s, CAT.sections.find(x => x.id === s.sec).name)).join('')}${own.map(s => s.row).join('')}</div>` : info('Aucun réglage trouvé. Essayez le nom affiché par la radio, par exemple « Sql ».')
+      : `<div class="seg"><button data-a="bynum:0" class="${A.byNum ? '' : 'on'}">Par thème</button><button data-a="bynum:1" class="${A.byNum ? 'on' : ''}">Par numéro</button></div>` + (A.byNum ? `<div class="list two">${[...list.map(s => [numOf(s), row(s, s.radio)]), ...MORE().map(s => [s.num[A.model], s.row])].sort((a, b) => a[0] - b[0]).map(x => x[1]).join('')}</div>`
+        : A.tiles ? `<div class="tiles">${CAT.sections.map(s => `<button data-a="go:sec:${s.id}">${icon(s.icon)}<span><strong>${s.name}</strong><br><small class="mu">${s.set.filter(x => list.includes(x)).length} réglages</small></span></button>`).join('')}</div>`
         : `<div class="list two">${CAT.sections.map(s => item('go:sec:' + s.id, `<span class="ic">${icon(s.icon)}</span>`, s.name, s.sum, icon('next'))).join('')}</div>`) + `<div class="list">${item('go:configs', `<span class="ic">${icon('save')}</span>`, 'Mes configurations', 'Enregistrer ou rappeler vos réglages', icon('next'))}</div>`;
     return { head: headOf(A.modelName, 'Menu de la radio'), view: `<div class="row"><input class="q" id="q" data-i="query" aria-label="Chercher un réglage" placeholder="Un nom ou un numéro : bip, 38…" value="${esc(A.query)}"><button class="btn" data-a="tiles" aria-label="${A.tiles ? 'Liste' : 'Tuiles'}">${icon(A.tiles ? 'list' : 'tiles')}</button></div>${body}` };
   },
   sec(id) {
     const sec = CAT.sections.find(s => s.id === id), L = A.snap ? LAB[A.snap.sel] : '', l = A.snap && A.snap.lines[A.snap.sel];
-    const rows = sec.set.filter(s => s.num[A.model] != null).map(s => { const k = kindOf(s, A.model), v = A.values[s.p], txt = v == null ? isAction(s) ? 'Choisir' : '…' : labelOf(s, v, A.model), open = A.open === s.p && (v != null || isAction(s)), num = `<span class="num">${numOf(s)}</span>`, mid = h => `<span class="grow"><strong>${esc(s.name)}</strong><small>${esc(s.radio)}${h && s.help ? '<br>' + esc(s.help) : ''}</small></span>`;
+    const known = settingsOf(A.model), rows = sec.set.filter(s => known.includes(s)).map(s => { const k = kindOf(s, A.model), v = A.values[s.p], txt = v == null ? isAction(s) ? 'Choisir' : A.loading ? '…' : 'Non disponible' : labelOf(s, v, A.model), open = A.open === s.p && (v != null || isAction(s)), num = `<span class="num">${numOf(s)}</span>`, mid = h => `<span class="grow"><strong>${esc(s.name)}</strong><small>${esc(s.radio)}${h && s.help ? '<br>' + esc(s.help) : ''}</small></span>`;
       if (k.s) return `<button class="it" data-pos="${s.p}" data-a="set:${s.p}:${v ? 0 : 1}" role="switch" aria-checked="${!!v}">${num}${mid(1)}<b>${txt}</b><span class="sw ${v ? 'on' : ''}"></span></button>`;
       if (k.r) return `<div data-pos="${s.p}"><div class="it">${num}${mid(1)}<b style="font-size:18px" id="rv${s.p}">${txt}</b></div>${v == null ? '' : `<div class="rg"><input type="range" aria-label="${esc(s.name)}" data-r="${s.p}" min="${k.r[0]}" max="${k.r[1]}" value="${v}"></div>`}</div>`;
       if (k.n !== undefined) return `<button class="it" data-pos="${s.p}" data-a="chnum:${s.p}">${num}${mid(1)}<span class="val">${txt}${icon('next')}</span></button>`;
       const ft = s.radio === 'SetFnt';
       return `<button class="it" data-pos="${s.p}" data-a="open:${s.p}" aria-expanded="${open}">${num}${mid(0)}<span class="val">${esc(txt)}${icon(open ? 'up' : 'down')}</span></button>` + (open ? `<div class="opts ${ft ? 'ft' : ''}">${s.help ? `<p>${esc(s.help)}</p>` : ''}<div class="sc">${k.c.map(([x, n]) => `<button data-a="set:${s.p}:${x}" class="${x === v ? 'on' : ''}">${ft ? `<span class="grow"><span style="font-size:14px">${x + 1} · ${esc(n)}</span><canvas data-font="${x}" width="112" height="26" style="width:224px;height:52px"></canvas></span>` : `<span class="grow">${esc(n)}</span>`}${x === v ? icon('check') : ''}</button>`).join('')}</div></div>` : ''); }).join('');
     return { head: headOf('Menu de la radio', sec.name, '<button class="btn" data-a="go:home">Quitter</button>'),
-      view: (A.problem ? info(A.problem, 'reload', 'Relire') : '') + (id === 'safe' ? info('Mêmes réglages que sur la radio, avec une confirmation avant de les appliquer.') : sec.set.some(s => s.line) && L ? info((id === 'freq' ? `Vous réglez la ligne ${L}.` : id === 'tx' ? `La puissance est celle de la ligne ${L}.` : `« PTT ID » est celui de la ligne ${L}.`) + ' Touchez l’autre fréquence, en haut, pour changer de ligne.' + (l && l.kind === 0 ? ` Le canal ${l.number} est enregistré à chaque choix.` : '')) : '') + `<div class="list">${rows}</div>` };
+      view: (A.problem ? info(A.problem, 'reload', 'Relire') : '') + (id === 'safe' ? info('Mêmes réglages que sur la radio, avec une confirmation avant de les appliquer.') : sec.set.some(s => s.line) && L ? info((id === 'freq' ? `Vous réglez la ligne ${L}.` : id === 'tx' ? `La puissance est celle de la ligne ${L}.` : `« PTT ID » est celui de la ligne ${L}.`) + ' Touchez l’autre fréquence, en haut, pour changer de ligne.' + (l && l.kind === 0 ? ` Le canal ${l.number} est enregistré à chaque choix.` : '')) : '') + `<div class="list">${rows}${EXTRA[id] ? EXTRA[id]() : ''}</div>` };
   },
   configs() { const c = configs(); return { head: headOf('Menu de la radio', 'Mes configurations'), view: `<button class="btn main" style="width:100%" data-a="saveconf">Enregistrer les réglages actuels</button>` + (c.length ? `<div class="list">${c.map((x, i) => `<div class="it"><span class="grow"><strong>${esc(x.name)}</strong><small>${new Date(x.date).toLocaleDateString('fr-FR')} · ${MODELS[x.model]}</small></span><button class="btn" data-a="recall:${i}">Rappeler</button><button class="btn" data-a="delconf:${i}" aria-label="Supprimer ${esc(x.name)}">✕</button></div>`).join('')}</div>` : info('Aucune configuration pour l’instant.')) + info('« Rappeler » applique aussitôt la configuration à la radio, et peut être annulé. Les réglages de ligne et les réglages protégés n’en font pas partie.') }; },
   channels() {
-    const c = A.chans || {}, ids = Object.keys(c).map(Number).sort((a, b) => a - b), q = A.cq.trim().toLowerCase(), lists = [...new Set(ids.map(i => c[i][27]))].filter(x => x > 0 && x < 25).sort((a, b) => a - b);
+    const c = seen(), D = A.draft, ids = Object.keys(c).map(Number).sort((a, b) => a - b), q = A.cq.trim().toLowerCase(), lists = [...new Set(ids.map(i => c[i][27]))].filter(x => x > 0 && x < 25).sort((a, b) => a - b);
     const F = [['all', 'Tous'], ['tx', 'Émission'], ['rx', 'Écoute seule'], ...lists.map(x => ['l' + x, 'Liste ' + x])], show = ids.filter(i => { const e = Rec.edit(c[i]), f = A.filter; return (f === 'all' || (f === 'rx' ? e.rxOnly || e.mode : f === 'tx' ? !e.rxOnly && !e.mode : e.list === +f.slice(1) || e.list === 25)) && (!q || e.name.toLowerCase().includes(q) || String(i + 1) === q || mhz(e.hz).includes(q.replace('.', ','))); });
     return { head: headOf(A.read > 0 && A.read < 1024 ? `Lecture ${A.read} / 1 024…` : `${ids.length} sur 1 024`, 'Canaux', `<button class="btn" data-a="newchan" ${A.read < 1024 ? 'disabled' : ''}>Nouveau</button>`),
-      view: `<input class="q" id="cq" data-i="cq" aria-label="Chercher un canal" placeholder="Nom, numéro ou fréquence" value="${esc(A.cq)}"><div class="chips">${F.map(([k, n]) => `<button data-a="filter:${k}" class="${A.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div><button class="btn" style="width:100%;margin-top:10px" data-a="go:lib">Bibliothèque : secours, mer, PMR, aviation…</button>` +
-        (show.length ? `<div class="list two">${show.map(i => { const e = Rec.edit(c[i]), at = k => A.snap && A.snap.lines[k] && A.snap.lines[k].kind === 0 && A.snap.lines[k].number === i + 1; return `<div class="it" style="padding-right:10px"><button class="grow row" data-a="go:chan:${i}" aria-label="Modifier le canal ${i + 1}"><b class="mu" style="width:34px">${i + 1}</b><span class="grow"><strong>${esc(e.name || 'Sans nom')}</strong><small>${mhz(e.hz)} · ${e.rxOnly || e.mode ? 'écoute seule' : powerLabel(e.power, A.model)}${e.rx ? ' · ' + toneLabel(e.rx) : ''}</small></span></button>${[0, 1].map(k => `<button class="ab ${at(k) ? 'on' : ''}" data-a="place:${i}:${k}" aria-label="Mettre sur la ligne ${LAB[k]}">${LAB[k]}</button>`).join('')}</div>`; }).join('')}</div>` : info(A.read === 1024 ? 'Aucun canal trouvé.' : 'Lecture des canaux dans la radio…')) + `<button class="btn" style="width:100%;margin-top:10px" data-a="rechans">Relire la radio</button>` };
+      view: `<input class="q" id="cq" data-i="cq" aria-label="Chercher un canal" placeholder="Nom, numéro ou fréquence" value="${esc(A.cq)}"><div class="chips">${F.map(([k, n]) => `<button data-a="filter:${k}" class="${A.filter === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="g2 tools"><button class="btn" data-a="go:lib">Bibliothèque</button><button class="btn" data-a="go:backups">Sauvegardes</button><button class="btn" data-a="storeline" ${A.read < 1024 ? 'disabled' : ''}>Enregistrer la ligne</button><button class="btn" data-a="draft" ${A.read < 1024 || D ? 'disabled' : ''}>Préparer un lot</button></div>` + (D ? `<div class="info"><span class="grow"><b>${Object.keys(D).length} changement${Object.keys(D).length > 1 ? 's' : ''} préparé${Object.keys(D).length > 1 ? 's' : ''}</b>, rien n’est encore dans la radio.</span></div><div class="g2" style="margin:8px 0 0"><button class="btn" data-a="draftoff">Abandonner</button><button class="btn main" data-a="draftsend" ${Object.keys(D).length ? '' : 'disabled'}>Envoyer</button></div>` : '') +
+        (show.length ? `<div class="list two">${show.map(i => { const e = Rec.edit(c[i]), at = k => A.snap && A.snap.lines[k] && A.snap.lines[k].kind === 0 && A.snap.lines[k].number === i + 1; return `<div class="it" style="padding-right:10px"><button class="grow row" data-a="go:chan:${i}" aria-label="Modifier le canal ${i + 1}"><b class="mu" style="width:34px">${i + 1}</b><span class="grow"><strong>${esc(e.name || 'Sans nom')}${D && D[i] ? ' · préparé' : ''}</strong><small>${mhz(e.hz)} · ${e.rxOnly || e.mode ? 'écoute seule' : powerLabel(e.power, A.model)}${e.rx ? ' · ' + toneLabel(e.rx) : ''}</small></span></button>${[0, 1].map(k => `<button class="ab ${at(k) ? 'on' : ''}" data-a="place:${i}:${k}" aria-label="Mettre sur la ligne ${LAB[k]}">${LAB[k]}</button>`).join('')}</div>`; }).join('')}</div>` : info(A.read === 1024 ? 'Aucun canal trouvé.' : 'Lecture des canaux dans la radio…')) + `<button class="btn" style="width:100%;margin-top:10px" data-a="rechans">Relire la radio</button>` };
   },
   lib(n) {
     const what = c => `${mhz(c.hz)} · ${['FM', 'AM', 'USB'][c.mode]} · ${c.rxOnly || c.mode ? 'écoute seule' : 'émission permise'}${c.tx ? ' · ' + c.tx : ''}`, quiet = p => p.ch.every(c => c.rxOnly || c.mode);
@@ -406,20 +483,19 @@ const PAGES = {
 <label class="fld"><span><b>Placer à partir du canal</b><small class="mu s">Dans des places libres</small></span><input id="libfrom" data-i="libFrom" inputmode="numeric" value="${esc(A.libFrom ?? '101')}"></label><button class="btn main" style="width:100%;margin-top:10px" data-a="libadd:${n}" ${ready && left && !A.pending ? '' : 'disabled'}>${A.pending ? 'Ajout en cours…' : ready ? `Ajouter ${left} ${left > 1 ? 'canaux' : 'canal'} à la radio` : 'Lecture des canaux de la radio…'}</button><p class="s mu" style="padding:12px 2px">Source : ${esc(p.source)}</p>` };
   },
   chan(n) {
-    const i = +n, r = A.chans && A.chans[i]; if (!r) return { head: headOf('Canaux', 'Canal ' + (i + 1)), view: info('Ce canal est vide.') }; const e = Rec.edit(r), so = (f, o, v) => `<select data-f="${f}" id="f-${f}">${o.map(([x, t]) => `<option value="${x}" ${x == v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, f = (n, c, h = '') => `<label class="fld"><span><b>${n}</b>${h ? `<small class="mu s">${h}</small>` : ''}</span>${c}</label>`, tones = [...Array(259)].map((_, v) => [v, toneLabel(v)]);
-    return { head: headOf('Canaux', 'Canal ' + (i + 1), `<button class="btn bad" data-a="erase:${i}">Effacer</button>`), view: `<div class="list">` + f('Nom', `<input data-f="name" id="f-name" maxlength="10" value="${esc(e.name)}">`, '10 caractères au plus') + f('Fréquence', `<input data-f="hz" id="f-hz" inputmode="decimal" value="${mhz(e.hz)}">`, 'En MHz') +
+    const i = +n, r = A.chans && seen()[i]; if (!r) return { head: headOf('Canaux', 'Canal ' + (i + 1)), view: info('Ce canal est vide.') }; const e = Rec.edit(r), so = (f, o, v) => `<select data-f="${f}" id="f-${f}">${o.map(([x, t]) => `<option value="${x}" ${x == v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`, f = (n, c, h = '') => `<label class="fld"><span><b>${n}</b>${h ? `<small class="mu s">${h}</small>` : ''}</span>${c}</label>`, tones = [...Array(259)].map((_, v) => [v, toneLabel(v)]);
+    return { head: headOf('Canaux', 'Canal ' + (i + 1), `<button class="btn bad" data-a="erase:${i}">Effacer</button>`), view: `<div class="list">` + f('Nom', `<input data-f="name" id="f-name" maxlength="10" value="${esc(e.name)}">`, '10 caractères au plus') + f('Numéro du canal', `<input id="f-move" data-move="${i}" inputmode="numeric" value="${i + 1}">`, 'Changer le numéro déplace le canal') + f('Pas de fréquence', `<select id="f-step" data-step="${i}">${STEP_ENUM.map((x, k) => [x, k]).sort((a, b) => a[0] - b[0]).map(([x, k]) => `<option value="${k}" ${k === r[14] ? 'selected' : ''}>${String(x / 1000).replace('.', ',')} kHz</option>`).join('')}</select>`) + f('Fréquence', `<input data-f="hz" id="f-hz" inputmode="decimal" value="${mhz(e.hz)}">`, 'En MHz') +
       f('Puissance', so('power', [[0, 'Selon SetPwr'], ...CAT.powers[A.model].map((w, k) => [k + 1, w])], e.power)) + f('Largeur de bande', so('narrow', [[0, 'Large'], [1, 'Étroite']], +e.narrow)) + f('Modulation', so('mode', [[0, 'FM'], [1, 'AM'], [2, 'USB']], e.mode)) + f('Sous-canal reçu', so('rx', tones, e.rx)) + f('Sous-canal émis', so('tx', tones, e.tx)) + f('Liste de balayage', so('list', [[0, 'Aucune'], [25, 'Toutes'], ...[...Array(24)].map((_, k) => [k + 1, 'Liste ' + (k + 1)])], e.list)) +
       f('Décalage relais', so('dir', [[0, 'Aucun'], [1, '+'], [2, '−']], e.dir)) + (e.dir ? f('Valeur du décalage', `<input data-f="shift" id="f-shift" inputmode="decimal" value="${mhz(e.shift)}">`, `Émission sur ${mhz(e.dir === 1 ? e.hz + e.shift : e.hz - e.shift)}`) : '') + `<button class="it" data-a="rxonly:${i}" role="switch" aria-checked="${e.rxOnly}"><span class="grow"><strong>Écoute seule</strong><small>Bloque l’émission sur ce canal.</small></span><span class="sw ${e.rxOnly ? 'on' : ''}"></span></button></div>` + info('Chaque changement est enregistré aussitôt dans la radio, puis relu.') };
   },
   spectrum() {
     const B = (id, n, a, c = '', l = '') => `<button class="btn ${c}" id="${id}" data-a="${a}" ${l ? `aria-label="${l}"` : ''} disabled>${n}</button>`;
     const row = (name, id, less, more) => `<div class="stp"><span class="nm">${name}</span>${B(`sp-${id}1`, '−', less, '', name + ' moins')}<span class="sv"><b id="sp-${id}"></b><small id="sp-${id}n"></small></span>${B(`sp-${id}2`, '+', more, '', name + ' plus')}</div>`;
-    return { head: headOf(A.real ? 'Mesuré par la radio' : 'Signaux simulés', 'Spectre'), view: `<div class="spec"><div class="box"><div class="spt"><button class="big" data-a="spask" aria-label="Centrer le spectre sur une fréquence"><b id="sp-f"></b><span id="sp-u" class="mu"></span>${icon('edit')}</button><span class="lv2"><b id="sp-d"></b><small id="sp-m" class="mu"></small></span></div>
-<canvas id="spec" aria-label="Spectre. Toucher pour choisir une fréquence"></canvas><div class="ax s mu"><span id="sp-l"></span><span id="sp-c"></span><span id="sp-r"></span></div><div class="stat"><span id="sp-s" class="s"></span><button class="lnk" id="sp-x" data-a="spclear" hidden>Lâcher le point</button></div>
-<div class="g4 nav">${B('sp-v1', '◀◀', 'spmove:-1', '', 'Plage plus basse')}${B('sp-n1', '◀', 'spnudge:-1', '', 'Point précédent')}${B('sp-n2', '▶', 'spnudge:1', '', 'Point suivant')}${B('sp-v2', '▶▶', 'spmove:1', '', 'Plage plus haute')}</div><button class="btn main" id="sp-go" data-a="spgo" hidden>Reprendre le balayage</button></div>
-<div class="box"><div class="g2" style="margin:0">${B('sp-a', 'Mettre sur A', 'tune:0')}${B('sp-b', 'Mettre sur B', 'tune:1')}</div>${row('Largeur', 'w', 'spset:points:-1', 'spset:points:1')}${row('Pas', 'p', 'spset:step:-1', 'spset:step:1')}${row('Seuil', 't', 'spthr:-1', 'spthr:1')}<div class="g3" style="margin-bottom:0">${B('sp-k', 'Centrer', 'spmid')}${B('sp-ta', 'Seuil auto', 'spauto')}${B('sp-j', 'Ignorer', 'spskip')}</div></div></div>` };
+    return { head: headOf(A.real ? 'Mesuré par la radio' : 'Signaux simulés', 'Spectre', `<button class="btn" id="sp-fall" data-a="spfall" aria-expanded="${specFall()}">Cascade ${specFall() ? '▴' : '▾'}</button>`), view: `<div class="spec"><div class="box"><div class="spt"><button class="big" data-a="spask" aria-label="Centrer le spectre sur une fréquence"><b id="sp-f"></b><span id="sp-u" class="mu"></span>${icon('edit')}</button><span class="lv2"><b id="sp-d"></b><small id="sp-m" class="mu"></small></span></div>
+<canvas id="spec" class="${specFall() ? 'fall' : ''}" aria-label="Spectre. Toucher pour choisir une fréquence"></canvas><div class="ax s mu"><span id="sp-l"></span><span id="sp-c"></span><span id="sp-r"></span></div><div class="stat"><span id="sp-s" class="s"></span><button class="lnk" id="sp-x" data-a="spclear" hidden>Lâcher le point</button><button class="btn main" id="sp-go" data-a="spgo" hidden>Reprendre</button></div>
+<div class="nav">${B('sp-v1', '◀◀', 'spmove:-1', '', 'Plage plus basse')}${B('sp-n1', '◀', 'spnudge:-1', '', 'Point précédent')}${B('sp-k', 'Centrer', 'spmid')}${B('sp-n2', '▶', 'spnudge:1', '', 'Point suivant')}${B('sp-v2', '▶▶', 'spmove:1', '', 'Plage plus haute')}</div></div>
+<div class="box"><div class="g3" style="margin:0">${B('sp-a', 'Mettre sur A', 'tune:0')}${B('sp-b', 'Mettre sur B', 'tune:1')}${B('sp-j', 'Ignorer', 'spskip')}</div>${row('Largeur', 'w', 'spset:points:-1', 'spset:points:1')}${row('Pas', 'p', 'spset:step:-1', 'spset:step:1')}<div class="thr">${row('Seuil', 't', 'spthr:-1', 'spthr:1')}${B('sp-ta', 'Auto', 'spauto', '', 'Seuil automatique')}</div></div></div>` };
   },
-  team() { return { head: headOf('UV-Kx OPS', 'Équipe'), view: info('La maquette de cet écran n’est pas encore validée. Il sera essayé ici avant d’être codé sur Android.') }; },
   screen() {
     const K = (k, n, s = '') => `<button class="key" data-k="${k}"><b>${n}</b>${s ? `<small>${s}</small>` : ''}</button>`;
     return { head: headOf(A.modelName, 'Écran radio'), view: `<div class="scr"><div class="box"><canvas class="lcd" id="lcd2" width="128" height="64" aria-label="Écran de la radio"></canvas><p class="s mu" id="lcds" style="margin-top:6px"></p></div>
@@ -427,16 +503,17 @@ const PAGES = {
   },
   log() {
     const t = d => new Date(d).toLocaleTimeString('fr-FR'), row = (b, s, r) => `<div class="it"><span class="grow"><strong>${esc(b)}</strong><small>${esc(s)}</small></span><b>${r}</b></div>`;
-    return { head: headOf('UV-Kx OPS', 'Journal'), view: `<div class="seg"><button data-a="logtab:0" class="${A.rlog ? '' : 'on'}">Dans cette page</button><button data-a="logtab:1" class="${A.rlog ? 'on' : ''}">Dans la radio</button></div>` + (A.rlog ? A.rlog.length ? `<div class="list">${A.rlog.map(x => x.on ? row('Radio allumée', '', '') : row(x.tx ? 'Émission' : 'Réception', `${x.where} · ${mhz(x.hz)} MHz${x.tx ? '' : ' · S' + x.m}`, x.s + ' s')).join('')}</div>` : info('Lecture…') : A.calls.length ? `<div class="list">${A.calls.map(c => row((c.tx ? 'Émission' : 'Réception') + ' · ' + t(c.at), `${c.where} · ${mhz(c.hz)} MHz${c.dbm !== null ? ' · −' + Math.abs(Math.round(c.dbm)) + ' dBm' : ''}`, Math.max(1, Math.round((c.end - c.at) / 1000)) + ' s')).join('')}</div>` : info('Aucun appel depuis l’ouverture de la page.')) };
+    return { head: headOf('UV-Kx OPS', 'Journal', '<button class="btn" data-a="logout">Exporter</button>'), view: `<div class="seg"><button data-a="logtab:0" class="${A.rlog ? '' : 'on'}">Dans cette page</button><button data-a="logtab:1" class="${A.rlog ? 'on' : ''}">Dans la radio</button></div>` + (A.rlog ? A.rlog.length ? `<div class="list">${A.rlog.map(x => x.on ? row('Radio allumée', '', '') : row(x.tx ? 'Émission' : 'Réception', `${x.where} · ${mhz(x.hz)} MHz${x.tx ? '' : ' · S' + x.m}`, x.s + ' s')).join('')}</div>` + (A.rlog.end ? '' : `<button class="btn" style="width:100%;margin-top:10px" data-a="logmore" ${A.logBusy ? 'disabled' : ''}>${A.logBusy ? 'Lecture…' : 'Charger les précédents'}</button>`) : info('Lecture…') : A.calls.length ? `<div class="list">${A.calls.map(c => row((c.tx ? 'Émission' : c.who || 'Réception') + ' · ' + t(c.at), `${c.where} · ${mhz(c.hz)} MHz${c.dbm !== null ? ' · −' + Math.abs(Math.round(c.dbm)) + ' dBm' : ''}`, Math.max(1, Math.round((c.end - c.at) / 1000)) + ' s')).join('')}</div>` : info('Aucun appel depuis l’ouverture de la page.')) };
   }
 };
 function render() {
-  $('app').dataset.theme = A.theme; const [p, arg] = A.page.split(':'), x = PAGES[p](arg), typing = document.activeElement && $('view').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName) ? document.activeElement : null;
+  camouflage(); $('app').dataset.theme = A.theme; const [p, arg] = A.page.split(':'), x = PAGES[p](arg), typing = document.activeElement && $('view').contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName) ? document.activeElement : null;
   paint('head', (p === 'home' ? '' : modeBar()) + x.head);
   if (typing && typing.dataset.i && painted.view !== x.view) { const at = typing.selectionStart, id = typing.id; paint('view', x.view); const e = $(id); if (e) { e.focus(); try { e.setSelectionRange(at, at); } catch (_) {} } }
   else if (!typing || typing.type === 'range' && !held) { const list = document.querySelector('.opts .sc'), y = list && list.scrollTop, before = painted.view; paint('view', x.view); if (before !== painted.view) { const l = document.querySelector('.opts .sc'), on = l && l.querySelector('.on'); if (l) l.scrollTop = y != null ? y : on ? on.offsetTop - l.offsetTop - 96 : 0; fonts(); } }
   paint('foot', x.foot || ''); paint('bar', A.notice ? `<span>${esc(A.notice)}</span>${A.undo ? '<button data-a="undo">Annuler</button>' : ''}` : ''); paint('over', A.dialog || ''); modal();
   if (p === 'spectrum') { specPaint(); drawSpectrum(); } if (window.drawSet) drawSet();
+  if (p === 'map') mapPaint();
 }
 function fonts() { document.querySelectorAll('canvas[data-font]').forEach(c => { const g = c.getContext('2d'); g.fillStyle = getComputedStyle(c).color; Lcd.small(g, 1, 0, 'ABCDabcd', +c.dataset.font); Lcd.big(g, 0, 10, '446,00625', +c.dataset.font); }); }
 /** Fenêtre ouverte : tout le reste est hors d'atteinte, souris et clavier, et le curseur est dedans. Fermée : il revient où il était. */
@@ -472,6 +549,7 @@ function natHelp(e) {
   sheet('Radio non connectée en Bluetooth', `<p>1. Il faut un UV-K10 Pro avec le firmware 0.95.044 ou plus.\n2. Sur la radio : MENU, puis BlueTh sur ON.\n3. Fermez l’appli KISS BT et déconnectez tout autre téléphone.\n4. Si la radio n’est pas dans la liste, affichez tous les appareils.</p><p class="s mu">Détail : ${esc(e.name + ' · ' + e.message)}</p><button class="btn main" data-a="plug:nat">Réessayer</button><button class="btn" data-a="plug:natall">Voir tous les appareils</button>`);
 }
 async function plug(what) {
+  if (what === 'app') { A.dialog = null; render(); return appPlug(); }
   if (TABS) TABS.postMessage('prend');
   A.dialog = null; if (what === 'bt') A.notice = 'Connexion au boîtier… Acceptez l’association si l’ordinateur la demande.'; render(); const K = what === 'bt' ? RelayBox : what === 'nat' || what === 'natall' ? NativeRadio : what === 'direct' ? UsbCable : Cable;
   if (A.real) { const old = A.port; A.gen++; A.link = null; A.real = false; old.close(); await wait(400); }
@@ -480,24 +558,28 @@ async function plug(what) {
   catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError' && !e.step && what !== 'nat') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (what.startsWith('nat') && e.name !== 'SecurityError' && e.name !== 'NotAllowedError' || what === 'nat' && e.name === 'NotFoundError') return natHelp(e); if (what === 'bt' && e.name !== 'SecurityError' && e.name !== 'NotAllowedError') return boxHelp(e); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
 }
 const ACT = {
-  go: (...p) => { A.dialog = null; if (p[0] === 'screen' && notHere('Écran et touches')) return; const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') || A.page === 'lib' ? 'channels' : A.page.startsWith('lib:') ? 'lib' : 'home'), pick: i => pick(+i), freq: i => askFreq(+i),
+  go: (...p) => { A.dialog = null; if (p[0] === 'screen' && notHere('Écran et touches')) return; const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') || A.page === 'lib' || A.page === 'backups' ? 'channels' : A.page.startsWith('lib:') ? 'lib' : A.page === 'rgb' ? 'sec:screen' : A.page.startsWith('crew:') || A.page === 'callers' || A.page === 'map' ? 'team' : A.page.startsWith('cut:') ? 'cuts' : A.page.startsWith('help:') ? 'help' : 'home'), pick: i => pick(+i), freq: i => askFreq(+i),
   async cell(i, r) { const s = byRadio(r); await pick(+i); if (A.snap && A.snap.sel === +i) go('sec:' + s.sec, s.p); }, open: p => { A.open = A.open === +p ? 0 : +p; render(); }, set: (p, v) => choose(byPos(+p), +v), bynum: n => { A.byNum = n === '1'; mem.set('byNum', A.byNum); render(); }, tiles: () => { A.tiles = !A.tiles; A.byNum = false; mem.set('tiles', A.tiles); render(); }, reload: () => { A.problem = null; A.values = {}; load(); },
   chnum(p) { const s = byPos(+p), k = kindOf(s, A.model); dialog(title(s), 'Numéro du canal, de 1 à 1 024.' + (k.n != null ? ' Vide : aucun.' : ''), 'Enregistrer', () => { const t = (A.input || '').trim(); if (!t && k.n != null) return choose(s, k.n); const n = +t; n >= 1 && n <= 1024 && Number.isInteger(n) ? choose(s, n - 1) : say('Numéro de canal de 1 à 1 024'); }, false, A.values[s.p] < 1024 ? String(A.values[s.p] + 1) : ''); },
-  saveconf: saveConfig, recall: i => recall(configs()[i]), delconf: i => { const c = configs(), [x] = c.splice(+i, 1); mem.set('configs', c); say(`« ${x.name} » supprimée`, () => { mem.set('configs', [...configs(), x]); say('Configuration remise'); }); },
-  filter: f => { A.filter = f; render(); }, place: (i, l) => place(+i, +l), newchan: newChannel, libadd: n => addList(+n), libpick(i) { const o = A.libOff || []; A.libOff = o.includes(+i) ? o.filter(x => x !== +i) : [...o, +i]; render(); }, erase: i => eraseChannel(+i), rxonly: i => editField(+i, 'rxOnly'), rechans: () => readChannels(true),
+  saveconf: saveConfig, recall: i => recall(configs()[i]), delconf: i => { const c = configs(), [x] = c.splice(+i, 1); mem.set('configs', c); say(`« ${x.name} » supprimée`, local(() => { mem.set('configs', [...configs(), x]); say('Configuration remise'); })); },
+  filter: f => { A.filter = f; render(); }, place: (i, l) => place(+i, +l), newchan: newChannel, libadd: n => addList(+n), libpick(i) { const o = A.libOff || []; A.libOff = o.includes(+i) ? o.filter(x => x !== +i) : [...o, +i]; render(); }, erase: i => eraseChannel(+i), rxonly: i => editField(+i, 'rxOnly'), rechans: () => A.draft ? say('Envoyez ou abandonnez d’abord les changements préparés') : readChannels(true), draft() { A.draft = {}; say('Vos changements seront gardés ici jusqu’à « Envoyer »'); }, draftsend: () => sendDraft(), draftoff() { const d = A.draft, go2 = () => { A.draft = null; say('Changements abandonnés, la radio n’a pas bougé'); }; Object.keys(d).length ? dialog('Abandonner les changements ?', 'La radio n’a pas été modifiée.', 'Abandonner', go2, true) : go2(); },
   async call() { let v = A.values[44]; if (v === undefined) { const r = decodeSettings(await ask([0x0A, 1, 44]), [44]); v = r && r[44]; } if (v == null || v > 1023) return say('Canal d’appel inconnu : réglez-le dans Menu, Appels et codes'); place(v, A.snap ? A.snap.sel : 0); },
-  scan() { if (!notHere('Scan') && A.link) A.link.send(Proto.key(Proto.KEYS.STAR, true)); }, async stealth() { const on = A.snap && A.snap.stealth, why = refusal(await ask([7, on ? 0 : 1])); say(why ? 'Furtif : ' + why : on ? 'Écran et voyants de la radio rallumés' : 'Écran et voyants de la radio éteints'); },
-  spectrum: () => A.link && A.rev ? openSpectrum() : say('Radio non connectée'), spask: () => specAsk(), spclear() { A.chosen = null; specPaint(); drawSpectrum(); }, spnudge: d => specNudge(+d), spmove(d) { const w = A.want || {}; A.chosen = null; if (!specLive() && !A.turning) return; A.want = Object.assign(w, { move: (w.move || 0) + +d, mid: undefined }); specPaint(); if (!A.turning) specWork(); },
+  scan() {
+    if (notHere('Scan')) return; if (!A.link || !A.snap || A.locked || A.ptt || A.op) return say(A.locked || 'Impossible pour l’instant, réessayez'); const star = () => A.link && A.link.send(Proto.key(Proto.KEYS.STAR, true)), l = A.snap.lines[A.snap.sel]; if (A.snap.fn === 5 || !l || l.kind === 0) return star();
+    sheet('Scan en mode fréquence', `<p>La ligne ${LAB[A.snap.sel]} est en fréquence libre : le scan y balaierait les fréquences, pas vos canaux.</p><button class="btn main" data-a="scanch">Passer sur un canal et scanner les canaux</button><button class="btn" data-a="scanf">Scanner les fréquences</button>`); ACT.scanf = () => { A.dialog = null; render(); star(); };
+    ACT.scanch = async () => { A.dialog = null; render(); const sel = A.snap.sel, other = A.snap.lines[1 - sel]; let ch = A.chans ? +Object.keys(A.chans)[0] : other && other.kind === 0 ? other.number - 1 : null; if (ch === null || Number.isNaN(ch)) { for (let i = 0; i < 64 && ch === null; i++) { const f = await readRec(i, bank()); if (f && !Rec.empty(f)) ch = i; } } if (ch === null || Number.isNaN(ch)) return say('Aucun canal trouvé à scanner'); await place(ch, sel); if (A.snap && A.snap.lines[sel].kind === 0) { await wait(300); star(); } };
+  }, stealth: () => op(async () => { const on = A.snap && A.snap.stealth, why = refusal(await ask([7, on ? 0 : 1])); await freshStatus(); say(why ? 'Furtif : ' + why : on ? 'Écran et voyants de la radio rallumés' : 'Écran et voyants de la radio éteints'); }),
+  spectrum: () => A.locked ? say(A.locked) : A.op || A.ptt ? say('Un envoi est en cours : réessayez ensuite') : A.link && A.rev ? openSpectrum() : say('Radio non connectée'), spask: () => specAsk(), spclear() { A.chosen = null; specPaint(); drawSpectrum(); }, spnudge: d => specNudge(+d), spmove(d) { const w = A.want || {}; A.chosen = null; if (!specLive() && !A.turning) return; A.want = Object.assign(w, { move: (w.move || 0) + +d, mid: undefined }); specPaint(); if (!A.turning) specWork(); },
   spset(k, d) { const q = specNow(); if (!q) return; const max = k === 'step' ? 14 : 3, v = q[k] + +d; if (q[k] >= 0 && v >= 0 && v <= max) specWant({ [k]: v }); }, spthr(d) { if (!specLive() && !A.turning) return; const w = A.want || {}; A.want = Object.assign(w, { thr: (w.thr || 0) + +d }); if (!A.turning) specWork(); }, spauto() { if (specLive()) { A.want = Object.assign(A.want || {}, { auto: true, thr: 0 }); if (!A.turning) specWork(); } },
   spmid() { const hz = A.frame && specHz(A.frame); if (hz != null) { A.chosen = hz; specWant({ mid: hz, exact: true }); } }, async spgo() { A.chosen = null; await ask([0x0B, 2, Proto.KEYS.DOWN]); },
-  async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.rlog = null, render()),
-  undo() { const u = A.undo; A.undo = null; A.notice = 'Retour au réglage d’avant…'; render(); u && u(); }, no: () => { A.dialog = null; render(); }, yes: () => { const t = A.then; A.dialog = null; render(); t(); }, theme: t => { A.theme = t; mem.set('theme', t); for (const k in painted) delete painted[k]; ACT.prefs(); },
-  link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p><div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div><button class="btn ${lite() ? 'main' : ''}" data-a="plug:nat">Bluetooth de la radio (K10 Pro)</button><p class="s mu">Sans boîtier, réglages simples seulement. Allumez d’abord BlueTh dans le menu de la radio (0.95.044).</p>`); },
-  sim: m => useSim(+m), plug, prefs() { sheet('Réglages de la page', `<p class="mu">Couleurs</p><div class="g3" style="margin:0">${[['ciel', 'Ciel'], ['clair', 'Clair'], ['nuit', 'Nuit rouge']].map(([k, n]) => `<button class="btn ${A.theme === k ? 'main' : ''}" data-a="theme:${k}">${n}</button>`).join('')}</div><button class="btn" data-a="bench">Banc d’essai</button><button class="btn" data-a="link">Choisir la radio</button>`); }, bench() { A.dialog = null; render(); $('bench').classList.add('open'); $('bench').scrollIntoView({ block: 'start' }); }
+  async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.logJob = A.rlog = null, render()), logmore: () => readLog(true), logout: exportLog,
+  undo() { const u = A.undo; if (!u) return; if (A.op) return say('Un envoi est déjà en cours', u); A.undo = null; if (u.local) return u(); A.notice = 'Retour au réglage d’avant…'; render(); op(u); }, no: () => { A.dialog = null; render(); }, yes: () => { const t = A.then; A.then = null; A.dialog = null; render(); if (t) t(); }, theme: t => { A.theme = t; mem.set('theme', t); for (const k in painted) delete painted[k]; ACT.prefs(); },
+  link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p>${APK ? `${b('plug:app', 'Radio reliée à l’appli', A.real)}` : `<div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div><button class="btn ${lite() ? 'main' : ''}" data-a="plug:nat">Bluetooth de la radio (K10 Pro)</button><p class="s mu">Sans boîtier, réglages simples seulement. Allumez d’abord BlueTh dans le menu de la radio (0.95.044).</p>`}`); },
+  sim: m => useSim(+m), plug, prefs() { sheet('Réglages de la page', `<p class="mu">Couleurs</p><div class="g3" style="margin:0">${[['ciel', 'Ciel'], ['clair', 'Clair'], ['nuit', 'Nuit rouge'], ...Object.entries(CAMOS).map(([k, c]) => [k, c.name])].map(([k, n]) => `<button class="btn ${A.theme === k ? 'main' : ''}" data-a="theme:${k}">${n}</button>`).join('')}</div><button class="btn" data-a="go:night">Jour et nuit</button>${A.real && A.port.ctl ? '<button class="btn" data-a="go:box">Lumière et veille du boîtier</button>' : ''}<button class="btn" data-a="go:help">Aide</button>${APK ? '' : '<button class="btn" data-a="bench">Banc d’essai</button>'}<button class="btn" data-a="link">Choisir la radio</button>`); }, bench() { A.dialog = null; render(); $('bench').classList.add('open'); $('bench').scrollIntoView({ block: 'start' }); }
 };
 // Touches du poste : appui court au relâchement, appui long à 0,6 s, comme sur la radio.
 let keyDown = null;
-function keyStart(b) { const k = +b.dataset.k; if (!A.link) return; clearTimeout(keyDown && keyDown.t); b.classList.add('down'); keyDown = { k, b, t: setTimeout(() => { if (keyDown) { A.link && A.link.send(Proto.key(k, true)); b.classList.add('long'); keyDown.long = true; } }, 600) }; }
+function keyStart(b) { const k = +b.dataset.k; if (!A.link) return; if (A.locked || A.op) return say(A.locked || 'Un envoi est en cours : réessayez ensuite'); clearTimeout(keyDown && keyDown.t); b.classList.add('down'); keyDown = { k, b, t: setTimeout(() => { if (keyDown) { A.link && A.link.send(Proto.key(k, true)); b.classList.add('long'); keyDown.long = true; } }, 600) }; }
 function keyEnd(ok) { const d = keyDown; if (!d) return; keyDown = null; clearTimeout(d.t); d.b.classList.remove('down', 'long'); if (ok && !d.long && A.link) A.link.send(Proto.key(d.k)); }
 $('app').addEventListener('keydown', e => { const b = e.target.closest('.key'); if (b && e.key === 'Enter' && !e.repeat && A.link) A.link.send(Proto.key(+b.dataset.k)); });
 $('app').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; held = false; const [a, ...p] = b.dataset.a.split(':'); ACT[a](...p); });
@@ -506,7 +588,7 @@ $('app').addEventListener('change', e => { const t = e.target; if (t.dataset.r) 
 $('app').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ask') ACT.yes(); if (e.key === 'Escape' && A.dialog) ACT.no(); if (e.key === ' ' && e.target.id === 'ptt' && !e.repeat) { e.preventDefault(); pttStart(); } });
 addEventListener('keyup', e => { if (e.key === ' ' && A.ptt) { e.preventDefault(); pttStop(); } });
 // Un appui en cours n'est jamais perdu : l'écran n'est pas redessiné tant que le doigt est posé.
-addEventListener('pointerdown', e => { if (e.target.closest('#ptt')) { e.preventDefault(); pttStart(); return; } if (e.target.closest('#spec')) { const r = e.target.getBoundingClientRect(); specTouch((e.clientX - r.left) / r.width); return; } const key = e.target.closest('.key'); if (key) keyStart(key); held = !!e.target.closest('#app'); });
+addEventListener('pointerdown', e => { if (e.target.closest('#ptt')) { e.preventDefault(); if (e.button === 0 && e.isPrimary !== false) pttStart(); return; } if (e.target.closest('#spec')) { const r = e.target.getBoundingClientRect(); specTouch((e.clientX - r.left) / r.width); return; } const key = e.target.closest('.key'); if (key) keyStart(key); held = !!e.target.closest('#app'); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { keyEnd(n === 'pointerup' && e.target.closest && e.target.closest('.key') === (keyDown && keyDown.b)); pttStop(); setTimeout(() => { if (held) { held = false; render(); } }, 60); });
 addEventListener('blur', pttStop); addEventListener('pagehide', () => { pttStop(); if (!A.link || !A.real) return; A.port.close(A.page === 'spectrum' || A.leaving ? Proto.command(0x0B, 2, Proto.KEYS.EXIT) : null); });
  document.addEventListener('visibilitychange', () => document.hidden && pttStop()); addEventListener('contextmenu', e => e.target.closest('#ptt') && e.preventDefault()); addEventListener('resize', () => drawSpectrum());

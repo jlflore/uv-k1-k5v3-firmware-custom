@@ -1,0 +1,23 @@
+# Page embarquée : faux pont Android (AndroidRadio) relié à une radio simulée à part.
+import asyncio,re
+from playwright.async_api import async_playwright
+OK=[0,0]
+def T(n,c,x=''): OK[not c]+=1; print('OK   ' if c else 'ECHEC',n,'' if c else x)
+FAR=re.search(r"(function farRadio.*?return R\})",open('/tmp/web/ports.py').read(),re.S)[1]
+MOCK=FAR+"""
+window.L={id:0,writes:[],saved:null,box:[],closed:[]};const B=b=>btoa(String.fromCharCode(...b)),U=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+window.AndroidRadio={open(){if(L.why)return JSON.stringify({why:L.why});const id=++L.id;if(!window.far)farRadio(0);far.onData=b=>{setTimeout(()=>window.UVKX&&UVKX.data(id,B(b)),3)};far.onRadio=on=>UVKX.radio(id,on);L.on=true;return JSON.stringify({id,label:'Boîtier Bluetooth'})},
+write(id,n,s){const b=U(s);L.writes.push([...b]);setTimeout(()=>{const ok=L.on&&id===L.id&&!L.fail;if(ok)far.feed(b);UVKX.sent(id,n,ok)},4)},close(id){L.closed.push(id);if(id===L.id){L.on=false;far.feed(Uint8Array.from([0xAA,0x55,6,0,0xA5]))}},box(o,v){L.box.push([o,v]);return true},save(n,s){L.saved=[n,s.length]},exit(){},
+seed(){return JSON.stringify({crews:['k1remote://equipe?n=Scorpio&f=446.00625&t=c12&x=c12&p=4&w=n&s=3&c=1&b=0&m=c'],callers:'A2 = Nina',mapName:'Joueur',map:'k1remote://carte?k=AAECAwQFBgcICQoLDA0ODw&n=Scorpio'})}};"""
+async def main():
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']); pg=await b.new_page(viewport={'width':390,'height':780}); errs=[]; pg.set_default_timeout(8000); pg.on('pageerror',lambda e:errs.append(str(e))); await pg.add_init_script(MOCK); await pg.goto('http://localhost:8123/'); ev=pg.evaluate; w=pg.wait_for_timeout; bar=lambda:pg.inner_text('#bar'); await w(2500)
+    T('reliée à la radio de l’appli',await ev('A.real&&!!A.snap&&!A.locked') and 'Appli' in await pg.inner_text('#mode'),await bar()); T('réglages repris de l’appli',await ev("crews()[0].name==='Scorpio'&&callers().includes('Nina')&&mapTeam().n==='Scorpio'")); T('pas de banc d’essai',await ev("!document.querySelector('#bench').offsetParent")); await pg.click('[data-a="prefs"]'); t=await pg.inner_text('#over'); T('préférences : boîtier, pas de banc','boîtier' in t and 'Banc' not in t,t); await pg.click('[data-a="go:box"]'); await pg.select_option('[data-box=led]','0'); await w(300); T('lumière du boîtier',await ev('String(L.box)')=='1,0')
+    await ev("void choose(byPos(54),6)"); await w(900); T('réglage écrit dans la radio',await ev('far.settings[54]')==6,await bar())
+    await ev("go('home')"); await w(300); x=await pg.locator('#ptt').bounding_box(); P=(x['x']+60,x['y']+25); await pg.mouse.move(*P); await pg.mouse.down(); await w(500); await pg.mouse.up(); await pg.click('.dlg [data-a="yes"]'); await w(200); await pg.mouse.move(*P); await pg.mouse.down(); await w(900); T('PTT : émet',await ev('!!far.tx')); await ev("UVKX.stop()"); await w(300); T('fenêtre devant : relâché',await ev('!far.tx&&!A.ptt')); await pg.mouse.up(); await w(300); await pg.mouse.down(); await w(900); T('émet de nouveau',await ev('!!far.tx')); await ev("UVKX.hidden()"); await w(300); T('écran caché : relâché et liaison rendue',await ev('!far.tx&&!A.ptt&&!A.link&&L.closed.length===1')); await pg.mouse.up(); n=await ev('L.writes.length'); await w(900); T('plus rien ne part',await ev('L.writes.length')==n); await ev("UVKX.shown()"); await w(1800); T('retour : reliée, accord PTT redemandé',await ev('!!A.snap&&!A.txOk&&L.id===2'))
+    await ev("UVKX.data(1,btoa('x'));UVKX.lost(1,'vieux');UVKX.sent(1,1,false)"); await w(200); T('messages d’un ancien prêt ignorés',await ev('!!A.link'))
+    await ev("far.onRadio(false)"); await w(200); T('radio débranchée du boîtier',await ev('!A.link') and 'débranchée' in await pg.inner_text('#mode')); await ev("far.onRadio(true)"); await w(1500); T('radio revenue',await ev('!!A.snap'))
+    await ev("go('menu')"); T('bouton Retour',await ev("UVKX.back()") and await ev("A.page==='home'") and not await ev("UVKX.back()")); await ev("exportLog()"); await w(300); T('export par l’appli',await ev("L.saved&&L.saved[0]==='journal-uvkx.txt'&&L.saved[1]>50")); await pg.screenshot(path='apk.png')
+    await ev("L.fail=true"); await w(900); T('envoi refusé : liaison arrêtée',await ev('!A.link'),await bar()); await ev("L.fail=false;L.why='Radio non connectée dans l’appli'"); await ev("void plug('app')"); await w(1500); T('sans radio : raison dite, simulation annoncée','simulée' in await bar() and await ev('!A.real'),await bar())
+    T('aucune erreur',not errs,errs[:3]); print(OK[0],'/',sum(OK)); await b.close()
+asyncio.run(main())

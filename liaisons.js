@@ -6,14 +6,19 @@ class RealPort {
   started() { this.beat = setInterval(() => { if (!this.todo.length && !this.busy) this.send(KEEPALIVE); }, PING_MS); }
   send(bytes) {
     if (this.closed) return;
-    if (bytes[2] === 6 && bytes[1] === 0x55) { this.todo = this.todo.filter(b => b[2] !== 6 || b[1] !== 0x55); this.todo.unshift(bytes); } else this.todo.push(bytes);
+    const ptt = b => b[2] === 6 && b[1] === 0x55;
+    if (ptt(bytes)) {            // un « relâché » en attente n'est jamais effacé par l'appui suivant ; les « maintenus » périmés, si
+      const up = !bytes[3], rest = this.todo.filter(b => !ptt(b)), off = up ? [] : this.todo.filter(b => ptt(b) && !b[3]).slice(0, 1); this.todo = [...off, bytes, ...rest];
+    } else this.todo.push(bytes);
     this.drain();
   }
   async drain() {
     if (this.busy) return; this.busy = true;
-    try { while (this.todo.length && !this.closed) await this.write(this.todo.shift()); } catch (e) { this.lost('La liaison avec la radio est coupée'); }
+    try { while (this.todo.length && !this.closed) { this.now = this.todo.shift(); await this.write(this.now); this.now = null; } } catch (e) { this.lost('La liaison avec la radio est coupée'); }
     this.busy = false;
   }
+  /** Retire une commande expirée qui attend encore ; « bloqué » si c'est elle, ou une plus ancienne, que le port n'arrive pas à envoyer. */
+  drop(bytes) { const i = this.todo.indexOf(bytes); if (i >= 0) { this.todo.splice(i, 1); return this.now ? 'bloqué' : 'retiré'; } return this.now === bytes ? 'bloqué' : 'parti'; }
   got(view) { if (this.onData && view.byteLength) this.onData(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)); }
   lost(why) { if (this.closed) return; this.close(); this.onLost(why); }
   /** [last] : dernier envoi avant de rendre le port. */
@@ -49,13 +54,16 @@ class UsbCable extends RealPort {
   static get ok() { return 'usb' in navigator; }
   static async open() {
     const d = await navigator.usb.requestDevice({ filters: [{ classCode: 2 }, { classCode: 0xEF }, { classCode: 10 }] }), p = new UsbCable('Câble USB');
-    await d.open(); if (!d.configuration) await d.selectConfiguration(1);
+    await d.open();
+    try {
+    if (!d.configuration) await d.selectConfiguration(1);
     const all = d.configuration.interfaces, com = all.find(i => i.alternate.interfaceClass === 2), data = all.find(i => i.alternate.interfaceClass === 10);
-    if (!data) { await d.close(); throw new Error('Ce n’est pas une radio reconnue'); }
+    if (!data) throw new Error('Ce n’est pas une radio reconnue');
     if (com) await d.claimInterface(com.interfaceNumber); await d.claimInterface(data.interfaceNumber);
     p.d = d; p.inn = data.alternate.endpoints.find(e => e.direction === 'in' && e.type === 'bulk'); p.out = data.alternate.endpoints.find(e => e.direction === 'out' && e.type === 'bulk').endpointNumber;
     const ctl = (request, value, body) => d.controlTransferOut({ requestType: 'class', recipient: 'interface', request, value, index: com ? com.interfaceNumber : 0 }, body);
     await ctl(0x20, 0, Uint8Array.from([0, 0x96, 0, 0, 0, 0, 8])); await ctl(0x22, 3);
+    } catch (e) { await d.close().catch(() => {}); throw e; }
     navigator.usb.addEventListener('disconnect', e => { if (e.device === d) p.lost('Câble débranché'); });
     p.loop(); p.started(); return p;
   }
@@ -81,6 +89,7 @@ class RelayBox extends RealPort {
       } catch (e) { if (k < 3) { await new Promise(r => setTimeout(r, 1500)); continue; } try { dev.gatt.disconnect(); } catch (_) {} throw Object.assign(new Error('étape « ' + step + ' » : ' + e.message), { name: e.name, step: 'bt' }); }
     }
     dev.addEventListener('gattserverdisconnected', () => p.lost('Boîtier Bluetooth perdu'));
+    try { p.ctl = await (await dev.gatt.getPrimaryService(id(1))).getCharacteristic(id(5)); } catch (e) { p.ctl = null; }      // commandes du boîtier, absentes des premières versions
     p.version = String.fromCharCode(...info.slice(1)); p.radio = !!(info[0] & 1);
     st.addEventListener('characteristicvaluechanged', e => { const on = !!(e.target.value.getUint8(0) & 1); if (on !== p.radio) { p.radio = on; p.onRadio && p.onRadio(on); } });
     tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value));

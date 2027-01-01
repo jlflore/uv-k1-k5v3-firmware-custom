@@ -1,10 +1,10 @@
-// Radio simulée : répond aux mêmes trames que le firmware Fusion PTT 0.95.043, refus compris. Elle ne connaît rien de la page.
+// Radio simulée : répond aux mêmes trames que le firmware Fusion PTT 0.96.045, refus compris. Elle ne connaît rien de la page.
 const SAMPLE = [ // canal, nom, Hz, puissance, large 0 / étroite 1, mode, CTCSS reçu, émis, liste, écoute seule, sens, décalage
   [1, 'SCORPIO', 446006250, 4, 1, 0, 13, 13, 1, 0], [2, 'PMR 2', 446018750, 4, 1, 0, 0, 0, 1, 0], [3, 'PMR 3', 446031250, 4, 1, 0, 0, 0, 1, 0], [4, 'PMR 4', 446043750, 4, 1, 0, 0, 0, 25, 0],
   [5, 'PMR 5', 446056250, 4, 1, 0, 0, 0, 1, 0], [6, 'PMR 6', 446068750, 4, 1, 0, 0, 0, 1, 0], [7, 'PMR 7', 446081250, 4, 1, 0, 0, 0, 1, 0], [8, 'PMR 8', 446093750, 4, 1, 0, 0, 0, 1, 0],
   [12, 'EQUIPE B', 446106250, 4, 1, 0, 1, 1, 2, 0], [20, 'SECOURS', 161300000, 7, 1, 0, 0, 0, 3, 0], [31, 'MARINE 16', 156800000, 1, 0, 0, 0, 0, 3, 1],
   [40, 'AVIA 1', 130000000, 1, 0, 1, 0, 0, 4, 1], [41, 'AVIA 2', 123450000, 1, 0, 1, 0, 0, 4, 1], [60, 'RELAIS', 145600000, 1, 0, 0, 0, 0, 5, 1, 2, 600000]];
-const DEFAULTS = { 55: 3, 29: 11, 57: 1, 58: 0, 32: 4, 33: 1, 42: 1, 54: 2, 53: 1, 64: 1, 65: 1, 69: 56, 40: 1, 36: 6, 38: 8, 37: 0, 39: 3, 59: 10, 74: 0, 34: 3, 31: 2, 35: 2, 18: 25, 22: 9, 20: 1024, 21: 1024, 44: 0, 49: 30, 50: 1,
+const DEFAULTS = { 55: 3, 29: 11, 57: 1, 58: 0, 32: 4, 33: 1, 132: 15, 137: 0, 42: 1, 54: 2, 53: 1, 64: 1, 65: 1, 69: 56, 40: 0, 36: 6, 38: 8, 37: 0, 39: 3, 59: 10, 74: 0, 34: 3, 31: 2, 35: 2, 18: 25, 22: 9, 20: 1024, 21: 1024, 44: 0, 49: 30, 50: 1,
   23: 2, 24: 0, 25: 3, 26: 0, 27: 8, 30: 4, 67: 0, 66: 1, 79: 1, 80: 0, 81: 1, 82: 2000, 129: 0, 130: 0, 131: 1, 84: 0, 83: 3 };
 /** Pas : le menu les range par valeur, la mémoire d'un canal dans l'ordre d'origine du firmware (frequencies.h). */
 const SP_STEP_HZ = [10, 100, 500, 1000, 2500, 5000, 6250, 8330, 10000, 12500, 15000, 20000, 25000, 50000, 100000];
@@ -25,14 +25,14 @@ class RadioSim {
     for (const [n, name, hz, power, narrow, mode, rx, tx, list, ro, dir = 0, shift = 0] of SAMPLE)
       this.chans[n - 1] = Rec.apply(null, { name, hz, power, narrow: !!narrow, mode, rx, tx, list, rxOnly: !!ro, dir, shift });
     this.vfo = [0, 1].map(() => Rec.apply(null, { name: '', hz: 446006250, power: 4, narrow: true, mode: 0, rx: 0, tx: 0, list: 0, rxOnly: false, dir: 0, shift: 0 }));
-    this.at = [0, 3]; this.extra = {};            // extra : réglages de ligne absents de la fiche (envoi du code)
+    this.up = '12345'; this.rgb = [255, 255, 0]; this.rgbNow = null; this.at = [0, 3]; this.extra = {};            // extra : réglages de ligne absents de la fiche (envoi du code)
     this.settings = {}; for (const s of settingsOf(model)) if (!LINE_POS[s.p] && !isAction(s)) this.settings[s.p] = this.initial(s);
     this.stealth = false; this.app = null; this.scan = 0; this.pttAt = 0; this.txSince = 0; this.expired = false; this.talk = [null, null]; this.token = null; this.rebootUntil = 0; this.log = [{ flags: 8, hz: 0, ch: 0xFFFF, name: '', s: 0, m: 255 }]; this.heard = null; this.rec = new Uint8Array(28);
     this.sp = { step: 9, points: 1, f: 0, move: 0, man: false, view: 0, text: '', until: 0, seq: 0, pos: 0, dir: 1, thr: -108, skip: {}, at: 0, hold: 0, busy: 0 };
   }
   initial(s) { const d = DEFAULTS[s.p]; if (d != null && accepts(s, d, this.model)) return d; const k = kindOf(s, this.model); return k.c ? k.c[0][0] : k.r ? k.r[0] : k.s ? 0 : k.n == null ? 0 : k.n; }
-  save() { return { model: this.model, sel: this.sel, at: this.at, settings: this.settings, vfo: this.vfo.map(r => [...r]), chans: Object.entries(this.chans).map(([k, r]) => [+k, [...r]]) }; }
-  restore(s) { try { this.sel = s.sel; this.chans = Object.fromEntries(s.chans.map(([k, r]) => [k, Uint8Array.from(r)])); this.vfo = s.vfo.map(r => Uint8Array.from(r)); this.at = s.at.map(c => c !== null && this.chans[c] ? c : null);
+  save() { return { up: this.up, rgb: this.rgb, model: this.model, sel: this.sel, at: this.at, settings: this.settings, vfo: this.vfo.map(r => [...r]), chans: Object.entries(this.chans).map(([k, r]) => [+k, [...r]]) }; }
+  restore(s) { try { this.sel = s.sel; if (s.up) this.up = s.up; if (s.rgb) this.rgb = s.rgb; this.chans = Object.fromEntries(s.chans.map(([k, r]) => [k, Uint8Array.from(r)])); this.vfo = s.vfo.map(r => Uint8Array.from(r)); this.at = s.at.map(c => c !== null && this.chans[c] ? c : null);
     for (const k in this.settings) if (s.settings[k] != null && accepts(byPos(+k), s.settings[k], this.model)) this.settings[k] = s.settings[k]; } catch (e) { this.factory(this.model); } }
 
   line(i) { return this.at[i] === null ? this.vfo[i] : this.chans[this.at[i]]; }
@@ -85,7 +85,7 @@ class RadioSim {
     setTimeout(() => this.on && this.receive(Uint8Array.from(bytes)), this.latency / 2);
   }
   out(d) { if (this.on && this.onData && Math.random() * 100 >= this.loss) { const f = Proto.reply(d); setTimeout(() => this.on && this.onData && this.onData(f), this.latency / 2); } }
-  plug(on) { this.on = on; if (!on) { this.pttAt = this.txSince = 0; if (this.app === 'spectre') this.app = null; } this.onChange(); }
+  plug(on) { const was = this.on; this.on = on; if (was !== on && this.onRadio) setTimeout(() => this.on === on && this.onRadio(on), 0); if (!on) { this.pttAt = this.txSince = 0; if (this.app === 'spectre') this.app = null; } this.onChange(); }
 
   receive(b) {
     if (b[2] === 6) { this.ptt(b[3] === 1 && b[4] === (1 ^ 0xA5)); return; }
@@ -112,9 +112,11 @@ class RadioSim {
   run(c) {
     const op = c[0], st = s => [op, s];
     if (op === 9) return this.status();
-    if (op === 4) return this.app ? st(4) : [4, 0, 75, 49, 82, 7, this.model ? 0 : 2, ...[...(this.model ? 'v8.0.0 r43' : 'v8.0.1 r43')].map(x => x.charCodeAt(0))];
+    if (op === 4) return this.app ? st(4) : [4, 0, 75, 49, 82, 7, this.model ? 0 : 2, ...[...(this.model ? 'v8.0.0 r45' : 'v8.0.1 r45')].map(x => x.charCodeAt(0))];
     if (op === 7) { if (c.length < 2) return st(1); this.stealth = !!c[1]; return st(0); }
     if (op === 0x0B) return this.spectrumOp(c);
+    if (op === 3 && !this.app && !this.tx) { const t = String.fromCharCode(...c.slice(1, 9)); if (!t || /[^0-9A-D*#]/.test(t)) return st(t ? 5 : 1); this.up = t; this.onChange(); return st(0); }
+    if (op === 0x0C && this.model === 0 && !this.app) { if (c.length < 3) return [0x0C, 0, ...(c.length === 2 ? this.rgb : this.rgbNow || this.rgb)]; if (c.length !== 5) return st(1); if (c[4] > 1 || !(c[1] | c[2] | c[3])) return st(2); this.rgbNow = [...c.slice(1, 4)]; if (c[4]) this.rgb = this.rgbNow; this.onChange(); return st(0); }
     if (op === 6 && this.app === 'spectre') { const s = this.sp, r = new Uint8Array(24); r[0] = 6; r[2] = 0xF0; r[3] = s.view; r[4] = s.man ? 1 : 0; put32(r, 8, Math.round(s.f / 10)); return r; }
     if (this.app) return st(4);
     if (this.tx && op !== 5 && op !== 0x0A) return st(6);
@@ -171,7 +173,7 @@ class RadioSim {
   read(c) {
     if (c.length !== c[1] + 2 || c[1] < 1 || c[1] > 7) return [0x0A, 1];
     const r = [0x0A, 0, this.sel, c[1]];
-    for (const p of c.slice(2)) { const s = byPos(p), v = s && s.num[this.model] != null && !isAction(s) ? this.get(p) : null; if (v == null) r.push(p, 2, 0); else r.push(p, 0, 2, v & 255, v >> 8); }
+    for (const p of c.slice(2)) { if (p === 45) { r.push(45, 0, this.up.length, ...[...this.up].map(x => x.charCodeAt(0))); continue; } const s = byPos(p), v = s && s.num[this.model] != null && !isAction(s) ? this.get(p) : null; if (v == null) r.push(p, 2, 0); else r.push(p, 0, 2, v & 255, v >> 8); }
     return r;
   }
   guarded(c) {

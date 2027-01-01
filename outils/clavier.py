@@ -11,7 +11,7 @@ async def main():
       dans="!!document.activeElement.closest('#over')"
       await pg.focus('[data-a="prefs"]'); await k.press('Enter'); await pg.wait_for_timeout(150); T(f'{w} : curseur dans la fenêtre',await ev(dans))
       vus=[]
-      for _ in range(14): await k.press('Tab'); vus.append(await ev(dans+"||document.activeElement===document.body"))
+      for _ in range(14): await k.press('Tab'); vus.append(await ev(dans))
       T('Tabulation : jamais derrière',all(vus),vus); await ev("$('ptt').focus()"); T('PTT impossible à atteindre',await ev("document.activeElement.id!=='ptt'"))
       await ev("pttStart()"); await pg.wait_for_timeout(500); T('départ PTT refusé',await ev('!A.ptt&&!Sim.tx'))
       await k.press('Escape'); await pg.wait_for_timeout(150); T('fermée : retour au bouton',await ev("!A.dialog&&document.activeElement.dataset.a==='prefs'"),await ev("document.activeElement.outerHTML.slice(0,90)"))

@@ -31,8 +31,9 @@ class Parser {
     this.b.push(...bytes);
     for (;;) {
       const i = this.b.findIndex((x, k) => x === 0xAA && (k + 1 >= this.b.length || this.b[k + 1] === 0x55));
+      const before = (i < 0 ? this.b.at(-1) : i ? this.b[i - 1] : this.last) || 0; if ((before & 0xF0) === 0xF0 && i !== -1) this.flags = before & 15; this.last = i < 0 ? before : 0;      // l'octet des voyants peut arriver seul, avant la trame
       if (i < 0) { this.b = []; return; }
-      if (i) { if ((this.b[i - 1] & 0xF0) === 0xF0) this.flags = this.b[i - 1] & 15; this.b.splice(0, i); }
+      if (i) this.b.splice(0, i);
       if (this.b.length < 5) return;
       if (this.b[2] === 2) {                        // écran : N x (n° de morceau, 8 octets), seulement ce qui a changé
         const n = this.b[3] << 8 | this.b[4]; if (!n || n > 1152 || n % 9) { this.b.shift(); continue; }
@@ -57,7 +58,7 @@ class Parser {
 class Link {
   constructor(port, trace) {
     this.port = port; this.trace = trace || (() => {}); this.queue = []; this.waiting = null; this.onPush = null; this.screen = null; this.onScreen = null;
-    const p = new Parser(r => this.got(r), (px, flags) => { this.screen = px; this.flags = flags; if (this.onScreen) this.onScreen(); });
+    const p = new Parser(r => this.got(r), (px, flags) => { this.screen = px; this.screenAt = performance.now(); this.flags = flags; if (this.onScreen) this.onScreen(); });
     port.onData = b => p.feed(b);
   }
   send(bytes) { this.trace('>', bytes); this.port.send(bytes); }
@@ -65,12 +66,18 @@ class Link {
   next() {
     if (this.waiting || !this.queue.length) return;
     const w = this.waiting = this.queue.shift();
-    w.timer = setTimeout(() => { this.waiting = null; w.ok(null); this.next(); }, w.timeout);
-    this.send(Proto.command(...w.data));
+    const bytes = Proto.command(...w.data);
+    w.timer = setTimeout(() => {
+      this.waiting = null;       // une commande expirée ne doit plus jamais partir : retirée de la file du port, ou liaison coupée si l'envoi est bloqué
+      if (this.port.drop && this.port.drop(bytes) === 'bloqué') this.port.lost('La liaison avec la radio est bloquée : reconnectez-vous');
+      w.ok(null); this.next();
+    }, w.timeout);
+    this.send(bytes);
   }
   got(r) {
     this.trace('<', r);
     if (r[0] === 0x0B && r.length > 2) { if (this.onPush) this.onPush(r); return; }
+    if (r[0] === 8 && r.length > 3 && this.onCode) return this.onCode(String.fromCharCode(...r.slice(3, 3 + Math.min(r[2], r.length - 3))));      // code d'appel reçu, envoyé sans qu'on le demande
     const w = this.waiting;
     if (!w || w.data[0] !== r[0]) return;
     clearTimeout(w.timer); this.waiting = null; w.ok(r); this.next();
@@ -83,7 +90,7 @@ const SETTINGS = CAT.sections.flatMap(s => s.set.map(x => Object.assign(x, { sec
 const byPos = p => SETTINGS.find(x => x.p === p);
 const byRadio = r => SETTINGS.find(x => x.radio === r);
 const kindOf = (s, m) => s.k[m] == null ? null : CAT.kinds[s.k[m]];
-const settingsOf = m => SETTINGS.filter(s => s.num[m] != null).sort((a, b) => a.num[m] - b.num[m]);
+const settingsOf = m => SETTINGS.filter(s => s.num[m] != null && (!s.rev || Rev.now >= s.rev)).sort((a, b) => a.num[m] - b.num[m]);
 const isAction = s => s.p === 85;
 function accepts(s, v, m) {
   const k = kindOf(s, m); if (!k) return false;
@@ -161,6 +168,8 @@ const Rec = {
     return r;
   },
   same: (a, b) => Rec.empty(a) || Rec.empty(b) ? Rec.empty(a) === Rec.empty(b) : a.every((x, i) => x === b[i] || (i === 12 && ((x ^ b[i]) & ~0x40) === 0) || (i === 26 && ((x ^ b[i]) & 0xF8) === 0)),
+  /** Même mémoire, y compris la protection TXLock que la page ne modifie pas avec un canal. */
+  lock: r => !!(r[12] & 0x40),
   deposits: r => [0, 7, 14, 21].map(o => [0x0F, o, ...r.slice(o, o + 7)]),
   commit(ch, r, bank) { const c = crc16(r); return [0x0F, 0x80, ch & 255, ch >> 8, c & 255, c >> 8, bank]; },
   parse: (r, ch) => r && r.length === 33 && r[1] === 0 && r[2] === 0x81 && u16(r, 3) === ch ? r.slice(5) : null
