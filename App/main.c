@@ -47,6 +47,7 @@
 #include "app/aprs.h"
 #include "app/dtmf.h"
 
+#include "driver/bluetooth.h"
 #include "driver/backlight.h"
 #include "driver/bk4819.h"
 #include "driver/gpio.h"
@@ -225,6 +226,9 @@ void Main(void)
     }
 
 #ifdef ENABLE_FEAT_K10_GPS
+#ifdef ENABLE_BT
+    BT_Init();
+#endif
     GPS_Init();   // non-blocking presence probe also distinguishes K10 Basic
 #endif
 

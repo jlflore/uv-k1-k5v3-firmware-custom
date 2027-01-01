@@ -2163,7 +2163,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "43"
+#define K1R_REVISION "44"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2518,7 +2518,7 @@ static bool K1R_MenuK10Only(uint8_t id)
 {
     switch (id) {
         case MENU_F3SHRT: case MENU_F3LONG:  case MENU_GPS:     case MENU_GPS_TZ:
-        case MENU_GPS_DST: case MENU_KEYMAP: case MENU_KEYHELP: case MENU_SET_RGB:
+        case MENU_GPS_DST: case MENU_KEYMAP: case MENU_KEYHELP: case MENU_SET_RGB: case MENU_BT:
             return true;
         default:
             return false;

@@ -108,6 +108,11 @@ enable_feature(ENABLE_UART
     # driver/aes.c
 )
 
+# UV-K10 Pro : Bluetooth natif (PHY6235), réglages simples
+enable_feature(ENABLE_BT
+    driver/bluetooth.c
+)
+
 if(ENABLE_USB)
     target_link_libraries(App INTERFACE CherryUSB)
     target_compile_definitions(App INTERFACE ENABLE_USB)

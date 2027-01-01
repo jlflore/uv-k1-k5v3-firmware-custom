@@ -30,6 +30,7 @@
 #include "driver/vcp.h"
 #endif
 #include "driver/keyboard.h"
+#include "driver/bluetooth.h"
 #include "driver/bk4819.h"
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG_K5VIEWER
 #include "app/rxtx_log.h"
@@ -145,6 +146,10 @@ void K5VIEWER_ParseInput(void)
         gUSB_K5ViewerEnabled = false;
         return;
     }
+#endif
+
+#ifdef ENABLE_BT
+    BT_Poll();
 #endif
 
 #ifdef ENABLE_USB
@@ -284,10 +289,15 @@ void K5VIEWER_SendBlock(const uint8_t *data, uint8_t len)
 void K5VIEWER_SendReply(const uint8_t *data, uint8_t len)
 {
     uint8_t out[6 + 57] = { 0xAA, 0x55, 0x09, 0x00, len };
-    if (!hasConnectionPing || len > 57)
+    if (len > 57)
         return;
     memcpy(&out[5], data, len);
     out[5 + len] = 0x0A;
+#ifdef ENABLE_BT
+    if (gReplyToBt) { BT_Send(out, len + 6); return; }
+#endif
+    if (!hasConnectionPing)
+        return;
     K5VIEWER_Send(out, len + 6);
 }
 

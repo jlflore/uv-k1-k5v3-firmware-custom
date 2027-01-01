@@ -630,6 +630,9 @@ static const uint8_t CatDisplay[] = {
     MENU_SET_FNT,
 #endif
     MENU_SET_RGB,
+#ifdef ENABLE_BT
+    MENU_BT,
+#endif
 };
 static const uint8_t CatTimers[]  = { MENU_TOT, MENU_SET_TOT, MENU_SET_EOT, MENU_SET_TMR };
 static const uint8_t CatAudio[]   = {
@@ -1445,6 +1448,7 @@ void UI_DisplayMenu(void)
             goto copy_menu_choice;
 
         case MENU_BCL:
+        case MENU_BT:
         case MENU_BEEP:
         case MENU_STE:
         case MENU_D_ST:

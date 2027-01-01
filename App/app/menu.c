@@ -32,6 +32,7 @@
 #include "app/scanner.h"
 #include "audio.h"
 #include "board.h"
+#include "driver/bluetooth.h"
 #include "driver/backlight.h"
 #include "driver/bk4819.h"
 #include "driver/eeprom.h"
@@ -440,6 +441,11 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             *pMax = ARRAY_SIZE(gSubMenu_SFT_D) - 1;
             break;
 
+#ifdef ENABLE_BT
+        case MENU_BT:
+            *pMax = 1;
+            break;
+#endif
         case MENU_TDR:
             //*pMin = 0;
             *pMax = ARRAY_SIZE(gSubMenu_RXMode) - 1;
@@ -910,6 +916,11 @@ void MENU_AcceptSettingId(uint8_t menu_id)
             gSetting_backlight_on_tx_rx = gSubMenuSelection;
             break;
 
+#ifdef ENABLE_BT
+        case MENU_BT:
+            BT_Set(gSubMenuSelection);
+            break;
+#endif
         case MENU_TDR:
 #ifdef ENABLE_FEAT_F4HWN_FULL_WATCH
             ACTION_SetRxMode(gSubMenuSelection);
@@ -1252,6 +1263,11 @@ static void MENU_LoadSetting(const uint8_t menu_id)
             gSubMenuSelection = gK10KeypadMap;
             break;
 
+#ifdef ENABLE_BT
+        case MENU_BT:
+            gSubMenuSelection = gBtOn;
+            break;
+#endif
         case MENU_SQL:
             gSubMenuSelection = gEeprom.SQUELCH_LEVEL;
             break;

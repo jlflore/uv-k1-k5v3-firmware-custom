@@ -17,7 +17,7 @@ jobs:
     - name: Compile firmware
       run: |
         chmod +x compile-firmware.sh compile-app.sh
-        if [ "$GITHUB_REF_NAME" = k10pro-v8 ]; then ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT 0.95.043"; else ./compile-firmware.sh All; ./compile-app.sh All; fi
+        if [ "$GITHUB_REF_NAME" = k10pro-v8 ]; then ./compile-firmware.sh Fusion "-DEDITION_STRING=FusPTT 0.95.044"; else ./compile-firmware.sh All; ./compile-app.sh All; fi
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v4

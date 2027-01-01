@@ -399,6 +399,10 @@ void SETTINGS_K10SaveKeypadMap(void);
 // is read-only for this firmware, so a value set in the BatCal menu lives
 // here and overrides the factory one. The EEPROM window and AirCopy do not
 // map it: it belongs to this radio. "Reset All" erases it (factory value).
+// Fusion PTT : Bluetooth natif, allumé ou non, et marqueur
+#define K10_BT_ADDR           0x00A19Cu
+#define K10_BT_MAGIC          0xB7u
+
 #define K10_BATCAL_ADDR       0x00A18Bu
 #define K10_BATCAL_SIZE       3u    // divisor (u16) + marker
 #define K10_BATCAL_MAGIC      0xBCu

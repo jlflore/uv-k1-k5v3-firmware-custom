@@ -188,6 +188,7 @@ enum
     MENU_APRS,
     MENU_APRS_ACK,
     MENU_APRS_BCN,
+    MENU_BT,
     // Station callsign read by the apps. Appended to keep existing ids stable.
     MENU_MY_CALL,
 #ifdef ENABLE_FEAT_F4HWN_RXTX_LOG

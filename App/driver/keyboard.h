@@ -118,6 +118,8 @@ extern volatile KEY_Code_t gKeyFromSerial;
 extern volatile uint8_t    gSerialViewerFeatures;
 #endif
 
+extern bool gReplyToBt;      // la commande en cours vient du Bluetooth natif
+void KEYBOARD_BtCommand(const uint8_t *f, uint8_t n);
 void KEYBOARD_ResetProtocolParser(ParseState_t *state);
 bool KEYBOARD_ProcessProtocolByte(ParseState_t *state, uint8_t b);
 #endif

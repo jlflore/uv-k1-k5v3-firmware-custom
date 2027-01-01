@@ -30,7 +30,8 @@ set(CMAKE_ASM_FLAGS "${CMAKE_C_FLAGS} -x assembler-with-cpp -MMD -MP")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Wall -fdata-sections -ffunction-sections")
 
 set(CMAKE_C_FLAGS_DEBUG "-O0 -g3")
-set(CMAKE_C_FLAGS_RELEASE "-Os -g0")
+# Fusion PTT (0.95.044) : mêmes fonctions, environ 600 octets de moins (place du Bluetooth natif)
+set(CMAKE_C_FLAGS_RELEASE "-Os -g0 -flto-partition=one -fno-move-loop-invariants -fno-tree-scev-cprop -fno-schedule-insns2 -fno-tree-dominator-opts")
 set(CMAKE_CXX_FLAGS_DEBUG "-O0 -g3")
 set(CMAKE_CXX_FLAGS_RELEASE "-Os -g0")
 

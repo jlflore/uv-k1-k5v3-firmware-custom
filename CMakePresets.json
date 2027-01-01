@@ -96,6 +96,7 @@
                 "ENABLE_FEAT_F4HWN_CPY_CFG": false,
                 "ENABLE_FEAT_F4HWN_MULTIBOOT_OVERLAY": false,
                 "ENABLE_FEAT_F4HWN_OVERLAY_APPS": false,
+                "ENABLE_BT": true,
                 "ENABLE_STACK_PROBE": false,
                 "ENABLE_FEAT_F4HWN_FW_ASSETS": false,
                 "ENABLE_FEAT_F4HWN_SET_FNT": false,
