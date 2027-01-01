@@ -24,7 +24,9 @@ import android.widget.TextView
 class SpectrumView(ctx: Context, private val p: Palette) : View(ctx) {
     private companion object { const val ROWS = 72 }
     private val d = resources.displayMetrics.density
-    private val strong = if (p.night || p.camo != null) p.rxOnBg else 0xFF1F6FB8.toInt()
+    private val strong = if (p.night) p.rxOnBg else if (p.camo != null) 0xFF1D4E89.toInt() else 0xFF1F6FB8.toInt()
+    private val noise = if (p.camo != null) p.chipMuted else p.muted
+    private val limit = if (p.camo != null) 0xFF8A3B12.toInt() else p.accentBorder
     private val bar = Paint(); private val line = Paint(Paint.ANTI_ALIAS_FLAG)
     private val scale = Spectrum.Scale(); private val sweeps = Spectrum.Sweeps()
     private var hold = FloatArray(0)
@@ -66,16 +68,16 @@ class SpectrumView(ctx: Context, private val p: Palette) : View(ctx) {
         val y = { dbm: Float -> h - ((dbm - scale.low) / (scale.high - scale.low)).coerceIn(0f, 1f) * (h - 4 * d) }
         for (i in 0 until n) {
             val v = f.levels[i] ?: continue
-            bar.color = if (v >= f.thresholdDbm) strong else p.muted
+            bar.color = if (v >= f.thresholdDbm) strong else noise
             c.drawRect(i * x, y(v.toFloat()), (i + 1) * x - minOf(d, x * 0.2f), h, bar)
         }
-        bar.color = p.text
+        bar.color = p.chipText
         for (i in 0 until n) if (hold[i] > scale.low) y(hold[i]).let { c.drawRect(i * x, it - d, (i + 1) * x, it, bar) }
         // Seuil d'arrêt de la radio, puis position du balayage et fréquence choisie
-        line.color = p.accentBorder; line.strokeWidth = 1.5f * d; line.pathEffect = DashPathEffect(floatArrayOf(6 * d, 5 * d), 0f)
+        line.color = limit; line.strokeWidth = 1.5f * d; line.pathEffect = DashPathEffect(floatArrayOf(6 * d, 5 * d), 0f)
         y(f.thresholdDbm.toFloat()).let { c.drawLine(0f, it, w, it, line) }
         line.pathEffect = null
-        if (!f.listening) { bar.color = p.accentBorder; c.drawRect(f.position * x, h, (f.position + 1) * x + d, h + 3 * d, bar) }
+        if (!f.listening) { bar.color = limit; c.drawRect(f.position * x, h, (f.position + 1) * x + d, h + 3 * d, bar) }
         fall?.let { b ->
             val t = h + 6 * d; val row = (height - t) / ROWS
             val first = minOf(ROWS - top, filled)
@@ -163,14 +165,14 @@ class SpectrumActivity : Activity() {
         val f = view.frame
         val i = view.chosen
         freq.text = if (f != null && i != null) Spectrum.mhz(f.hz(i)) else "—"
-        level.text = if (f != null && i != null) f.levels[i]?.let { "$it dBm" } ?: "Ignorée" else ""
+        level.text = if (f != null && i != null) f.levels[i]?.let { Spectrum.dbm(it) } ?: "Ignorée" else ""
         fromText.text = f?.let { Spectrum.mhz(it.startHz) } ?: ""; toText.text = f?.let { Spectrum.mhz(it.startHz + it.spanHz) } ?: ""
         state.text = message ?: when {
             f == null -> "Ouverture du spectre sur la radio…"
             f.listening -> "Arrêté sur un signal, vous l'entendez : " + Spectrum.mhz(f.peakHz) + " MHz"
             else -> "Balayage en cours"
         }
-        info.text = f?.let { "Pas ${Spectrum.khz(it.stepHz)} · ${it.steps} points · seuil ${it.thresholdDbm} dBm" } ?: ""
+        info.text = f?.let { "Pas ${Spectrum.khz(it.stepHz)} · ${it.steps} points · seuil ${Spectrum.dbm(it.thresholdDbm)}" } ?: ""
         resume.visibility = if (f?.listening == true) View.VISIBLE else View.GONE
     }
 

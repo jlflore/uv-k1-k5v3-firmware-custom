@@ -65,5 +65,6 @@ object Spectrum {
     }
 
     fun mhz(hz: Long) = String.format(java.util.Locale.FRANCE, "%.5f", hz / 1e6)
+    fun dbm(v: Int) = (if (v < 0) "−${-v}" else "$v") + "\u00a0dBm"
     fun khz(hz: Int) = (if (hz % 1000 == 0) "${hz / 1000}" else String.format(java.util.Locale.FRANCE, "%.2f", hz / 1000.0).trimEnd('0').trimEnd(',')) + " kHz"
 }
