@@ -1891,6 +1891,9 @@ void CheckKeys(void)
         else // process new key pressed
         {
             gKeyReading1 = Key;
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+            gKeyReading1Phone = KEYBOARD_LastKeyFromPhone();     // r43 : gardée jusqu'à son relâchement, même si une touche du poste suit
+#endif
             ProcessKey(Key, true, false);
         }
 
@@ -1946,7 +1949,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "42"
+#define K1R_REVISION "43"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait

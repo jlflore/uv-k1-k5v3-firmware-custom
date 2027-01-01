@@ -74,6 +74,7 @@ typedef struct {
 
 extern KEY_Code_t gKeyReading0;
 extern KEY_Code_t gKeyReading1;
+extern bool gKeyReading1Phone;   // gKeyReading1 vient du téléphone
 extern uint16_t   gDebounceCounter;
 extern bool       gWasFKeyPressed;
 
