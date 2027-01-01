@@ -8,6 +8,11 @@ on:
 permissions:
   contents: write
 
+# Deux envois rapprochés : seul le dernier est compilé, ses captures ne sont plus écrasées
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
