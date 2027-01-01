@@ -157,12 +157,16 @@ class MainActivity : Activity() {
 
     /** Firmware « Fusion PTT » détecté : réglages par commandes directes. */
     @Volatile private var direct = false
+    private val spectrumFrame = java.util.concurrent.atomic.AtomicReference<ByteArray?>()
     private val parser = K5ViewerParser(onReply = { r ->
         if (r.size >= 3 && (r[0].toInt() and 0xFF) == 0x08) {
             // r26 : code DTMF reçu, envoyé spontanément par la radio (sans lecture d'écran)
             val n = minOf(r[2].toInt() and 0xFF, r.size - 3)
             val code = String(r, 3, n, Charsets.US_ASCII)
             ui.post { announceCaller(code, fromRadio = true) }
+        } else if (Spectrum.isFrame(r)) {
+            // Une seule trame en attente d'affichage : si le téléphone est occupé, la plus récente remplace l'ancienne
+            if (spectrumFrame.getAndSet(r) == null) ui.post { spectrumFrame.getAndSet(null)?.let { MemoryBridge.spectrum?.invoke(it) } }
         } else if (r.isNotEmpty()) waiting[r[0].toInt() and 0xFF]?.offer(r)
     }) { px, flags -> ui.post { onFrame(px, flags) } }
 
@@ -394,7 +398,7 @@ class MainActivity : Activity() {
                     progress(++done, total)
                 }
             }
-            return RadioMemory(img, version, System.currentTimeMillis(), "")
+            return RadioMemory(img, version, System.currentTimeMillis(), "", Board.snapshot?.takeIf { fwRevision >= RadioMenu.MIN_REVISION }?.bank ?: -1)
         } finally {
             progParser = null
             progSession = false
@@ -503,7 +507,7 @@ class MainActivity : Activity() {
                     step("Sauvegarde de la radio avant écriture…", ++done * 50 / total)
                 }
             }
-            val now = RadioMemory(img, version, System.currentTimeMillis(), "Avant écriture")
+            val now = RadioMemory(img, version, System.currentTimeMillis(), "Avant écriture", base.bank)
             // 3. Même radio, même firmware, même emplacement Multiboot : tous les canaux, noms et
             //    attributs doivent être identiques à ceux de la lecture (sinon : autre banque CFG,
             //    autre firmware ou canaux changés entre-temps)
@@ -538,7 +542,7 @@ class MainActivity : Activity() {
                 step("Écriture des canaux… $written / ${blocks.size}", 50 + written * 50 / blocks.size)
             }
             // 5. État final = radio relue + blocs vérifiés
-            val after = RadioMemory(now.image, version, System.currentTimeMillis(), "Après écriture")
+            val after = RadioMemory(now.image, version, System.currentTimeMillis(), "Après écriture", base.bank)
             Journal.add("Écriture des canaux : $written bloc(s) écrits et vérifiés")
             return after.save(this)
         } catch (e: Exception) {
@@ -585,6 +589,8 @@ class MainActivity : Activity() {
         fun target() = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.target
             ?: error("Ligne active de la radio inconnue")
         val bank = target().bank
+        if (base.bank >= 0 && base.bank != bank)
+            error("La radio est sur la banque CFG ${bank + 1}, ces canaux ont été lus sur la banque ${base.bank + 1}. Rien n'a été écrit.")
         val check = todo + HotChannels.witnesses(base, todo)
         check.forEachIndexed { n, i ->
             if (cancelled()) throw WriteCancelled()
@@ -595,22 +601,21 @@ class MainActivity : Activity() {
                     "vos modifications restent dans le brouillon de l'ancienne sauvegarde.")
         }
         if (!beginWriting()) throw WriteCancelled()
-        val image = RadioMemory(base.image.copyOf(), base.firmware, System.currentTimeMillis(), "Après écriture")
+        val image = RadioMemory(base.image.copyOf(), base.firmware, System.currentTimeMillis(), "Après écriture", bank)
         var done = 0
         try {
             for (i in todo) {
                 step("Écriture des canaux… $done / ${todo.size}", 30 + done * 70 / todo.size)
                 val want = HotChannels.record(draft, i)
                 var why: String? = null
-                if (target().bank != bank) error("La banque CFG a changé sur la radio")
                 for (attempt in 0 until 4) {          // « occupée » (balayage, touche) ou trame perdue : nouvel essai
                     if (attempt > 0) Thread.sleep(500)
                     val st = if (HotChannels.deleted(draft, i)) {
-                        val t = target(); val r = ask(RadioMenu.ask(16, i, t))
+                        val t = target().copy(bank = bank); val r = ask(RadioMenu.ask(16, i, t))
                         val token = RadioMenu.token(r, 16, i, t)
                         if (token == null) status(r)?.takeIf { it != 0 } ?: 7 else status(ask(RadioMenu.confirm(16, i, t, token)))
                     } else if (HotChannels.deposits(want).any { d -> ask(d).let { status(it) != 0 || it?.getOrNull(2) != d[5] } }) 3
-                    else status(ask(HotChannels.commit(i, want)))
+                    else status(ask(HotChannels.commit(i, want, bank)))
                     val got = read(i)
                     why = if (HotChannels.same(want, got)) null else RadioMenu.refusal(st) ?: "contenu relu différent"
                     if (why == null) { HotChannels.store(image, i, got); break }
@@ -883,6 +888,8 @@ class MainActivity : Activity() {
             else askRadio(cmd, RgbColor.MIN_REVISION, answer)
         }
         MemoryBridge.ask = { cmd, answer -> askRadio(cmd, RadioMenu.MIN_REVISION, answer) }
+        MemoryBridge.key = { id -> Keys.byId(id)?.let { k -> cdc?.let { c -> runCatching { askExec.execute { if (cdc === c && !ptt.held) synchronized(cmdLock) { c.write(K5ViewerProtocol.keyPress(k.code, false)) } } } } } }
+        MemoryBridge.tuner = { line, hz -> tuneAfterSpectrum(line, hz) }
         MemoryBridge.menuSender = { items ->
             val c = cdc
             when {
@@ -931,6 +938,7 @@ class MainActivity : Activity() {
         super.onResume()
         resumed = true
         registerBridge()
+        if (prefs.uiMode == 2 && fwRevision >= RadioMenu.MIN_REVISION) { lineUnsure = true; statusKick = true }
         ui.postDelayed({ applyPendingChannel() }, 800)
         if (MemoryBridge.openJournal) { MemoryBridge.openJournal = false; ui.postDelayed({ showCallLog() }, 300) }
         applyRelayLed()   // réglage éventuellement changé dans les Préférences
@@ -988,6 +996,8 @@ class MainActivity : Activity() {
             MemoryBridge.relayApplier = null
             MemoryBridge.rgbSender = null
             MemoryBridge.ask = null
+            MemoryBridge.key = null
+            MemoryBridge.tuner = null
             MemoryBridge.owner = null
         }
         disconnect(null)
@@ -1365,6 +1375,7 @@ class MainActivity : Activity() {
         // après une lecture manquée (un ancien « repos » arrêtait fictivement le scan)
         (raw?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.let { st ->
             freshStateAt = t
+            lineUnsure = false
             Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
             if (prefs.uiMode == 2 && fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
                 Board.nameFrom(request(c, Board.nameRequest(ch), 800))?.let { Board.setName(it.first, it.second) }   // sans réponse : au prochain état
@@ -1842,7 +1853,7 @@ class MainActivity : Activity() {
         if (progSession) { toast("Émission bloquée : lecture des canaux en cours"); return }
         if (startupReading) { toast("Patientez : lecture de l'état de la radio"); return }
         // Ligne A ou B touchée à l'instant : on n'émet qu'une fois la radio dessus
-        if (lineWanted != null) { toast("Changement de ligne en cours"); return }
+        if (lineWanted != null || lineUnsure) { statusKick = true; toast("Ligne de la radio en cours de vérification, réessayez"); return }
         val c = cdc ?: run { toast("Radio non connectée"); return }
         if (c is BleLink && !relayRadio) { toast("Boîtier connecté, mais la radio n'y est pas branchée"); return }
         val gen = linkGen
@@ -2680,7 +2691,10 @@ class MainActivity : Activity() {
                 "team" -> startActivity(Intent(this@MainActivity, MapActivity::class.java))
                 "screen" -> { radioScreen = true; buildUi() }
                 // Le spectre se lit sur l'écran de la radio
-                "spectrum" -> { radioScreen = true; buildUi(); if (!spectrumOpen()) runShortcut(Shortcut(-1, "Spectre", "action", "spectrum")) }
+                "spectrum" -> if (fwRevision >= Spectrum.MIN_REVISION && cdc != null) {
+                    if (!spectrumOpen()) runShortcut(Shortcut(-1, "Spectre", "action", "spectrum"))
+                    startActivity(Intent(this@MainActivity, SpectrumActivity::class.java))
+                } else { radioScreen = true; buildUi(); if (!spectrumOpen()) runShortcut(Shortcut(-1, "Spectre", "action", "spectrum")) }
                 else -> runShortcut(Shortcut(-1, Actions.byId(id)?.name ?: id, "action", id))
             } }
         })
@@ -2690,16 +2704,43 @@ class MainActivity : Activity() {
         h.update(Board.snapshot, Board.model)
     }
 
+    /** « Mettre sur A / B » depuis le spectre : ferme l'appli de la radio, attend, choisit la ligne puis la fréquence. */
+    private fun tuneAfterSpectrum(line: Int, hz: Long) {
+        val c = cdc ?: return; val gen = linkGen
+        lineWanted = line; val n = ++lineRequest                // pas de PTT pendant le changement
+        val started = runCatching { askExec.execute {
+            fun ask(cmd: ByteArray) = if (cdc === c && linkGen == gen && !ptt.held) request(c, cmd, 1500) else null
+            var why: String? = "le spectre ne se ferme pas sur la radio"
+            for (i in 0 until 8) {
+                val s = (ask(RadioStatus.REQUEST)?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot
+                if (s != null && s.spectrumActive == false) { why = null; break }
+                if (i % 2 == 0) synchronized(cmdLock) { c.write(K5ViewerProtocol.keyPress(K1Keys.EXIT, false)) }
+                Thread.sleep(500)
+            }
+            if (why == null) why = RadioMenu.refusal(ask(RadioMenu.selectFrequency(line))?.getOrNull(1)?.toInt()?.and(0xFF))
+            if (why == null) why = when (ask(K5ViewerProtocol.setFreq(hz))?.getOrNull(1)?.toInt()) { 0 -> null; null -> "pas de réponse de la radio"; else -> "fréquence refusée par la radio" }
+            val end = why
+            ui.post {
+                if (n == lineRequest) { lineWanted = null; lineUnsure = end != null }
+                statusKick = true; watchKick = true
+                toast(if (end == null) "Ligne ${if (line == 0) "A" else "B"} : ${Spectrum.mhz(hz)} MHz" else "Fréquence non réglée : $end")
+            }
+        } }.isSuccess
+        if (!started) lineWanted = null
+    }
+
     /** Dernière ligne demandée, tant que la radio ne l'a pas confirmée par son état : aucun PTT d'ici là. */
     private var lineWanted: Int? = null
     private var lineRequest = 0
+    /** Ligne peut-être changée sans confirmation (réponse perdue, retour du menu ou du spectre) : un état 0x09 frais la lève. */
+    @Volatile private var lineUnsure = false
 
     /** Choisit la ligne A (0) ou B (1) ; [then] une fois que la radio affiche bien cette ligne. Le dernier choix l'emporte. */
     private fun chooseLine(line: Int, then: () -> Unit) {
         if (ptt.held) return
         if (lineWanted == null && Board.snapshot?.selected == line) { then(); return }
         val n = ++lineRequest
-        fun end(why: String?) { if (n != lineRequest) return; lineWanted = null; if (why != null) toast(why.replaceFirstChar { it.uppercase() }) }
+        fun end(why: String?) { if (n != lineRequest) return; lineWanted = null; if (why != null) { lineUnsure = true; statusKick = true } ; if (why != null) toast(why.replaceFirstChar { it.uppercase() }) }
         lineWanted = line
         val why = askRadio(RadioMenu.select(line), RadioMenu.MIN_REVISION) { r ->
             if (n != lineRequest) return@askRadio

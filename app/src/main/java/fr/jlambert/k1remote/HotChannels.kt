@@ -5,7 +5,7 @@ package fr.jlambert.k1remote
  * programmation et sans redémarrer la radio. Fiche de 28 octets : enregistrement (16), nom (10), attributs (2).
  */
 object HotChannels {
-    const val MIN_REVISION = 38
+    const val MIN_REVISION = 39
     const val OP = 0x0F
     private const val LOCK = 0x40          // TXLock (octet 12) : la radio garde le sien sur un canal existant
 
@@ -32,7 +32,7 @@ object HotChannels {
         while (left.isNotEmpty()) {
             val next = left.firstOrNull { i ->
                 val old = record(base, i)
-                empty(old) || left.none { it != i && same(record(draft, it), old) }
+                empty(old) || left.none { it != i && follows(record(draft, it), old) }
             } ?: left.first()                    // échange en boucle : pas d'ordre sûr, la sauvegarde le couvre
             out += next; left -= next
         }
@@ -45,12 +45,17 @@ object HotChannels {
         return if (used.size <= 12) used else (0 until 12).map { used[it * (used.size - 1) / 11] }
     }
 
+    /** Le canal [new] vient-il sans doute de [old] ? Mêmes paramètres, ou même nom (déplacé puis modifié). */
+    private fun follows(new: ByteArray, old: ByteArray) = !empty(new) &&
+        ((0 until 16).all { new[it] == old[it] } || (name(old).isNotEmpty() && name(new) == name(old)))
+
     fun deleted(draft: RadioMemory, i: Int) = empty(record(draft, i))
 
     fun deposits(rec: ByteArray): List<ByteArray> = (0 until rec.size step 7).map { o ->
         K5ViewerProtocol.command(OP, o, *rec.copyOfRange(o, minOf(o + 7, rec.size)).map { it.toInt() and 0xFF }.toIntArray())
     }
-    fun commit(i: Int, rec: ByteArray): ByteArray = ProgProtocol.crc16(rec).let { K5ViewerProtocol.command(OP, 0x80, i and 0xFF, i shr 8, it and 0xFF, it shr 8) }
+    /** [bank] : banque où la radio doit se trouver ; sinon elle refuse (statut 8). */
+    fun commit(i: Int, rec: ByteArray, bank: Int): ByteArray = ProgProtocol.crc16(rec).let { K5ViewerProtocol.command(OP, 0x80, i and 0xFF, i shr 8, it and 0xFF, it shr 8, bank) }
     fun read(i: Int): ByteArray = K5ViewerProtocol.command(OP, 0x81, i and 0xFF, i shr 8)
 
     /** Fiche du canal [i] dans la réponse de la radio ; null si la réponse ne convient pas. */

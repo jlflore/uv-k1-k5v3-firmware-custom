@@ -295,6 +295,9 @@ class ScreensTest {
         Board.reset(); RadioMenuActivity.demo = null
     }
 
+    private fun exampleSpectrum() = Spectrum.Frame(1, 40, false, false, 0, 1, 445_650_000L, 12_500, 64, 446_050_000L, -108, 445_650_000L,
+        List(64) { i -> -124 + (i * 7919 % 5) + (if (i in 31..33) 34 - 9 * kotlin.math.abs(i - 32) else if (i in 50..51) 16 else 0) })
+
     private fun screensV2() {
         val ctx = RuntimeEnvironment.getApplication()
         val sizes = listOf("petit" to "w320dp-h569dp-port", "moyen" to "w360dp-h780dp-port", "grand" to "w412dp-h915dp-port", "couche_paysage" to "w800dp-h360dp-land", "tablette" to "w800dp-h1280dp-port")
@@ -304,6 +307,11 @@ class ScreensTest {
             captureV2("v2_menu_$n", "V2 · menu · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
             captureV2("v2_ligne_$n", "V2 · sous-menu ouvert · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, RadioMenu.sectionOf(RadioMenu.settings(null).first { it.radio == "Power" }).id, RadioMenu.settings(null).first { it.radio == "Power" }.pos))
         }
+        SpectrumActivity.demo = exampleSpectrum()
+        for ((n, q) in sizes) { prefs(ThemeId.CIEL, false, 2); captureV2("v2_spectre_$n", "V2 · spectre · $n", q, SpectrumActivity::class.java) }
+        for (t in listOf(ThemeId.CIEL to true, ThemeId.OTAN to false)) { prefs(t.first, t.second, 2); val n = if (t.second) "nuit" else "otan"
+            captureV2("v2_spectre_$n", "V2 · spectre · $n", sizes[1].second, SpectrumActivity::class.java) }
+        SpectrumActivity.demo = null
         for (t in listOf(ThemeId.CIEL to true, ThemeId.OTAN to false)) {
             prefs(t.first, t.second, 2); val n = if (t.second) "nuit" else "otan"
             captureV2("v2_accueil_$n", "V2 · accueil · $n", sizes[1].second, MainActivity::class.java)

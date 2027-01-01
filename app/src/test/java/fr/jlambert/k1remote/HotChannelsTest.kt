@@ -27,6 +27,9 @@ class HotChannelsTest {
         base.setChannel(2, ChannelEdit(name = "TROIS", rxHz = 446_031_250)); val d = base.copy()
         d.moveChannel(2, 3); d.moveChannel(1, 2); d.moveChannel(0, 1)          // 3 → 4, 2 → 3, 1 → 2
         assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(base, d))
+        assertEquals(HotChannels.record(base, 1).take(16), HotChannels.record(d, 2).take(16))
+        // Même suite, le canal du milieu renommé au passage
+        d.setChannel(2, d.edit(d.channel(2)!!).copy(name = "NEUF")); assertEquals(HotChannels.record(base, 1).take(16), HotChannels.record(d, 2).take(16)); assertEquals(listOf(3, 2, 1, 0), HotChannels.plan(base, d))
         val swap = base.copy(); swap.moveChannel(0, 9); swap.moveChannel(1, 0); swap.moveChannel(9, 1)
         assertEquals(setOf(0, 1), HotChannels.plan(base, swap)!!.toSet())
     }
@@ -49,8 +52,8 @@ class HotChannelsTest {
         // AA 55 08 longueur, puis op, position, 7 octets au plus
         assertEquals(listOf(0, 7, 14, 21), d.map { it[5].toInt() })
         assertEquals(rec.toList(), d.flatMap { it.copyOfRange(6, 13).toList() })
-        val c = HotChannels.commit(0x123, rec); val crc = ProgProtocol.crc16(rec)
-        assertEquals(listOf(0x0F, 0x80, 0x23, 0x01, crc and 0xFF, crc shr 8), c.copyOfRange(4, 10).map { it.toInt() and 0xFF })
+        val c = HotChannels.commit(0x123, rec, 2); val crc = ProgProtocol.crc16(rec)
+        assertEquals(listOf(0x0F, 0x80, 0x23, 0x01, crc and 0xFF, crc shr 8, 2), c.copyOfRange(4, 11).map { it.toInt() and 0xFF })
     }
 
     @Test fun relecture() {

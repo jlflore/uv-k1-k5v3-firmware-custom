@@ -29,6 +29,15 @@ object MemoryBridge {
      */
     @Volatile var ask: ((ByteArray, (ByteArray?) -> Unit) -> String?)? = null
 
+    /** Trames du spectre (0x0B) pour l'écran qui les dessine, sur le fil principal (0.91). */
+    @Volatile var spectrum: ((ByteArray) -> Unit)? = null
+
+    /** Une touche de la radio, par son nom (« EXIT », « 4 »…), dans la même file que [ask]. */
+    @Volatile var key: ((String) -> Unit)? = null
+
+    /** Attend la fermeture du spectre, puis met une fréquence (Hz) sur la ligne 0 ou 1. */
+    @Volatile var tuner: ((Int, Long) -> Unit)? = null
+
     /** Applique tout de suite la lumière et la veille du boîtier, sans quitter les Préférences (0.85.1). */
     @Volatile var relayApplier: (() -> Unit)? = null
 

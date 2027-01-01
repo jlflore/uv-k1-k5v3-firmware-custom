@@ -237,7 +237,7 @@ class RadioMenuActivity : Activity() {
 
     private fun saveConfig() {
         val list = storable()
-        if (loading || list.isEmpty()) { say("Réglages pas encore lus dans la radio"); return }
+        if (loading || list.isEmpty() || model?.known != true) { say("Réglages pas encore lus dans la radio"); return }
         val field = field("", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES).apply { hint = "Montagne, Partie de nuit…" }
         Sheet.show(this, "Enregistrer les réglages", "Sous quel nom ?", field, listOf(Sheet.Btn("Annuler"), Sheet.Btn("Enregistrer", Sheet.Style.PRIMARY) {
             val name = field.text.toString().trim().ifEmpty { "Configuration ${configs().size + 1}" }
@@ -248,7 +248,7 @@ class RadioMenuActivity : Activity() {
 
     private fun recall(c: Config) {
         // Les mêmes numéros n'ont pas le même sens d'un modèle à l'autre (touches latérales, puissances)
-        if (c.model.isNotEmpty() && c.model != model?.name) { say("« ${c.name} » vient d'un autre modèle de radio : non appliquée"); return }
+        if (c.model != model?.name) { say("« ${c.name} » vient d'un autre modèle de radio : non appliquée"); return }
         val todo = storable().mapNotNull { s -> c.values[s.pos]?.takeIf { it != values[s.pos] && s.accepts(it, model) }?.let { s to it } }
         if (todo.isEmpty()) { say("La radio a déjà ces réglages"); return }
         apply(todo, emptyList()) { back, why ->

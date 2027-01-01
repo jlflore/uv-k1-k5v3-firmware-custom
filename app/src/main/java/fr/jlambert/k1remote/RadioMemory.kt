@@ -169,7 +169,9 @@ data class ChannelEdit(
 )
 
 /** Image mémoire lue sur la radio (adresses logiques du firmware), et sa sauvegarde. */
-class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, var label: String) {
+class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, var label: String,
+                  /** Banque CFG lue (0.91) ; -1 = inconnue (sauvegarde plus ancienne, ou firmware sans cette information). */
+                  val bank: Int = -1) {
 
     companion object {
         const val SIZE = 0xA178
@@ -296,13 +298,13 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             require(img.size == SIZE) { "Taille de mémoire inattendue" }
             val crc = CRC32().apply { update(img) }.value
             if (meta.has("crc32") && meta.optLong("crc32") != crc) error("Sauvegarde abîmée (contrôle CRC)")
-            return RadioMemory(img, meta.optString("firmware"), meta.optLong("date"), meta.optString("nom"))
+            return RadioMemory(img, meta.optString("firmware"), meta.optLong("date"), meta.optString("nom"), meta.optInt("banque", -1))
         }
 
         fun load(f: File): RadioMemory = f.inputStream().use { load(it) }
     }
 
-    fun copy() = RadioMemory(image.copyOf(), firmware, date, label)
+    fun copy() = RadioMemory(image.copyOf(), firmware, date, label, bank)
 
     fun edit(c: Channel): ChannelEdit = ChannelEdit(
         name = c.name, rxHz = c.rxHz,
@@ -496,6 +498,7 @@ class RadioMemory(val image: ByteArray, val firmware: String, val date: Long, va
             put("firmware", firmware)
             put("date", date)
             put("nom", label)
+            if (bank >= 0) put("banque", bank)
             put("zones", "0000-886D, 9000-90E8, A000-A177 (adresses logiques)")
             put("crc32", crc)
         }

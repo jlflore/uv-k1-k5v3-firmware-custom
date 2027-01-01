@@ -1,8 +1,18 @@
-# K1 Remote Essai · version 0.90-essai (firmware Fusion PTT r32 à r38)
+# K1 Remote Essai · version 0.91-essai (firmware Fusion PTT r32 à r39)
+
+## 0.91-essai — spectre dessiné par le téléphone (à essayer)
+
+Demande le firmware **Fusion PTT r39** ; le boîtier **K1 Relais 1.7** réduit encore le retard.
+
+- La radio envoie les niveaux mesurés (commande 0x0B, 15 à 20 fois par seconde) au lieu de l'image de son écran.
+- Courbe, maximum retenu, seuil et historique des balayages ; toucher le graphique choisit une fréquence.
+- « Mettre sur A » ou « B », déplacer la fenêtre, seuil, pas, largeur, ignorer une fréquence.
+- PTT bloqué tant que la radio n'a pas confirmé sa ligne après un changement.
+- Canaux : la radio refuse l'écriture si sa banque CFG n'est plus celle qui a été lue.
 
 ## 0.90-essai — le téléphone devient l'interface de la radio (V2, à essayer)
 
-Demande le firmware **Fusion PTT r38**. Rien ne change tant que l'option n'est pas choisie :
+Demande le firmware **Fusion PTT r39**. Rien ne change tant que l'option n'est pas choisie :
 Préférences › Écran principal › **Nouvel accueil**.
 
 - **Accueil** : A et B affichées de la même façon (nom, canal, fréquence, signal, puissance, CTCSS, bande, modulation,
@@ -11,7 +21,7 @@ Préférences › Écran principal › **Nouvel accueil**.
   liste ou en tuiles, avec recherche. Chaque choix est enregistré aussitôt dans la radio, relu, et peut être annulé.
 - **Réglages protégés** (F Lock, 350 En, TXLock, BatCal, ChDele, Reset) : avec confirmation.
 - **Mes configurations** : enregistrer et rappeler un jeu de réglages.
-- **Canaux** : avec la r38, écrits un par un, relus, sans bouton BOOT et sans redémarrer la radio.
+- **Canaux** : avec la r39, écrits un par un, relus, sans bouton BOOT et sans redémarrer la radio.
 - **Couleur de l'écran (K10 Pro)** : les commandes partent dans l'ordre ; quitter juste après « Enregistrer » ne
   remet plus l'ancienne couleur.
 

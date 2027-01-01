@@ -10,7 +10,7 @@ package fr.jlambert.k1remote
 object RadioMenu {
 
     /** Première révision du firmware qui lit et écrit tous les réglages, les canaux et les réglages protégés. */
-    const val MIN_REVISION = 38
+    const val MIN_REVISION = 39
 
     sealed class Kind {
         /** Menu déroulant : (valeur envoyée à la radio, libellé). */

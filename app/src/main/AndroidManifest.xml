@@ -80,6 +80,11 @@
             android:windowSoftInputMode="adjustResize|stateHidden"
             android:label="Menu de la radio" />
         <activity
+            android:name=".SpectrumActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="Spectre" />
+        <activity
             android:name=".ChannelsActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"
