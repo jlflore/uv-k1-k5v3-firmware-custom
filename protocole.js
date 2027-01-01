@@ -25,14 +25,21 @@ const targetBytes = t => [t.line | t.bank << 4, t.channel & 255, t.channel >> 8]
 
 /** Découpe le flux reçu en réponses ; ignore tout le reste (écran, octets perdus). */
 class Parser {
-  constructor(onReply) { this.onReply = onReply; this.b = []; }
+  /** [onScreen] : (pixels 128 x 64, voyants) à chaque morceau d'écran reçu. */
+  constructor(onReply, onScreen) { this.onReply = onReply; this.onScreen = onScreen; this.b = []; this.chunks = new Uint8Array(1024); this.flags = 0; }
   feed(bytes) {
     this.b.push(...bytes);
     for (;;) {
       const i = this.b.findIndex((x, k) => x === 0xAA && (k + 1 >= this.b.length || this.b[k + 1] === 0x55));
       if (i < 0) { this.b = []; return; }
-      if (i) this.b.splice(0, i);
+      if (i) { if ((this.b[i - 1] & 0xF0) === 0xF0) this.flags = this.b[i - 1] & 15; this.b.splice(0, i); }
       if (this.b.length < 5) return;
+      if (this.b[2] === 2) {                        // écran : N x (n° de morceau, 8 octets), seulement ce qui a changé
+        const n = this.b[3] << 8 | this.b[4]; if (!n || n > 1152 || n % 9) { this.b.shift(); continue; }
+        if (this.b.length < n + 6) return; if (this.b[n + 5] !== 0x0A) { this.b.shift(); continue; }
+        for (let p = 5; p < n + 5; p += 9) if (this.b[p] < 128) this.chunks.set(this.b.slice(p + 1, p + 9), this.b[p] * 8);
+        this.b.splice(0, n + 6); if (this.onScreen) this.onScreen(this.pixels(), this.flags); continue;
+      }
       if (this.b[2] !== 9 || this.b[3] !== 0) { this.b.shift(); continue; }
       const n = this.b[4];
       if (this.b.length < n + 6) return;
@@ -42,13 +49,15 @@ class Parser {
       this.onReply(d);
     }
   }
+  /** Morceau = ligne x 16 + rangée x 2 + moitié ; octet j, bit k -> x = moitié x 64 + j x 8 + k. */
+  pixels() { const px = new Uint8Array(8192); for (let c = 0; c < 128; c++) { const o = ((c >> 4) * 8 + (c >> 1 & 7)) * 128 + (c & 1) * 64; for (let x = 0; x < 64; x++) px[o + x] = this.chunks[c * 8 + (x >> 3)] >> (x & 7) & 1; } return px; }
 }
 
 /** Une seule commande à la fois, comme l'appli : la radio n'a qu'une place pour la commande reçue. */
 class Link {
   constructor(port, trace) {
-    this.port = port; this.trace = trace || (() => {}); this.queue = []; this.waiting = null; this.onPush = null;
-    const p = new Parser(r => this.got(r));
+    this.port = port; this.trace = trace || (() => {}); this.queue = []; this.waiting = null; this.onPush = null; this.screen = null; this.onScreen = null;
+    const p = new Parser(r => this.got(r), (px, flags) => { this.screen = px; this.flags = flags; if (this.onScreen) this.onScreen(); });
     port.onData = b => p.feed(b);
   }
   send(bytes) { this.trace('>', bytes); this.port.send(bytes); }
@@ -164,8 +173,9 @@ function decodeSpectrum(r) {
   if (r.length < 34 || r[0] !== 0x0B || r[1] !== 0 || r[4] !== 0xF0) return null;
   const n = r[31], corr = r[30] << 24 >> 24, step = u16(r, 14) * 10, steps = u16(r, 16);
   if (n < 2 || n > 128 || r.length !== 32 + n || !step || steps < n) return null;
-  const start = u32(r, 26) * 10, pt = step * steps / n;
-  return { pos: r[3], listening: !!r[7], step, steps, peak: u32(r, 18) * 10, threshold: Math.trunc(u16(r, 24) / 2) - 160 + corr, start, span: step * steps, n, pt,
+  // L'octet 26 (début vu par le balayage) saute d'un pas à chaque retour : on part de la fréquence réglée, comme l'écran du poste.
+  const at = u32(r, 10) * 10, start = step < 2500 ? at - step * steps / 2 : at, pt = step * steps / n;
+  return { pos: r[3], manual: !!r[6], listening: !!r[7], step, steps, peak: u32(r, 18) * 10, threshold: Math.trunc(u16(r, 24) / 2) - 160 + corr, start, span: step * steps, n, pt,
     levels: Array.from(r.slice(32), x => x === 255 ? null : x - 160 + corr), hz: i => start + Math.round(i * pt), index: hz => { const i = Math.round((hz - start) / pt); return i >= 0 && i < n ? i : null; } };
 }
 if (typeof module !== 'undefined') module.exports = { Proto, Parser, Link, Rec, decodeStatus, decodeSettings, decodeSpectrum, crc16, SETTINGS, byPos, byRadio, kindOf, settingsOf, accepts, labelOf, toneText, toneLabel, targetOf, refusal, hex, mhz, u16, u32, put16, put32, TONE_CTCSS, TONE_DCS, isAction, MODELS, bandOf, radioName };

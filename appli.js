@@ -17,7 +17,7 @@ async function connect(port, real) {
   Object.assign(A, { port, real, link: new Link(port, (d, b) => window.trace && trace(d, b)), snap: null, seen: 0, names: {}, values: {}, chans: null, read: 0, frame: null, problem: null, rev: 0, txOk: !real, rlog: null, waiting: 'Recherche de la radio…' });
   if (!['home', 'menu'].includes(A.page)) go('home');
   port.onLost = why => { if (gen === A.gen) { A.link = null; A.snap = null; A.waiting = why; say(why); render(); } };
-  A.link.onPush = onSpectrum; render(); if (window.bench) bench();
+  A.link.onPush = onSpectrum; A.link.onScreen = () => window.drawSet && drawSet(); render(); if (window.bench) bench();
   while (gen === A.gen && A.link) {
     const r = await ask([4], 800);
     if (gen !== A.gen) return;
@@ -26,6 +26,7 @@ async function connect(port, real) {
       if (id > 2) A.problem = 'Cette page ne connaît pas ce modèle : rien ne sera écrit.'; else if (A.rev < 41) A.problem = 'Il faut le firmware 0.95.043 ou plus dans la radio (trouvé : ' + (A.fw || 'ancien') + ').';
       break;
     }
+    if (r && r[1] === 4) { const s = decodeStatus(await ask(Proto.STATUS, 800)); if (gen !== A.gen) return; if (s && s.spectrum) { A.waiting = 'Fermeture du spectre resté ouvert sur la radio…'; render(); if (await closeSpectrum()) { await wait(300); continue; } } }
     A.waiting = r && r[1] === 4 ? 'Une appli est ouverte sur la radio' : real && port.radio === false ? 'Boîtier connecté, pas de radio branchée' : 'La radio ne répond pas'; render(); await wait(700);
   }
   if (window.bench) bench();
@@ -55,7 +56,7 @@ function noteCall(s) {
 }
 function say(text, undo) { A.notice = text; A.undo = undo || null; clearTimeout(A.nt); if (text) A.nt = setTimeout(() => say(null), undo ? 12000 : 6000); render(); }
 function go(p, open = 0) { if (A.page === 'spectrum' && p !== 'spectrum') leaveSpectrum(); A.page = p; A.open = open; A.query = ''; held = false; for (const k in painted) delete painted[k]; render(); $('view').scrollTop = 0;
-  if (p.startsWith('sec:') || p === 'menu' || p === 'configs') load(); if (p === 'channels') readChannels(); if (open) { const e = document.querySelector(`[data-pos="${open}"]`); if (e) e.scrollIntoView({ block: 'start' }); } }
+  if (p.startsWith('sec:') || p === 'menu' || p === 'configs') load(); if (p === 'channels') readChannels(); if (p === 'screen' && A.real) ask([4], 800); /* la radio renvoie tout son écran */ if (open) { const e = document.querySelector(`[data-pos="${open}"]`); if (e) e.scrollIntoView({ block: 'start' }); } }
 
 // ------------------------------------------------------------------ réglages
 let loadGen = 0;
@@ -174,33 +175,139 @@ function pttStop() { const s = A.ptt; if (!s) return; clearInterval(s.timer); A.
 function pttCut(why) { pttStop(); say(why); }
 
 // ------------------------------------------------------------------ spectre
-async function openSpectrum() {
-  go('spectrum'); A.frame = null; A.chosen = null; A.fall = []; const gen = A.gen, me = A.spec = {};
-  A.link.send(Proto.key(Proto.KEYS.F)); await wait(350); A.link.send(Proto.key(5)); const from = performance.now();
-  while (me === A.spec && gen === A.gen && A.link) { const r = await ask([0x0B, 1], 800); if (me !== A.spec) return; A.specWhy = A.frame || performance.now() - from < 4000 ? '' : r ? 'Le spectre ne s’est pas ouvert : l’appli Spectrum est-elle installée dans la radio ?' : 'La radio ne répond pas.'; render(); await wait(A.frame ? 2000 : 500); }
+/** État lu dans l'appli Spectrum : { view: 0 courbe, 1 saisie ou 2 vue fixe ; f } ou null si elle est fermée. */
+async function specView() { const r = await ask([6], 800); return r && r.length === 24 && r[1] === 0 ? { view: r[3], f: u32(r, 8) * 10 } : null; }
+/** Ferme l'appli Spectrum de la radio, depuis n'importe laquelle de ses vues. Rend vrai quand c'est fait. */
+async function closeSpectrum() {
+  const gen = A.gen; let s = null;
+  for (let i = 0; i < 8 && gen === A.gen; i++) { s = decodeStatus(await ask(Proto.STATUS, 800)); if (s && !s.spectrum) return true; await ask([0x0B, 2, Proto.KEYS.EXIT], 800); await wait(350); }
+  return false;
 }
-async function leaveSpectrum() { A.spec = null; A.frame = null; await ask([0x0B, 0]); await ask([0x0B, 2, Proto.KEYS.EXIT]); }
-const specLive = () => A.frame && performance.now() - A.frameAt < 1500;
-function specKey(k) { if (specLive()) ask([0x0B, 2, k]); }
-function onSpectrum(r) { const f = decodeSpectrum(r); if (!f || A.page !== 'spectrum') return; const p = A.frame; if (!p || p.start !== f.start || p.step !== f.step) { A.fall = []; A.hold = []; A.chosen = null; }
-  A.frame = f; A.frameAt = performance.now(); A.hold = f.levels.map((d, i) => Math.max((A.hold[i] ?? -200) - .25, d ?? -200)); if (p && !f.listening && Math.sign(f.pos - p.pos) !== A.dir) { A.dir = Math.sign(f.pos - p.pos); A.fall.unshift(f.levels); A.fall.length = Math.min(A.fall.length, 60); } render(); drawSpectrum(); }
-const specIndex = f => { const i = A.chosen !== null ? f.index(A.chosen) : null; return i !== null ? i : f.levels.reduce((b, d, i) => d !== null && (f.levels[b] === null || d > f.levels[b]) ? i : b, 0); };
+async function openSpectrum() {
+  go('spectrum'); Object.assign(A, { frame: null, chosen: null, fall: [], hold: [], axis: null, specWhy: '', want: null, turning: false, typing: false }); const gen = A.gen, me = A.spec = {}, mine = () => me === A.spec && gen === A.gen && A.link;
+  if (A.leaving) await A.leaving; if (!mine()) return;
+  let s = decodeStatus(await ask(Proto.STATUS, 800));
+  // Déjà ouverte : surtout pas F + 5, dont le 5 ouvrirait la saisie de fréquence.
+  if (s && s.spectrum) { for (let i = 0; i < 5 && mine(); i++) { const v = await specView(); if (v && v.view === 0) break; if (v) await ask([0x0B, 2, Proto.KEYS.EXIT]); await wait(300); } }
+  else if (mine()) { A.link.send(Proto.key(Proto.KEYS.F)); await wait(350); if (!mine()) return; A.link.send(Proto.key(5)); }
+  const from = performance.now();
+  while (mine()) {
+    if (A.typing) { await wait(200); continue; }      // la demande est renouvelée même pendant un réglage, sinon la radio arrête d'envoyer
+    const r = await ask([0x0B, 1], 800); if (!mine()) return;
+    A.specWhy = A.frame || performance.now() - from < 4000 ? '' : r ? 'Le spectre ne s’est pas ouvert : l’appli Spectrum est-elle installée dans la radio ?' : 'La radio ne répond pas.';
+    if (A.frame && !specLive() && !A.turning) { const v = await specView(); if (mine() && v && v.view) await ask([0x0B, 2, Proto.KEYS.EXIT]); }      // quelqu'un a ouvert une autre vue sur le poste
+    specPaint(); await wait(A.frame && specLive() ? 2000 : 500);
+  }
+}
+function leaveSpectrum() { A.spec = null; A.frame = null; A.want = null; if (!A.link) return; A.leaving = (async () => { await ask([0x0B, 0], 800); await closeSpectrum(); A.leaving = null; })(); }
+const specLive = () => !!A.frame && performance.now() - A.frameAt < 1500;
+function onSpectrum(r) {
+  const f = decodeSpectrum(r); if (!f || A.page !== 'spectrum') return; const p = A.frame;
+  if (!p || p.start !== f.start || p.step !== f.step || p.steps !== f.steps) { A.fall = []; A.hold = []; A.axis = null; if (A.chosen !== null && !A.want && !A.turning && f.index(A.chosen) === null) A.chosen = null; }
+  A.frame = f; A.frameAt = performance.now(); A.hold = f.levels.map((d, i) => Math.max((A.hold[i] ?? -200) - .25, d ?? -200));
+  if (p && !f.listening && Math.sign(f.pos - p.pos) !== A.dir) { A.dir = Math.sign(f.pos - p.pos); A.fall.unshift(f.levels); A.fall.length = Math.min(A.fall.length, 60); }
+  specPaint(); drawSpectrum();
+}
+/** Point montré : celui touché ; sinon le signal sur lequel la radio s'est arrêtée ; sinon le plus fort au-dessus du seuil ; sinon aucun. */
+function specIndex(f) {
+  if (A.chosen !== null) return f.index(A.chosen); if (f.listening) return f.index(f.peak);
+  let b = null; A.hold.forEach((d, i) => { if (f.levels[i] !== null && d >= f.threshold && (b === null || d > A.hold[b])) b = i; }); return b;
+}
+const specHz = f => { const i = specIndex(f); return i === null ? null : A.chosen === null && f.listening ? f.peak : Math.round(f.hz(i) / 10) * 10; };
+
+// --- Réglages du spectre. La radio n'offre que des touches qui tournent en rond et ne traite qu'une touche à la fois :
+// la page retient ce qu'on veut, appuie, regarde l'image suivante, et recommence jusqu'à l'obtenir.
+const SP_STEPS = [10, 100, 500, 1000, 2500, 5000, 6250, 8330, 10000, 12500, 15000, 20000, 25000, 50000, 100000], SP_POINTS = [16, 32, 64, 128];
+const khz = hz => hz >= 1e6 ? String(+(hz / 1e6).toFixed(3)).replace('.', ',') + ' MHz' : String(+(hz / 1e3).toFixed(2)).replace('.', ',') + ' kHz';
+const specNow = () => { const f = A.frame, w = A.want || {}; return f ? { step: w.step ?? SP_STEPS.indexOf(f.step), points: w.points ?? SP_POINTS.indexOf(f.steps) } : null; };
+async function specPress(key, done, ms = 1600) {
+  const r = await ask([0x0B, 2, key], 800); if (!r || r[1]) return false; const end = performance.now() + ms;
+  while (performance.now() < end) { await wait(40); if (A.frame && performance.now() - A.frameAt < 300 && done(A.frame)) return true; if (!A.spec) return false; }
+  return false;
+}
+function specWant(what) {
+  if (!specLive() && !A.turning) return; const f = A.frame; A.want = Object.assign(A.want || { mid: A.chosen ?? f.start + f.span / 2 }, what); specPaint(); if (!A.turning) specWork();
+}
+async function specWork() {
+  const me = A.spec; A.turning = true; let bad = 0, why = '';
+  const same = () => me === A.spec && A.link;
+  while (A.want && same() && bad < 4) {
+    const f = A.frame, w = A.want, s = SP_STEPS.indexOf(f.step), n = SP_POINTS.indexOf(f.steps);
+    if (w.points !== undefined && n !== w.points) { if (await specPress(4, g => g.steps !== f.steps)) bad = 0; else bad++; }
+    else if (w.step !== undefined && s !== w.step) { if (await specPress(w.step > s ? 1 : 7, g => g.step !== f.step)) bad = 0; else bad++; }
+    else if (w.auto !== undefined && f.manual === w.auto) { if (await specPress(10, g => g.manual !== f.manual)) bad = 0; else bad++; }
+    else if (w.thr) { if (!f.manual) { if (!await specPress(10, g => g.manual)) bad++; continue; } const up = w.thr > 0; if (await specPress(up ? 14 : 15, g => g.threshold !== f.threshold, 700)) { bad = 0; } else bad++; w.thr -= up ? 1 : -1; }
+    else if (w.move) {
+      const up = w.move > 0, ok = await specPress(up !== !!A.flip ? 12 : 11, g => g.start !== f.start, 900), g = A.frame;
+      if (!ok) { bad++; continue; } bad = 0; if (g.start > f.start !== up) { A.flip = !A.flip; w.move += up ? 1 : -1; } else w.move -= up ? 1 : -1; w.mid = undefined; if (A.chosen !== null && g.index(A.chosen) === null) A.chosen = null;
+    }
+    else if (w.mid !== undefined) {
+      await wait(250); if (A.want !== w || w.points !== undefined && SP_POINTS.indexOf(A.frame.steps) !== w.points || w.step !== undefined && SP_STEPS.indexOf(A.frame.step) !== w.step) continue;      // on a encore appuyé entre-temps
+      const g = A.frame, off = w.mid - (g.start + g.span / 2); if (Math.abs(off) < g.span / 8 && !w.exact || Math.abs(off) < g.step * .6) { w.mid = undefined; continue; }
+      A.typing = true; const gone = await specGo(w.mid); A.typing = false; if (gone) { bad = 0; w.mid = undefined; } else bad += 2;
+    }
+    else A.want = null;
+  }
+  if (bad >= 4) { why = 'La radio n’a pas suivi ce réglage'; A.want = null; }
+  A.turning = false; if (!same()) return; if (why) say(why); specPaint();
+}
+/** Centre le spectre sur [mid] : tape la fréquence de départ dans la radio, comme au clavier (touche 5, chiffres, MENU). */
+async function specGo(mid) {
+  const f = A.frame, lim = x => Math.max(18e6, Math.min(1.3e9 - f.span, x)), low = f.step < 2500, want = low ? mid : lim(mid - f.span / 2);
+  let hz = Math.round(want / 10) * 10; if (!low) for (let k = 1; k <= f.steps / 16; k++) for (const c of [hz + k * f.step, hz - k * f.step]) if (lim(c) === c && String(c / 1e6).length < String(hz / 1e6).length && Math.abs(c - want) < f.span / 12) hz = c;
+  const text = String(+(hz / 1e6).toFixed(5)), me = A.spec, hit = async k => { const r = await ask([0x0B, 2, k], 800); await wait(170); return me === A.spec && r && !r[1]; };
+  if (!await hit(5)) return false; await wait(80); let v = await specView(); if (!v || !v.view) return false;
+  for (const c of text) if (!await hit(c === '.' ? 14 : +c)) return false;
+  await hit(10); await wait(120); v = await specView();
+  if (!v || v.view || Math.abs(v.f - hz) > 10) { for (let i = 0; i < 12 && me === A.spec; i++) { v = await specView(); if (v && !v.view) break; await hit(Proto.KEYS.EXIT); } await ask([0x0B, 1]); return false; }
+  const at = performance.now(); await ask([0x0B, 1]); while (me === A.spec && performance.now() - at < 2500 && !(A.frameAt > at && Math.abs((low ? A.frame.start + A.frame.span / 2 : A.frame.start) - hz) < 20)) await wait(40);
+  return true;
+}
+function specAsk(err) {
+  if (!specLive()) return; const typed = err ? A.input : '', f = A.frame;
+  dialog('Centrer le spectre sur', err || 'Fréquence en MHz, de 18 à 1 300.', 'Aller', () => { const hz = parseMhz(A.input); if (!hz) return specAsk('Fréquence illisible ou hors limites. Exemple : 446,00625'); A.chosen = hz; specWant({ mid: hz, exact: true }); }, false, mhz(specHz(f) ?? Math.round((f.start + f.span / 2) / 10) * 10));
+  const e = $('ask'); if (e) { e.inputMode = 'decimal'; e.value = typed; A.input = typed; }
+}
+function specNudge(d) { const f = A.frame; if (!specLive()) return; const i = specIndex(f) ?? f.n >> 1, k = Math.max(0, Math.min(f.n - 1, i + d)); A.chosen = Math.round(f.hz(k) / 10) * 10; specPaint(); drawSpectrum(); }
+/** Un doigt n'est pas précis au point près : on prend le plus fort des points voisins s'il dépasse nettement. */
+function specTouch(x) {
+  const f = A.frame; if (!f) return; const i = Math.max(0, Math.min(f.n - 1, Math.floor(x * f.n))), r = Math.round(f.n / 50); let b = i;
+  for (let k = Math.max(0, i - r); k <= Math.min(f.n - 1, i + r); k++) if (f.levels[k] !== null && A.hold[k] >= f.threshold && A.hold[k] > A.hold[b]) b = k;
+  A.chosen = Math.round(f.hz(b) / 10) * 10; specPaint(); drawSpectrum();
+}
+/** L'écran reste en place : seuls les textes changent, 20 fois par seconde, sans toucher aux boutons. */
+function specPaint() {
+  if (A.page !== 'spectrum' || !$('sp-f')) return; const f = A.frame, live = specLive(), on = live || A.turning, set = (id, t) => { const e = $(id); if (e.textContent !== t) e.textContent = t; }, off = (id, v) => { const e = $(id); if (e.disabled !== v) e.disabled = v; }, show = (id, v) => { const e = $(id); if (e.hidden !== !v) e.hidden = !v; };
+  const i = f ? specIndex(f) : null, hz = f ? specHz(f) : null, q = specNow(), dbm = v => '−' + Math.abs(Math.round(v)) + ' dBm';
+  set('sp-f', hz === null ? f ? 'Aucun signal' : '—' : mhz(hz)); set('sp-u', hz === null ? '' : 'MHz'); set('sp-d', i !== null && f.levels[i] !== null ? dbm(f.levels[i]) : ''); set('sp-m', i !== null && A.hold[i] > -200 ? 'max ' + dbm(A.hold[i]) : '');
+  set('sp-l', f ? mhz(f.start).slice(0, -2) : ''); set('sp-c', f ? mhz(f.start + f.span / 2).slice(0, -2) : ''); set('sp-r', f ? mhz(f.start + f.span).slice(0, -2) : '');
+  set('sp-s', A.specWhy || (!f ? 'Ouverture du spectre sur la radio…' : A.turning ? 'Réglage en cours…' : !live ? 'Plus de nouvelles du spectre' : f.listening ? 'Arrêté sur ' + mhz(f.peak) + ' MHz' : A.chosen !== null ? 'Point choisi. Le balayage continue.' : 'Balayage. Touchez la courbe pour choisir un point.'));
+  show('sp-go', live && f.listening); show('sp-x', A.chosen !== null);
+  for (const id of ['sp-a', 'sp-b', 'sp-k']) off(id, !live || hz === null || A.turning); for (const id of ['sp-n1', 'sp-n2']) off(id, !live); for (const id of ['sp-v1', 'sp-v2', 'sp-j']) off(id, !on);
+  const step = q && q.step >= 0 ? SP_STEPS[q.step] : f && f.step, pts = q && q.points >= 0 ? SP_POINTS[q.points] : f && f.steps;
+  set('sp-w', f ? khz(step * pts) : '—'); set('sp-wn', f ? pts + ' points' : ''); set('sp-p', f ? khz(step) : '—'); set('sp-pn', 'entre deux points');
+  off('sp-w1', !on || !q || q.points <= 0); off('sp-w2', !on || !q || q.points < 0 || q.points > 2); off('sp-p1', !on || !q || q.step <= 0); off('sp-p2', !on || !q || q.step < 0 || q.step > 13);
+  set('sp-t', f ? dbm(f.threshold) : '—'); set('sp-tn', f ? f.manual ? 'réglé à la main' : 'automatique' : ''); off('sp-t1', !on); off('sp-t2', !on); off('sp-ta', !on || !f || !f.manual);
+}
 function drawSpectrum() {
-  const c = $('spec'), f = A.frame; if (!c || !f) return; const d = devicePixelRatio || 1, W = c.width = c.clientWidth * d, H = c.height = c.clientHeight * d, g = c.getContext('2d'), st = getComputedStyle($('app')), col = v => st.getPropertyValue(v).trim(), h = H * .62, x = W / f.n;
-  const sorted = f.levels.filter(v => v !== null).sort((a, b) => a - b), lo = sorted[sorted.length >> 2] - 6, hi = Math.max(sorted.at(-1) + 6, lo + 30), y = v => h - Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (h - 6 * d), wave = col('--wave');
-  f.levels.forEach((v, i) => { if (v === null) return; g.fillStyle = v >= f.threshold ? `rgb(${wave})` : col('--mu'); g.fillRect(i * x, y(v), x - Math.min(d, x * .2), h - y(v)); g.fillStyle = col('--tx'); g.fillRect(i * x, y(A.hold[i]) - d, x, d); });
+  const c = $('spec'), f = A.frame; if (!c || !f) return; const d = devicePixelRatio || 1, W = Math.round(c.clientWidth * d), H = Math.round(c.clientHeight * d); if (c.width !== W) c.width = W; if (c.height !== H) c.height = H;
+  const g = c.getContext('2d'), st = getComputedStyle($('app')), col = v => st.getPropertyValue(v).trim(), h = H * .66, x = W / f.n, wave = col('--wave'); g.setLineDash([]); g.clearRect(0, 0, W, H);
+  // Échelle : suit le bruit lentement et s'agrandit d'un coup pour un signal fort, sans trembler à chaque image.
+  const sorted = f.levels.filter(v => v !== null).sort((a, b) => a - b), floor = sorted[sorted.length >> 2] ?? -120, top = Math.max(f.threshold + 8, floor + 36, ...A.hold.map(v => v + 6)), ax = A.axis || (A.axis = { lo: floor - 8, hi: top });
+  ax.lo += (floor - 8 - ax.lo) * .05; ax.hi += (top - ax.hi) * (top > ax.hi ? 1 : .03); const lo = ax.lo, hi = ax.hi, y = v => h - Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * (h - 4 * d);
+  g.font = `${11 * d}px ${st.fontFamily}`; g.textBaseline = 'bottom'; for (let v = Math.ceil(lo / 20) * 20; v < hi; v += 20) { g.fillStyle = col('--bd'); g.fillRect(0, Math.round(y(v)), W, d); g.fillStyle = col('--mu'); if (y(v) > 15 * d) g.fillText('−' + Math.abs(v), 4 * d, y(v) - 1); }
+  f.levels.forEach((v, i) => { const w = Math.max(d, x - Math.min(2 * d, x * .25)); if (v !== null) { g.fillStyle = v >= f.threshold ? `rgb(${wave})` : `rgba(${wave},.45)`; g.fillRect(i * x, y(v), w, h - y(v)); } if (A.hold[i] > -200) { g.fillStyle = col('--tx'); g.fillRect(i * x, y(A.hold[i]) - d, w, d); } });
   g.strokeStyle = '#C47A12'; g.lineWidth = 1.5 * d; g.setLineDash([6 * d, 5 * d]); g.beginPath(); g.moveTo(0, y(f.threshold)); g.lineTo(W, y(f.threshold)); g.stroke(); g.setLineDash([]);
-  if (!f.listening) { g.fillStyle = '#C47A12'; g.fillRect(f.pos * x, h, x + d, 3 * d); }
-  const t = h + 6 * d, row = (H - t) / 60; A.fall.forEach((l, r) => l.forEach((v, i) => { const a = v === null ? 0 : Math.max(0, Math.min(1, (v - lo) / (hi - lo))); if (a > .25) { g.fillStyle = `rgba(${wave},${a})`; g.fillRect(i * x, t + r * row, x + .5, row + .5); } }));
-  const i = specIndex(f); g.strokeStyle = col('--tx'); g.lineWidth = 2 * d; g.beginPath(); g.moveTo((i + .5) * x, 0); g.lineTo((i + .5) * x, H); g.stroke();
+  const t = h + 5 * d, row = (H - t) / 60; A.fall.forEach((l, r) => l.forEach((v, i) => { const a = v === null ? 0 : Math.max(0, Math.min(1, (v - lo - 8) / (hi - lo - 8))); if (a > .12) { g.fillStyle = `rgba(${wave},${Math.min(1, a * 1.4)})`; g.fillRect(i * x, t + r * row, x + .5, row + .5); } }));
+  const i = specIndex(f); if (i !== null) { const m = (i + .5) * x; g.strokeStyle = g.fillStyle = col('--tx'); g.lineWidth = 2 * d; g.setLineDash(A.chosen === null ? [3 * d, 4 * d] : []); g.beginPath(); g.moveTo(m, 0); g.lineTo(m, H); g.stroke(); g.setLineDash([]); g.beginPath(); g.moveTo(m - 7 * d, 0); g.lineTo(m + 7 * d, 0); g.lineTo(m, 9 * d); g.fill(); }
 }
 async function tune(line) {
-  const f = A.frame; if (!specLive()) return; return setFreq(line, Math.round(f.hz(specIndex(f)) / 10) * 10);
+  const f = A.frame, hz = f && specHz(f); if (!specLive() || hz === null || A.turning) return; return setFreq(line, hz);
 }
 /** Met une fréquence libre sur une ligne : ferme l'appli de la radio au besoin, choisit la ligne, écrit, relit. */
 async function setFreq(line, hz) {
   if (A.ptt || !A.link || A.pickLine !== null) return say('Impossible pendant une émission ou un changement de ligne'); A.pickLine = line; go('home'); let why = 'le spectre ne se ferme pas sur la radio', s;
-  for (let i = 0; i < 8; i++) { s = decodeStatus(await ask(Proto.STATUS)); if (s && !s.spectrum) { why = null; break; } await ask([0x0B, 2, Proto.KEYS.EXIT]); await wait(400); }
+  if (A.leaving) await A.leaving; if (await closeSpectrum()) why = null;
   if (!why) why = refusal(await ask(Proto.select(line, 0xFFFE))); if (!why) why = refusal(await ask(Proto.freq(hz, line)));
   let tx = hz; if (!why) { s = decodeStatus(await ask(Proto.STATUS)); const l = s && s.lines[line], d = await ask([5]); tx = d ? u32(d, 10) * 10 : 0; if (!l || s.sel !== line || l.kind !== 1 || l.hz !== hz || !tx) why = 'la radio n’affiche pas la fréquence demandée'; }
   A.pickLine = null; if (s) onStatus(s); say(why ? 'Fréquence non réglée : ' + why : `Ligne ${LAB[line]} : ${mhz(hz)} MHz${tx !== hz ? '. Attention, émission sur ' + mhz(tx) + ' MHz' : ''}`);
@@ -268,12 +375,19 @@ const PAGES = {
       f('Décalage relais', so('dir', [[0, 'Aucun'], [1, '+'], [2, '−']], e.dir)) + (e.dir ? f('Valeur du décalage', `<input data-f="shift" id="f-shift" inputmode="decimal" value="${mhz(e.shift)}">`, `Émission sur ${mhz(e.dir === 1 ? e.hz + e.shift : e.hz - e.shift)}`) : '') + `<button class="it" data-a="rxonly:${i}" role="switch" aria-checked="${e.rxOnly}"><span class="grow"><strong>Écoute seule</strong><small>Bloque l’émission sur ce canal.</small></span><span class="sw ${e.rxOnly ? 'on' : ''}"></span></button></div>` + info('Chaque changement est enregistré aussitôt dans la radio, puis relu.') };
   },
   spectrum() {
-    const f = A.frame, live = specLive(), i = f ? specIndex(f) : 0, k = (n, a) => `<button class="btn" data-a="${a}" ${live ? '' : 'disabled'}>${n}</button>`;
-    return { head: headOf('Mesuré par la radio', 'Spectre'), view: `<div class="spec"><div class="box"><div class="row" style="align-items:baseline"><b style="font-size:26px">${f ? mhz(f.hz(i)) : '—'}</b><span class="mu">MHz</span><b class="grow" style="text-align:right">${f && f.levels[i] !== null ? '−' + Math.abs(f.levels[i]) + ' dBm' : ''}</b></div><canvas id="spec" aria-label="Spectre. Toucher pour choisir une fréquence"></canvas><div class="row s mu"><span>${f ? mhz(f.start) : ''}</span><span class="grow" style="text-align:right">${f ? mhz(f.start + f.span) : ''}</span></div></div>
-<div class="box"><b>${A.specWhy ? esc(A.specWhy) : !f ? 'Ouverture du spectre sur la radio…' : !live ? 'Plus de nouvelles du spectre : boutons inactifs' : f.listening ? 'Arrêté sur un signal : ' + mhz(f.peak) + ' MHz' : 'Balayage en cours'}</b><p class="s mu">${f ? `Pas ${String(f.step / 1000).replace('.', ',')} kHz · ${f.steps} points · seuil −${Math.abs(f.threshold)} dBm` : '&nbsp;'}</p>${f && f.listening ? `<div style="display:grid;margin-top:8px"><button class="btn main" data-a="sk:12">Reprendre le balayage</button></div>` : ''}<div class="g2">${k('Mettre sur A', 'tune:0')}${k('Mettre sur B', 'tune:1')}${k('Plus bas', 'sk:11')}${k('Plus haut', 'sk:12')}</div><div class="g3">${k('Seuil −', 'sk:15')}${k('Seuil +', 'sk:14')}${k('Ignorer', 'sk:18')}${k('Pas −', 'sk:7')}${k('Pas +', 'sk:1')}${k('Largeur', 'sk:4')}</div></div></div>` };
+    const B = (id, n, a, c = '', l = '') => `<button class="btn ${c}" id="${id}" data-a="${a}" ${l ? `aria-label="${l}"` : ''} disabled>${n}</button>`;
+    const row = (name, id, less, more) => `<div class="stp"><span class="nm">${name}</span>${B(`sp-${id}1`, '−', less, '', name + ' moins')}<span class="sv"><b id="sp-${id}"></b><small id="sp-${id}n"></small></span>${B(`sp-${id}2`, '+', more, '', name + ' plus')}</div>`;
+    return { head: headOf('Mesuré par la radio', 'Spectre'), view: `<div class="spec"><div class="box"><div class="spt"><button class="big" data-a="spask" aria-label="Centrer le spectre sur une fréquence"><b id="sp-f"></b><span id="sp-u" class="mu"></span>${icon('edit')}</button><span class="lv2"><b id="sp-d"></b><small id="sp-m" class="mu"></small></span></div>
+<canvas id="spec" aria-label="Spectre. Toucher pour choisir une fréquence"></canvas><div class="ax s mu"><span id="sp-l"></span><span id="sp-c"></span><span id="sp-r"></span></div><div class="stat"><span id="sp-s" class="s"></span><button class="lnk" id="sp-x" data-a="spclear" hidden>Lâcher le point</button></div>
+<div class="g4 nav">${B('sp-v1', '◀◀', 'spmove:-1', '', 'Plage plus basse')}${B('sp-n1', '◀', 'spnudge:-1', '', 'Point précédent')}${B('sp-n2', '▶', 'spnudge:1', '', 'Point suivant')}${B('sp-v2', '▶▶', 'spmove:1', '', 'Plage plus haute')}</div><button class="btn main" id="sp-go" data-a="spgo" hidden>Reprendre le balayage</button></div>
+<div class="box"><div class="g2" style="margin:0">${B('sp-a', 'Mettre sur A', 'tune:0')}${B('sp-b', 'Mettre sur B', 'tune:1')}</div>${row('Largeur', 'w', 'spset:points:-1', 'spset:points:1')}${row('Pas', 'p', 'spset:step:-1', 'spset:step:1')}${row('Seuil', 't', 'spthr:-1', 'spthr:1')}<div class="g3" style="margin-bottom:0">${B('sp-k', 'Centrer', 'spmid')}${B('sp-ta', 'Seuil auto', 'spauto')}${B('sp-j', 'Ignorer', 'spskip')}</div></div></div>` };
   },
   team() { return { head: headOf('UV-Kx OPS', 'Équipe'), view: info('La maquette de cet écran n’est pas encore validée. Il sera essayé ici avant d’être codé sur Android.') }; },
-  screen() { return { head: headOf(A.modelName, 'Écran radio'), view: A.real ? info('L’image de l’écran d’une vraie radio n’est pas encore lue par cette page.') : `<div class="box"><canvas class="lcd" id="lcd2" width="128" height="64"></canvas></div>` + info('Dessin simplifié du poste simulé, avec les vraies polices du firmware.') }; },
+  screen() {
+    const K = (k, n, s = '') => `<button class="key" data-k="${k}"><b>${n}</b>${s ? `<small>${s}</small>` : ''}</button>`;
+    return { head: headOf(A.modelName, 'Écran radio'), view: `<div class="scr"><div class="box"><canvas class="lcd" id="lcd2" width="128" height="64" aria-label="Écran de la radio"></canvas><p class="s mu" id="lcds" style="margin-top:6px"></p></div>
+<div class="keys">${K(10, 'MENU')}${K(11, '▲')}${K(12, '▼')}${K(13, 'EXIT')}${K(1, '1')}${K(2, '2')}${K(3, '3')}${K(14, '✱', 'scan')}${K(4, '4')}${K(5, '5')}${K(6, '6')}${K(0, '0')}${K(7, '7')}${K(8, '8')}${K(9, '9')}${K(15, 'F')}${K(18, 'F1', 'côté')}${K(17, 'F2', 'côté')}</div></div>` };
+  },
   log() {
     const t = d => new Date(d).toLocaleTimeString('fr-FR'), row = (b, s, r) => `<div class="it"><span class="grow"><strong>${esc(b)}</strong><small>${esc(s)}</small></span><b>${r}</b></div>`;
     return { head: headOf('UV-Kx OPS', 'Journal'), view: `<div class="seg"><button data-a="logtab:0" class="${A.rlog ? '' : 'on'}">Dans cette page</button><button data-a="logtab:1" class="${A.rlog ? 'on' : ''}">Dans la radio</button></div>` + (A.rlog ? A.rlog.length ? `<div class="list">${A.rlog.map(x => x.on ? row('Radio allumée', '', '') : row(x.tx ? 'Émission' : 'Réception', `${x.where} · ${mhz(x.hz)} MHz${x.tx ? '' : ' · S' + x.m}`, x.s + ' s')).join('')}</div>` : info('Lecture…') : A.calls.length ? `<div class="list">${A.calls.map(c => row((c.tx ? 'Émission' : 'Réception') + ' · ' + t(c.at), `${c.where} · ${mhz(c.hz)} MHz${c.dbm !== null ? ' · −' + Math.abs(Math.round(c.dbm)) + ' dBm' : ''}`, Math.max(1, Math.round((c.end - c.at) / 1000)) + ' s')).join('')}</div>` : info('Aucun appel depuis l’ouverture de la page.')) };
@@ -285,7 +399,7 @@ function render() {
   if (typing && typing.dataset.i && painted.view !== x.view) { const at = typing.selectionStart, id = typing.id; paint('view', x.view); const e = $(id); if (e) { e.focus(); try { e.setSelectionRange(at, at); } catch (_) {} } }
   else if (!typing || typing.type === 'range' && !held) { const list = document.querySelector('.opts .sc'), y = list && list.scrollTop, before = painted.view; paint('view', x.view); if (before !== painted.view) { const l = document.querySelector('.opts .sc'), on = l && l.querySelector('.on'); if (l) l.scrollTop = y != null ? y : on ? on.offsetTop - l.offsetTop - 96 : 0; fonts(); } }
   paint('foot', x.foot || ''); paint('bar', A.notice ? `<span>${esc(A.notice)}</span>${A.undo ? '<button data-a="undo">Annuler</button>' : ''}` : ''); paint('over', A.dialog || '');
-  if (p === 'spectrum') drawSpectrum(); if (window.drawSet) drawSet();
+  if (p === 'spectrum') { specPaint(); drawSpectrum(); } if (window.drawSet) drawSet();
 }
 function fonts() { document.querySelectorAll('canvas[data-font]').forEach(c => { const g = c.getContext('2d'); g.fillStyle = getComputedStyle(c).color; Lcd.small(g, 1, 0, 'ABCDabcd', +c.dataset.font); Lcd.big(g, 0, 10, '446,00625', +c.dataset.font); }); }
 function dialog(t, text, ok, then, bad, input, more = '') { A.input = ''; A.then = then; A.dialog = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2><p>${esc(text)}</p>${input !== undefined ? `<input class="q" id="ask" data-i="input" placeholder="${esc(input)}" autocomplete="off">` : ''}${more}<div class="g2"><button class="btn" data-a="no">Annuler</button><button class="btn ${bad ? 'bad' : 'main'}" data-a="yes">${esc(ok)}</button></div></div>`; held = false; render(); const e = $('ask'); if (e) e.focus(); }
@@ -296,19 +410,23 @@ const ANDROID = /Android/.test(navigator.userAgent);
 /** Le port existe mais refuse de s'ouvrir : presque toujours un autre programme qui le tient. */
 function portHelp(e) {
   const b = (a, n, c = '') => `<button class="btn ${c}" data-a="${a}">${n}</button>`, ok = !e.port || e.port.startsWith('36B7');
-  sheet('Le port de la radio ne s’ouvre pas', (ok ? `<p>Il est sans doute déjà pris par un autre programme.\n\n1. Fermez ${ANDROID ? 'l’appli UV-Kx OPS (retirez-la des applis récentes)' : 'UV Studio et tout autre onglet ou logiciel relié à la radio, y compris un second onglet de cette page'}.\n2. Débranchez la radio, attendez 3 secondes, rebranchez-la allumée.\n3. Réessayez.</p>` : `<p>Le port choisi (${esc(e.port)}) n’est pas celui d’une radio Quansheng. C’est peut-être le boîtier, ou un autre appareil.</p>`) +
+  sheet('Le port de la radio ne s’ouvre pas', (ok ? `<p>Il est sans doute déjà pris par un autre programme.\n\n1. Si la radio affiche le spectre ou une autre appli, sortez-en avec EXIT.\n2. Fermez ${ANDROID ? 'l’appli UV-Kx OPS (retirez-la des applis récentes)' : 'UV Studio et tout autre onglet ou logiciel relié à la radio, y compris un second onglet de cette page'}.\n3. Débranchez le câble, éteignez la radio, rallumez-la, rebranchez.\n4. Réessayez.</p>` : `<p>Le port choisi (${esc(e.port)}) n’est pas celui d’une radio Quansheng. C’est peut-être le boîtier, ou un autre appareil.</p>`) +
     `<p class="s mu">Détail : ${esc(e.name + ' · ' + e.message + (e.port ? ' · ' + e.port : ''))}</p>` + b('plug:usb', 'Réessayer', 'main') + (ANDROID && UsbCable.ok ? b('plug:direct', 'Essayer en USB direct') : '') + b('plug:all', 'Voir tous les ports'));
 }
 // Deux onglets de la page ne peuvent pas tenir la même radio : le dernier qui la demande la prend, sauf pendant une émission.
 const TABS = typeof BroadcastChannel === 'function' ? new BroadcastChannel('uvkx') : null;
 if (TABS) TABS.onmessage = async e => { if (e.data !== 'prend' || !A.real || A.ptt) return; const old = A.port; A.gen++; A.link = null; A.real = false; await Promise.resolve(old.close()).catch(() => {}); connect(Sim, false); sheet('Radio reprise par un autre onglet', `<p>Une autre page UV-Kx OPS vient de prendre la radio. Celle-ci repasse en simulation.</p><button class="btn main" data-a="plug:usb">La reprendre ici</button>`); };
+/** Le boîtier s'affiche dans la liste mais raccroche : il ne connaît pas encore cet appareil, ou il est pris par un autre. */
+function boxHelp(e) {
+  sheet('Le boîtier refuse la connexion', `<p>Il n’accepte un nouvel appareil que si vous l’autorisez, et un seul à la fois.\n\n1. Déconnectez l’appli Android du boîtier, ou coupez le Bluetooth du téléphone.\n2. Maintenez le bouton BOOT du boîtier 3 secondes, jusqu’au clignotement violet.\n3. Réessayez dans les 2 minutes et acceptez la demande d’association.\n\nÀ faire une seule fois par appareil. S’il était déjà associé, oubliez « K1 Relais » dans les réglages Bluetooth, puis recommencez.</p><p class="s mu">Détail : ${esc(e.name + ' · ' + e.message)}</p><button class="btn main" data-a="plug:bt">Réessayer</button>`);
+}
 async function plug(what) {
   if (TABS) TABS.postMessage('prend');
-  A.dialog = null; render(); const K = what === 'bt' ? RelayBox : what === 'direct' ? UsbCable : Cable;
+  A.dialog = null; if (what === 'bt') A.notice = 'Connexion au boîtier… Acceptez l’association si l’ordinateur la demande.'; render(); const K = what === 'bt' ? RelayBox : what === 'direct' ? UsbCable : Cable;
   if (A.real) { const old = A.port; A.gen++; A.link = null; A.real = false; old.close(); await wait(400); }
   if (!K.ok) return say(noBrowser(what));
   try { const p = await K.open(what === 'all'); connect(p, true); say(p.label + ' connecté'); }
-  catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
+  catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (what === 'bt' && e.name !== 'SecurityError' && e.name !== 'NotAllowedError') return boxHelp(e); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
 }
 const ACT = {
   go: (...p) => { A.dialog = null; const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') ? 'channels' : 'home'), pick: i => pick(+i), freq: i => askFreq(+i),
@@ -318,17 +436,25 @@ const ACT = {
   filter: f => { A.filter = f; render(); }, place: (i, l) => place(+i, +l), newchan: newChannel, erase: i => eraseChannel(+i), rxonly: i => editField(+i, 'rxOnly'), rechans: () => readChannels(true),
   async call() { let v = A.values[44]; if (v === undefined) { const r = decodeSettings(await ask([0x0A, 1, 44]), [44]); v = r && r[44]; } if (v == null || v > 1023) return say('Canal d’appel inconnu : réglez-le dans Menu, Appels et codes'); place(v, A.snap ? A.snap.sel : 0); },
   scan() { if (A.link) A.link.send(Proto.key(Proto.KEYS.STAR, true)); }, async stealth() { const on = A.snap && A.snap.stealth, why = refusal(await ask([7, on ? 0 : 1])); say(why ? 'Furtif : ' + why : on ? 'Écran et voyants de la radio rallumés' : 'Écran et voyants de la radio éteints'); },
-  spectrum: () => A.link && A.rev ? openSpectrum() : say('Radio non connectée'), sk: k => specKey(+k), tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.rlog = null, render()),
+  spectrum: () => A.link && A.rev ? openSpectrum() : say('Radio non connectée'), spask: () => specAsk(), spclear() { A.chosen = null; specPaint(); drawSpectrum(); }, spnudge: d => specNudge(+d), spmove(d) { const w = A.want || {}; A.chosen = null; if (!specLive() && !A.turning) return; A.want = Object.assign(w, { move: (w.move || 0) + +d, mid: undefined }); specPaint(); if (!A.turning) specWork(); },
+  spset(k, d) { const q = specNow(); if (!q) return; const max = k === 'step' ? 14 : 3, v = q[k] + +d; if (q[k] >= 0 && v >= 0 && v <= max) specWant({ [k]: v }); }, spthr(d) { if (!specLive() && !A.turning) return; const w = A.want || {}; A.want = Object.assign(w, { thr: (w.thr || 0) + +d }); if (!A.turning) specWork(); }, spauto() { if (specLive()) { A.want = Object.assign(A.want || {}, { auto: true, thr: 0 }); if (!A.turning) specWork(); } },
+  spmid() { const hz = A.frame && specHz(A.frame); if (hz != null) { A.chosen = hz; specWant({ mid: hz, exact: true }); } }, async spgo() { A.chosen = null; await ask([0x0B, 2, Proto.KEYS.DOWN]); },
+  async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.rlog = null, render()),
   undo() { const u = A.undo; A.undo = null; A.notice = 'Retour au réglage d’avant…'; render(); u && u(); }, no: () => { A.dialog = null; render(); }, yes: () => { const t = A.then; A.dialog = null; render(); t(); }, theme: t => { A.theme = t; mem.set('theme', t); for (const k in painted) delete painted[k]; ACT.prefs(); },
   link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p><div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div>`); },
   sim: m => useSim(+m), plug, prefs() { sheet('Réglages de la page', `<p class="mu">Couleurs</p><div class="g3" style="margin:0">${[['ciel', 'Ciel'], ['clair', 'Clair'], ['nuit', 'Nuit rouge']].map(([k, n]) => `<button class="btn ${A.theme === k ? 'main' : ''}" data-a="theme:${k}">${n}</button>`).join('')}</div><button class="btn" data-a="bench">Banc d’essai</button><button class="btn" data-a="link">Choisir la radio</button>`); }, bench() { A.dialog = null; render(); $('bench').classList.add('open'); $('bench').scrollIntoView({ block: 'start' }); }
 };
+// Touches du poste : appui court au relâchement, appui long à 0,6 s, comme sur la radio.
+let keyDown = null;
+function keyStart(b) { const k = +b.dataset.k; if (!A.link) return; clearTimeout(keyDown && keyDown.t); b.classList.add('down'); keyDown = { k, b, t: setTimeout(() => { if (keyDown) { A.link && A.link.send(Proto.key(k, true)); b.classList.add('long'); keyDown.long = true; } }, 600) }; }
+function keyEnd(ok) { const d = keyDown; if (!d) return; keyDown = null; clearTimeout(d.t); d.b.classList.remove('down', 'long'); if (ok && !d.long && A.link) A.link.send(Proto.key(d.k)); }
+$('app').addEventListener('keydown', e => { const b = e.target.closest('.key'); if (b && e.key === 'Enter' && !e.repeat && A.link) A.link.send(Proto.key(+b.dataset.k)); });
 $('app').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; held = false; const [a, ...p] = b.dataset.a.split(':'); ACT[a](...p); });
 $('app').addEventListener('input', e => { const t = e.target; if (t.dataset.i) { A[t.dataset.i] = t.value; if (t.dataset.i !== 'input') render(); } if (t.dataset.r) $('rv' + t.dataset.r).textContent = t.value; });
 $('app').addEventListener('change', e => { const t = e.target; if (t.dataset.r) { t.blur(); choose(byPos(+t.dataset.r), +t.value); } if (t.dataset.f) { t.blur(); editField(+A.page.split(':')[1], t.dataset.f, t.value); } });
 $('app').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ask') ACT.yes(); if (e.key === 'Escape' && A.dialog) ACT.no(); if (e.key === ' ' && e.target.id === 'ptt' && !e.repeat) { e.preventDefault(); pttStart(); } });
 $('app').addEventListener('keyup', e => { if (e.key === ' ' && A.ptt) { e.preventDefault(); pttStop(); } });
 // Un appui en cours n'est jamais perdu : l'écran n'est pas redessiné tant que le doigt est posé.
-addEventListener('pointerdown', e => { if (e.target.closest('#ptt')) { e.preventDefault(); pttStart(); return; } if (e.target.closest('#spec')) { const c = e.target, f = A.frame, r = c.getBoundingClientRect(); if (f) { A.chosen = f.hz(Math.max(0, Math.min(f.n - 1, Math.floor((e.clientX - r.left) / r.width * f.n)))); render(); } return; } held = !!e.target.closest('#app'); });
-for (const n of ['pointerup', 'pointercancel']) addEventListener(n, () => { pttStop(); setTimeout(() => { if (held) { held = false; render(); } }, 60); });
-addEventListener('blur', pttStop); addEventListener('pagehide', pttStop); document.addEventListener('visibilitychange', () => document.hidden && pttStop()); addEventListener('contextmenu', e => e.target.closest('#ptt') && e.preventDefault()); addEventListener('resize', () => drawSpectrum());
+addEventListener('pointerdown', e => { if (e.target.closest('#ptt')) { e.preventDefault(); pttStart(); return; } if (e.target.closest('#spec')) { const r = e.target.getBoundingClientRect(); specTouch((e.clientX - r.left) / r.width); return; } const key = e.target.closest('.key'); if (key) keyStart(key); held = !!e.target.closest('#app'); });
+for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { keyEnd(n === 'pointerup' && e.target.closest && e.target.closest('.key') === (keyDown && keyDown.b)); pttStop(); setTimeout(() => { if (held) { held = false; render(); } }, 60); });
+addEventListener('blur', pttStop); addEventListener('pagehide', () => { pttStop(); if (!A.link || !A.real) return; A.port.close(A.page === 'spectrum' || A.leaving ? Proto.command(0x0B, 2, Proto.KEYS.EXIT) : null); });      // onglet fermé : la radio sort du spectre et le port est rendu document.addEventListener('visibilitychange', () => document.hidden && pttStop()); addEventListener('contextmenu', e => e.target.closest('#ptt') && e.preventDefault()); addEventListener('resize', () => drawSpectrum());

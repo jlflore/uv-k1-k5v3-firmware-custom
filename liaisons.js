@@ -16,7 +16,8 @@ class RealPort {
   }
   got(view) { if (this.onData && view.byteLength) this.onData(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)); }
   lost(why) { if (this.closed) return; this.close(); this.onLost(why); }
-  close() { if (this.closed) return; this.closed = true; clearInterval(this.beat); this.end().catch(() => {}); }
+  /** [last] : dernier envoi avant de rendre le port. */
+  close(last) { if (this.closed) return; this.closed = true; clearInterval(this.beat); if (last) this.write(last).catch(() => {}); this.end().catch(() => {}); }
 }
 
 class SerialCable extends RealPort {
@@ -67,10 +68,17 @@ class RelayBox extends RealPort {
   static async open() {
     const id = n => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`, p = new RelayBox('Boîtier Bluetooth');
     const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [id(1)] }, { name: 'K1 Relais' }], optionalServices: [id(1)] });
+    p.dev = dev; let tx, st, info;
+    // Le boîtier demande le chiffrement dès la connexion et raccroche s'il ne connaît pas l'appareil. Pendant une association,
+    // la première tentative échoue souvent le temps d'accepter la demande de l'ordinateur : on insiste un peu.
+    for (let k = 0; ; k++) {
+      try {
+        const g = await dev.gatt.connect(), s = await g.getPrimaryService(id(1));
+        tx = await s.getCharacteristic(id(3)); st = await s.getCharacteristic(id(4)); p.rx = await s.getCharacteristic(id(2));
+        info = new Uint8Array((await st.readValue()).buffer); break;                   // lecture protégée : lance l'association si besoin
+      } catch (e) { if (k < 3) { await new Promise(r => setTimeout(r, 1500)); continue; } try { dev.gatt.disconnect(); } catch (_) {} throw Object.assign(new Error(e.message), { name: e.name, step: 'bt' }); }
+    }
     dev.addEventListener('gattserverdisconnected', () => p.lost('Boîtier Bluetooth perdu'));
-    p.dev = dev; const g = await dev.gatt.connect(), s = await g.getPrimaryService(id(1));
-    const tx = await s.getCharacteristic(id(3)), st = await s.getCharacteristic(id(4)); p.rx = await s.getCharacteristic(id(2));
-    const info = new Uint8Array((await st.readValue()).buffer);                   // lecture protégée : lance l'association si besoin
     p.version = String.fromCharCode(...info.slice(1)); p.radio = !!(info[0] & 1);
     st.addEventListener('characteristicvaluechanged', e => { const on = !!(e.target.value.getUint8(0) & 1); if (on !== p.radio) { p.radio = on; p.onRadio && p.onRadio(on); } });
     await st.startNotifications();

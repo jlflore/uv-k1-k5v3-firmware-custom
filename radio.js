@@ -7,6 +7,7 @@ const SAMPLE = [ // canal, nom, Hz, puissance, large 0 / étroite 1, mode, CTCSS
 const DEFAULTS = { 55: 3, 29: 11, 57: 1, 58: 0, 32: 4, 33: 1, 42: 1, 54: 2, 53: 1, 64: 1, 65: 1, 69: 56, 40: 1, 36: 6, 38: 8, 37: 0, 39: 3, 59: 10, 74: 0, 34: 3, 31: 2, 35: 2, 18: 25, 22: 9, 20: 1024, 21: 1024, 44: 0, 49: 30, 50: 1,
   23: 2, 24: 0, 25: 3, 26: 0, 27: 8, 30: 4, 67: 0, 66: 1, 79: 1, 80: 0, 81: 1, 82: 2000, 129: 0, 130: 0, 131: 1, 84: 0, 83: 3 };
 /** Pas : le menu les range par valeur, la mémoire d'un canal dans l'ordre d'origine du firmware (frequencies.h). */
+const SP_STEP_HZ = [10, 100, 500, 1000, 2500, 5000, 6250, 8330, 10000, 12500, 15000, 20000, 25000, 50000, 100000];
 const STEP_HZ = [10, 50, 100, 250, 500, 1000, 1250, 2500, 5000, 6250, 8330, 9000, 10000, 12500, 15000, 20000, 25000, 30000, 50000, 100000, 125000, 200000, 250000, 500000];
 const STEP_ENUM = [2500, 5000, 6250, 10000, 12500, 25000, 8330, 10, 50, 100, 250, 500, 1000, 1250, 9000, 15000, 20000, 30000, 50000, 100000, 125000, 200000, 250000, 500000];
 const LINE_POS = { 1: 1, 9: 1, 12: 1, 4: 1, 6: 1, 3: 1, 5: 1, 7: 1, 14: 1, 10: 1, 11: 1, 2: 1, 47: 1, 13: 1 };
@@ -27,7 +28,7 @@ class RadioSim {
     this.at = [0, 3]; this.extra = {};            // extra : réglages de ligne absents de la fiche (envoi du code)
     this.settings = {}; for (const s of settingsOf(model)) if (!LINE_POS[s.p] && !isAction(s)) this.settings[s.p] = this.initial(s);
     this.stealth = false; this.app = null; this.scan = 0; this.pttAt = 0; this.txSince = 0; this.expired = false; this.talk = [null, null]; this.token = null; this.rebootUntil = 0; this.log = [{ flags: 8, hz: 0, ch: 0xFFFF, name: '', s: 0, m: 255 }]; this.heard = null; this.rec = new Uint8Array(28);
-    this.sp = { step: 13, until: 0, seq: 0, pos: 0, dir: 1, thr: -108, off: 0, skip: {}, at: 0, hold: 0 };
+    this.sp = { step: 9, points: 1, f: 0, move: 0, man: false, view: 0, text: '', until: 0, seq: 0, pos: 0, dir: 1, thr: -108, skip: {}, at: 0, hold: 0, busy: 0 };
   }
   initial(s) { const d = DEFAULTS[s.p]; if (d != null && accepts(s, d, this.model)) return d; const k = kindOf(s, this.model); return k.c ? k.c[0][0] : k.r ? k.r[0] : k.s ? 0 : k.n == null ? 0 : k.n; }
   save() { return { model: this.model, sel: this.sel, at: this.at, settings: this.settings, vfo: this.vfo.map(r => [...r]), chans: Object.entries(this.chans).map(([k, r]) => [+k, [...r]]) }; }
@@ -61,19 +62,19 @@ class RadioSim {
     if (this.app === 'spectre') this.sweep(t);
   }
   sweep(t) {
-    const s = this.sp; if (s.until < t) { s.until = 0; return; }
+    const s = this.sp; if (s.until < t || s.view) { s.until = 0; return; }
     if (t - s.at < 45) return; s.at = t;
-    const STEP = STEP_HZ[s.step];
-    const n = 64, mid = this.hz(this.sel) + s.off * n / 4 * STEP, start = mid - n / 2 * STEP, lv = [];
+    const STEP = SP_STEP_HZ[s.step];
+    const n = 128 >> s.points, start = STEP < 2500 ? s.f - n / 2 * STEP : s.f, lv = []; if (!s.man) s.thr = -108;
     const src = [[446043750, -96 + 5 * Math.sin(t / 900)], [446081250, -112 + 6 * Math.sin(t / 500)], [161300000, -100], [145600000, -98]];
     this.talk.forEach((d, i) => { if (d !== null) src.push([this.hz(i), d]); });
     for (let i = 0; i < n; i++) { const f = start + i * STEP; let d = -121 + Math.random() * 5; for (const [hz, p] of src) d = Math.max(d, p - Math.abs(f - hz) / 9000 * 14); lv.push(s.skip[Math.round(f / STEP)] ? null : d); }
     const ok = lv.map((d, i) => [d === null ? -999 : d, i]).sort((a, b) => b[0] - a[0])[0];
     if (s.hold < t && ok[0] >= s.thr && s.hold !== -1) { s.listen = true; } if (ok[0] < s.thr || s.hold > t) s.listen = false;
     if (!s.listen) { s.pos += 7 * s.dir; if (s.pos >= n - 1) { s.pos = n - 1; s.dir = -1; } if (s.pos <= 0) { s.pos = 0; s.dir = 1; } }
-    s.peak = ok[1]; s.start = start; s.stepHz = STEP;
-    const r = new Uint8Array(32 + n); r[0] = 0x0B; r[2] = s.seq = s.seq + 1 & 255; r[3] = s.pos; r[4] = 0xF0; r[7] = s.listen ? 1 : 0;
-    put32(r, 10, Math.round(mid / 10)); put16(r, 14, STEP / 10); put16(r, 16, n); put32(r, 18, Math.round((start + ok[1] * STEP) / 10)); put16(r, 24, (s.thr + 160) * 2); put32(r, 26, Math.round(start / 10)); r[31] = n;
+    s.peak = ok[1]; s.start = start; s.stepHz = STEP; const turn = s.dir > 0 ? 0 : STEP;      // défaut du vrai firmware r43 : le début saute d'un pas au retour
+    const r = new Uint8Array(32 + n); r[0] = 0x0B; r[2] = s.seq = s.seq + 1 & 255; r[3] = s.pos; r[4] = 0xF0; r[6] = s.man ? 1 : 0; r[7] = s.listen ? 1 : 0;
+    put32(r, 10, Math.round(s.f / 10)); put16(r, 14, STEP / 10); put16(r, 16, n); put32(r, 18, Math.round((start + ok[1] * STEP) / 10)); put16(r, 24, (s.thr + 160) * 2); put32(r, 26, Math.round((start + turn) / 10)); r[31] = n;
     lv.forEach((d, i) => r[32 + i] = d === null ? 255 : Math.max(0, Math.min(254, Math.round(d + 160))));
     this.out(r);
   }
@@ -102,6 +103,7 @@ class RadioSim {
     this.pttAt = t;
   }
   key(k, long) {
+    if (this.app === 'spectre') return this.spectrumKey(k);
     if (this.app) { if (k === 13) { this.app = null; this.onChange(); } return; }
     const f = this.fKey; this.fKey = k === 15 && !long ? this.now() : 0;
     if (k === 5 && f && this.now() - f < 3000) { this.openSpectrum(); return; }        // F + 5 : appli Spectrum
@@ -113,6 +115,7 @@ class RadioSim {
     if (op === 4) return this.app ? st(4) : [4, 0, 75, 49, 82, 7, this.model ? 0 : 2, ...[...(this.model ? 'v8.0.0 r43' : 'v8.0.1 r43')].map(x => x.charCodeAt(0))];
     if (op === 7) { if (c.length < 2) return st(1); this.stealth = !!c[1]; return st(0); }
     if (op === 0x0B) return this.spectrumOp(c);
+    if (op === 6 && this.app === 'spectre') { const s = this.sp, r = new Uint8Array(24); r[0] = 6; r[2] = 0xF0; r[3] = s.view; r[4] = s.man ? 1 : 0; put32(r, 8, Math.round(s.f / 10)); return r; }
     if (this.app) return st(4);
     if (this.tx && op !== 5 && op !== 0x0A) return st(6);
     switch (op) {
@@ -201,17 +204,26 @@ class RadioSim {
   }
   spectrumOp(c) {
     const s = this.sp;
-    if (c[1] === 2 && this.app === 'spectre') {
-      const k = c[2];
-      if (k === 13) this.app = null; else if (k === 15) s.thr = Math.max(-130, s.thr - 2); else if (k === 14) s.thr = Math.min(-60, s.thr + 2); else if (k === 1) s.step = Math.min(19, s.step + 1); else if (k === 7) s.step = Math.max(6, s.step - 1);
-      else if (k === 12 || k === 11) { const up = (k === 12) === (this.model === 0 || this.settings[84] === 0); s.listen ? s.hold = this.now() + 1500 : s.off += up ? 1 : -1; }
-      else if (k === 18) { s.skip[Math.round((s.start + s.peak * s.stepHz) / s.stepHz)] = 1; s.listen = false; }
-      return [0x0B, 0];
-    }
+    if (c[1] === 2 && this.app === 'spectre') { this.spectrumKey(c[2]); return [0x0B, 0]; }
     if (this.app !== 'spectre') return [0x0B, this.app ? 4 : 9];
     s.until = c[1] ? this.now() + 5000 : 0; return [0x0B, 0];
   }
-  openSpectrum() { this.app = 'spectre'; Object.assign(this.sp, { off: 0, skip: {}, listen: false, hold: 0, pos: 0 }); this.onChange(); }
+  openSpectrum() { const s = this.sp; this.app = 'spectre'; Object.assign(s, { view: 0, text: '', skip: {}, listen: false, hold: 0, pos: 0, busy: 0, f: this.hz(this.sel) - (64 >> s.points) * SP_STEP_HZ[s.step] }); this.spectrumMove(); this.onChange(); }
+  spectrumMove() { const s = this.sp; s.move = (128 >> s.points) * SP_STEP_HZ[s.step] / 2; s.skip = {}; s.listen = false; s.busy = this.now() + 120; }
+  /** Touches de App/apps/spectrum : tout tourne en rond, et une touche arrivée pendant le premier balayage attend sa fin. */
+  spectrumKey(k) {
+    const s = this.sp;
+    if (s.view) {
+      if (k === 13) { if (s.text) s.text = s.text.slice(0, -1); else s.view = 0; } else if (k === 10) { const hz = Math.round(parseFloat(s.text) * 1e5) * 10; if (hz >= 18e6 && hz <= 1.3e9) { s.f = hz; s.view = 0; this.spectrumMove(); } } else if (k === 14) { if (s.text && !s.text.includes('.')) s.text += '.'; } else if (k < 10 && s.text.length < 10) s.text += k;
+      this.onChange(); return;
+    }
+    if (this.now() < s.busy) { clearTimeout(this.later); this.later = setTimeout(() => this.app === 'spectre' && this.spectrumKey(k), s.busy - this.now() + 10); return; }      // une seule place : la suivante remplace celle qui attend
+    if (k === 13) this.app = null; else if (k === 15) s.thr = Math.max(-130, s.thr - 1); else if (k === 14) s.thr = Math.min(-60, s.thr + 1); else if (k === 10) s.man = !s.man;
+    else if (k === 1 || k === 7) { s.step = (s.step + (k === 1 ? 1 : 14)) % 15; this.spectrumMove(); } else if (k === 4) { s.points = (s.points + 3) % 4; this.spectrumMove(); } else if (k === 5) { s.view = 1; s.text = ''; }
+    else if (k === 12 || k === 11) { const up = (k === 12) === (this.model === 0 || this.settings[84] === 0); if (s.listen) { s.listen = false; s.hold = this.now() + 1500; } else { const m = s.move; s.f += up ? m : -m; this.spectrumMove(); } }
+    else if (k === 18) { s.skip[Math.round((s.start + s.peak * s.stepHz) / s.stepHz)] = 1; s.listen = false; }
+    this.onChange();
+  }
 
   status() {
     const r = new Uint8Array(56), h = this.hearing(); r[0] = 9; r[2] = 3; r[3] = this.sel;

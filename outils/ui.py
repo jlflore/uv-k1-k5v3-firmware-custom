@@ -22,6 +22,11 @@ async def main():
       await c('go:home'); await c('spectrum'); await pg.wait_for_timeout(3000); T('spectre',await ev('specLive()') is True,await pg.inner_text('#view'))
       if m==0: await pg.screenshot(path='s3.png')
       await c('tune:0'); await pg.wait_for_timeout(1800); T('mis sur A',await ev('Sim.sel===0&&Sim.at[0]===null&&Sim.app===null') and 'Ligne A' in await bar(),await bar())
+    await pg.click('#bench [data-b="sim:0"]'); await pg.wait_for_timeout(1500)
+    await c('freq:1'); await pg.screenshot(path='f1.png'); T('canal annoncé','Le canal enregistré' in await pg.inner_text('#over'),await pg.inner_text('#over')); await pg.fill('#ask','145,5'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(1200)
+    T('fréquence tapée',await ev('Sim.sel===1&&Sim.at[1]===null&&A.snap.lines[1].hz===145500000') and '145,50000' in await bar(),await bar()); T('canal intact',await ev('Rec.edit(Sim.chans[3]).hz')==446043750)
+    await c('freq:0'); await pg.fill('#ask','5'); await c('yes'); await pg.wait_for_timeout(200); T('refusée, redemandée','hors limites' in await pg.inner_text('#over') and await pg.input_value('#ask')=='5'); await pg.fill('#ask','44600625'); await c('yes'); await pg.wait_for_timeout(1200); T('sans virgule',await ev('Sim.sel===0&&A.snap.lines[0].hz===446006250'),await bar()); await pg.screenshot(path='f2.png')
+    await c('freq:0'); await c('go:channels') if False else await pg.click('#over [data-a="go:channels"]'); await pg.wait_for_timeout(200); T('vers les canaux',await ev("A.page==='channels'&&!A.dialog")); await c('back'); await c('place:0:0') if False else None
     await c('go:channels'); await pg.wait_for_timeout(1000); T('lecture en cours','Lecture' in await pg.inner_text('#head')); 
     await pg.wait_for_function('A.read===1024',timeout=60000); await pg.wait_for_timeout(300); T('canaux','sur 1 024' in await pg.inner_text('#head') and await ev('Object.keys(A.chans).length')==14); await pg.screenshot(path='s4.png')
     await c('go:chan:4'); await pg.fill('#f-name','Forêt'); await pg.keyboard.press('Tab'); await pg.wait_for_timeout(900); T('nom',await ev('Rec.name(Sim.chans[4])')=='Foret',await bar())

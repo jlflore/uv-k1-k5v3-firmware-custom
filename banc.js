@@ -11,9 +11,15 @@ function useSim(m) { A.dialog = null; if (m !== Sim.model) { Sim.factory(m); Sim
 const lines = []; let paused = false;
 function trace(d, b) { const op = d === '<' ? b[0] : b[2] === 8 ? b[4] : null, name = op !== null ? Proto.OPS[op] || 'Commande' : b[2] === 6 ? b[3] ? 'PTT tenu' : 'PTT relâché' : b[2] === 3 || b[2] === 4 ? 'Touche' : null; if (!name || paused) return; lines.push([d, name, hex(b.length > 40 ? b.slice(0, 40) : b) + (b.length > 40 ? ' …' : '')]); if (lines.length > 80) lines.shift(); if (!trace.t) trace.t = setTimeout(showTrace, 150); }
 function showTrace() { trace.t = 0; const t = $('trace'); if (!t) return; t.innerHTML = lines.map(([d, n, h]) => `<div class="${d === '<' ? 'rx' : ''}"><span>${d === '>' ? '→' : '←'}</span><span>${n}</span><span>${h}</span></div>`).join(''); t.scrollTop = t.scrollHeight; }
+/** Écran d'une vraie radio, tel qu'elle l'envoie. */
+function drawReal(c) {
+  const px = A.link && A.link.screen, g = c.getContext('2d'), m = g.createImageData(128, 64), on = [0x17, 0x24, 0x1B], off = px ? [0xB9, 0xD3, 0xA6] : [0x22, 0x30, 0x1F];
+  for (let i = 0; i < 8192; i++) { m.data.set(px && px[i] ? on : off, i * 4); m.data[i * 4 + 3] = 255; } g.putImageData(m, 0, 0);
+  const t = $('lcds'), s = !A.link ? 'Radio non connectée' : !px ? 'En attente de l’image…' : A.link.flags & 2 ? 'Émission' : A.link.flags & 4 ? 'Réception' : A.link.flags & 1 ? 'Poste en veille' : 'Image en direct'; if (t && t.textContent !== s) t.textContent = s;
+}
 function drawSet() {
   for (const id of ['lcd', 'lcd2']) {
-    const c = $(id); if (!c) continue; const g = c.getContext('2d'), v = Sim.settings[74] || 0; g.fillStyle = Sim.stealth || !Sim.on ? '#22301F' : '#B9D3A6'; g.fillRect(0, 0, 128, 64); if (Sim.stealth || !Sim.on) continue; g.fillStyle = '#17241B';
+    const c = $(id); if (!c) continue; if (A.real) { drawReal(c); continue; } const g = c.getContext('2d'), v = Sim.settings[74] || 0; g.fillStyle = Sim.stealth || !Sim.on ? '#22301F' : '#B9D3A6'; g.fillRect(0, 0, 128, 64); if (Sim.stealth || !Sim.on) continue; g.fillStyle = '#17241B';
     if (Sim.app) { Lcd.small(g, 8, 20, Sim.app === 'spectre' ? 'SPECTRUM' : 'APPLI OUVERTE', v); Lcd.small(g, 8, 34, 'EXIT = fermer', v); continue; }
     [0, 1].forEach(i => { const y = 2 + i * 32, h = Sim.hearing(); if (Sim.sel === i) { g.fillRect(0, y - 1, 10, 9); g.fillStyle = '#B9D3A6'; } Lcd.small(g, 2, y, LAB[i], 0); g.fillStyle = '#17241B'; Lcd.small(g, 13, y, Sim.at[i] === null ? 'VFO' : Rec.name(Sim.chans[Sim.at[i]]) || 'CH-' + (Sim.at[i] + 1), v); if (Sim.tx && Sim.sel === i) Lcd.small(g, 112, y, 'TX', 0); else if (h === i) Lcd.small(g, 112, y, 'RX', 0); Lcd.big(g, 10, y + 11, mhz(Sim.hz(i)), v); });
   }
@@ -26,7 +32,7 @@ function bench() {
   const b = (a, n, on, dis) => `<button data-b="${a}" class="${on ? 'on' : ''}" ${dis ? 'disabled' : ''}>${n}</button>`, r = A.real;
   $('bench').innerHTML = `<button class="close" data-b="close">Revenir à l’appli</button><header><h1>Le banc d’essai de l’appli</h1><p class="note" style="margin-top:8px">${r ? `Vraie radio connectée : ${esc(A.modelName)}, ${esc(A.fw || 'lecture…')}. Ce que vous touchez dans l’appli change vraiment le poste.` : 'L’appli pilote ici une radio simulée, qui répond comme le firmware 0.95.043, refus compris.'}</p></header>
 <section><h2>La radio</h2><div class="btns">${b('sim:0', 'UV-K10 Pro simulé', !r && Sim.model === 0)}${b('sim:1', 'UV-K1 simulé', !r && Sim.model === 1)}${b('plug:usb', 'Vraie, câble USB', r && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Vraie, boîtier Bluetooth', r && A.port.label.startsWith('Boîtier'))}</div><p class="note">La connexion d’une vraie radio demande Chrome ou Edge, et la page ouverte à son adresse internet, pas dans Claude.</p></section>
-${r ? '' : `<section><div id="set"><canvas id="lcd" width="128" height="64" aria-label="Écran du poste simulé"></canvas><div id="led"></div></div>
+${r ? `<section><div id="set"><canvas id="lcd" width="128" height="64" aria-label="Écran de la radio"></canvas></div></section>` : `<section><div id="set"><canvas id="lcd" width="128" height="64" aria-label="Écran du poste simulé"></canvas><div id="led"></div></div>
 <h2>Une station parle</h2><div class="btns">${b('talk:0', 'Sur A', Sim.talk[0] !== null)}${b('talk:1', 'Sur B', Sim.talk[1] !== null)}</div><label>Signal <input type="range" id="dbm" min="-125" max="-50" value="${Sim.dbm || -85}"><b id="dbmv">−${Math.abs(Sim.dbm || -85)} dBm</b></label></section>
 <section><h2>Quelqu’un touche le poste</h2><div class="btns">${b('side', 'Change de ligne')}${b('next', 'Canal suivant')}${b('app', Sim.app === 'autre' ? 'Ferme l’appli externe' : 'Ouvre une appli externe', Sim.app === 'autre')}</div></section>
 <section><h2>La liaison</h2><div class="btns">${[[12, 'Câble'], [60, 'Bluetooth'], [400, 'Très lente']].map(([m, n]) => b('lat:' + m, n, Sim.latency === m)).join('')}${b('loss', 'Trames perdues 10 %', Sim.loss > 0)}${b('cut', Sim.on ? 'Débrancher' : 'Rebrancher', !Sim.on)}</div></section>

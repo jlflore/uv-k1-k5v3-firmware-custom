@@ -1,5 +1,5 @@
 const fs=require('fs'),vm=require('vm');const ctx=vm.createContext({console,setTimeout,clearTimeout,setInterval,clearInterval,performance});
-for(const f of ['catalogue','protocole','radio'])vm.runInContext(fs.readFileSync(__dirname+'/../'+f+'.js','utf8').replace(/^const (CAT) /m,'var $1 '),ctx);
+for(const f of ['catalogue','protocole','radio'])vm.runInContext(fs.readFileSync(__dirname+'/site/'+f+'.js','utf8').replace(/^const (CAT) /m,'var $1 '),ctx);
 vm.runInContext(`(async()=>{let ok=0,ko=0;const T=(n,c,x='')=>{c?ok++:ko++;console.log(c?'OK   ':'ECHEC',n,c?'':x)};
 const R=new RadioSim();R.latency=0;const L=new Link(R);const q=(...d)=>L.request(d,300);
 let s=decodeStatus(await q(9));T('état',s&&s.lines[0].hz===446006250&&toneText(s.lines[0].rx)==='100,0 Hz'&&s.lines[1].number===4,JSON.stringify(s));
