@@ -12,6 +12,7 @@ object RadioStatus {
     const val OP = 0x09
     const val SIZE_V1 = 32
     const val SIZE_V2 = 48
+    const val SIZE_V3 = 56
     const val UNKNOWN8 = 0xFF
     const val UNKNOWN16 = 0xFFFF
     const val UNKNOWN32 = 0xFFFFFFFFL
@@ -69,7 +70,12 @@ object RadioStatus {
         val b: Line?,
         val rxSource: RxSource,
         /** Format 2 : appli spectre active (octet 32 bit 1) ; null = format 1. */
-        val spectrumActive: Boolean? = null
+        val spectrumActive: Boolean? = null,
+        /** Format 3 (r37) : signal mesuré en dBm, sur la ligne [signalLine] (0 = A, 1 = B) ; null = non mesuré. */
+        val signalDbm: Int? = null,
+        val signalLine: Int? = null,
+        /** Format 3 (r37) : batterie de la radio en %. */
+        val battery: Int? = null
     ) {
         fun line(i: Int): Line? = if (i == 0) a else b
         val selectedLine: Line? get() = line(selected)
@@ -142,7 +148,11 @@ object RadioStatus {
         if (ext and 0xFD != 0) return null                         // bits réservés (dont 0 : FM) non nuls
         if (u8(r, 45) != 0 || u8(r, 46) != 0 || u8(r, 47) != 0) return null
         fun withTones(l: Line?, o: Int) = l?.copy(rxTone = tone(r, o), txTone = tone(r, o + 3))
-        return s.copy(a = withTones(s.a, 33), b = withTones(s.b, 39), spectrumActive = ext and 0x02 != 0)
+        val v2 = s.copy(a = withTones(s.a, 33), b = withTones(s.b, 39), spectrumActive = ext and 0x02 != 0)
+        if (s.format < 3 || r.size < SIZE_V3) return v2
+        val raw = u16(r, 48); val line = u8(r, 50)
+        return v2.copy(signalDbm = if (raw == UNKNOWN16 || line > 1) null else raw / 2 - 160, signalLine = line.takeIf { it <= 1 && raw != UNKNOWN16 },
+            battery = u8(r, 51).takeIf { it <= 100 })
     }
 
     private sealed class LineOrError {

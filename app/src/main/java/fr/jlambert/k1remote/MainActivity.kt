@@ -555,6 +555,72 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Après une écriture par la session de programmation : la radio relit ses canaux sans redémarrer (0x0E, r37). */
+    private fun reloadChannels(c: RadioLink) {
+        Board.forgetNames()
+        for (i in 0 until 5) {
+            if (request(c, K5ViewerProtocol.command(0x0E), 1500)?.getOrNull(1)?.toInt() == 0) return
+            Thread.sleep(400)
+        }
+        Journal.add("Canaux écrits ; la radio n'a pas confirmé leur relecture")
+    }
+
+    /**
+     * 0.90, firmware r37 : écrit les canaux un par un, sans bouton BOOT ni redémarrage. Chaque case est d'abord
+     * comparée à la lecture de départ, puis relue après l'écriture.
+     */
+    private fun writeHotChannels(c: RadioLink, gen: Int, base: RadioMemory, draft: RadioMemory, todo: List<Int>,
+                                 cancelled: () -> Boolean, step: (String, Int) -> Unit, beginWriting: () -> Boolean): File {
+        fun ask(cmd: ByteArray): ByteArray? {
+            for (i in 0 until 3) {
+                if (cdc !== c || linkGen != gen) error("Liaison avec la radio perdue")
+                request(c, cmd, 1500)?.let { return it }
+                Thread.sleep(200)
+            }
+            return null
+        }
+        fun status(r: ByteArray?) = r?.getOrNull(1)?.toInt()?.and(0xFF)
+        fun read(i: Int) = HotChannels.parse(ask(HotChannels.read(i)), i) ?: error("Canal ${i + 1} non relu")
+        todo.forEachIndexed { n, i ->
+            if (cancelled()) throw WriteCancelled()
+            step("Vérification… ${n + 1} / ${todo.size}", n * 30 / todo.size)
+            val was = read(i); val expected = HotChannels.record(base, i)
+            if (!was.contentEquals(expected) && !HotChannels.same(expected, was))
+                error("Le canal ${i + 1} a changé dans la radio depuis votre lecture. Rien n'a été écrit. Relisez la radio : " +
+                    "vos modifications restent dans le brouillon de l'ancienne sauvegarde.")
+        }
+        if (!beginWriting()) throw WriteCancelled()
+        val image = RadioMemory(base.image.copyOf(), base.firmware, System.currentTimeMillis(), "Après écriture")
+        var done = 0
+        try {
+            for (i in todo) {
+                step("Écriture des canaux… $done / ${todo.size}", 30 + done * 70 / todo.size)
+                val want = HotChannels.record(draft, i)
+                var why: String? = null
+                for (attempt in 0 until 4) {          // « occupée » (balayage, touche) ou trame perdue : nouvel essai
+                    if (attempt > 0) Thread.sleep(500)
+                    val st = if (HotChannels.deleted(draft, i)) {
+                        val token = RadioMenu.token(ask(RadioMenu.ask(16, i)), 16, i)
+                        if (token == null) 7 else status(ask(RadioMenu.confirm(16, i, token)))
+                    } else if (HotChannels.deposits(want).any { status(ask(it)) != 0 }) 3
+                    else status(ask(HotChannels.commit(i, want)))
+                    val got = read(i)
+                    why = if (HotChannels.same(want, got)) null else RadioMenu.refusal(st) ?: "contenu relu différent"
+                    if (why == null) { HotChannels.store(image, i, got); break }
+                }
+                if (why != null) error("Canal ${i + 1} non écrit : $why")
+                Board.forget(i + 1)
+                done++
+            }
+        } catch (e: Exception) {
+            if (done > 0) throw IllegalStateException((e.message ?: "Erreur") + "\n\n$done canal(aux) sur ${todo.size} ont été écrits et " +
+                "vérifiés avant l'arrêt. Votre sauvegarde de départ contient les anciens.", e)
+            throw e
+        }
+        Journal.add("Canaux écrits sans redémarrage : $done")
+        return image.save(this)
+    }
+
     /** Appelé par l'écran « Mes canaux » (via [MemoryBridge]) ; les dialogues s'affichent sur [act]. */
     private fun startMemoryWrite(act: Activity, base: RadioMemory, draft: RadioMemory, doneOnce: (Boolean, File?) -> Unit) {
         // Revue 0.76 : un envoi, un résultat — jamais zéro, jamais deux, indépendamment des fenêtres
@@ -578,7 +644,8 @@ class MainActivity : Activity() {
                 "Rien n'est écrit. Mettez l'appli à jour, ou utilisez UV Studio.") { done(false, null) }
             return
         }
-        if (c is BleLink && !c.canProgram) {
+        val hot = if (fwRevision >= HotChannels.MIN_REVISION && radioModel?.known == true) HotChannels.plan(base, draft) else null
+        if (hot == null && c is BleLink && !c.canProgram) {
             info("Boîtier à mettre à jour", "L'écriture des canaux par Bluetooth demande K1 Relais 1.5 ou plus " +
                 "(boîtier actuel : ${c.relayVersion ?: "ancienne version"}). Flashez la dernière version de K1 Relais (1.6), " +
                 "ou branchez la radio directement au téléphone en USB.") { done(false, null) }
@@ -596,20 +663,25 @@ class MainActivity : Activity() {
         }.show()
         Thread {
             try {
-                val f = writeRadioMemory(c, gen, base, draft, { state.get() == 2 }, { msg, pct ->
+                val f = (if (hot != null) { b: RadioMemory, d: RadioMemory, cancelled: () -> Boolean, step: (String, Int) -> Unit, begin: () -> Boolean ->
+                    writeHotChannels(c, gen, b, d, hot, cancelled, step, begin)
+                } else { b, d, cancelled, step, begin -> writeRadioMemory(c, gen, b, d, cancelled, step, begin) })(base, draft, { state.get() == 2 }, { msg, pct ->
                     ui.post {
                         if (!alive()) return@post
                         sheet.update(msg, pct)
                         // Plus d'annulation une fois l'écriture commencée : chaque bloc est vérifié
                         if (state.get() == 1) sheet.cancelVisible(false)
                     }
-                }, beginWriting = { state.compareAndSet(0, 1) })
+                }, { state.compareAndSet(0, 1) })
+                if (hot == null && fwRevision >= HotChannels.MIN_REVISION) reloadChannels(c)
                 ui.post {
                     sheet.dismiss()
                     if (!alive()) { done(true, f); return@post }
                     SuccessCard.show(act, "Canaux envoyés",
                         "Toutes les modifications ont été écrites puis relues dans la radio.\n\n" +
-                            "Éteignez la radio puis rallumez-la : elle ne prend les nouveaux canaux qu'au démarrage.") { done(true, f) }
+                            (if (fwRevision >= HotChannels.MIN_REVISION) "La radio les utilise déjà : rien d'autre à faire."
+                             else "La radio prend un canal modifié dès que vous passez dessus. Pour que les canaux ajoutés, supprimés ou " +
+                                "changés de liste soient tous à jour, éteignez-la puis rallumez-la.")) { done(true, f) }
                 }
             } catch (e: Exception) {
                 Journal.add("Écriture des canaux interrompue : ${e.message}")
@@ -800,19 +872,10 @@ class MainActivity : Activity() {
         MemoryBridge.channelSelector = { n -> selectChannel(n) }
         MemoryBridge.relayApplier = { applyRelayLed() }
         MemoryBridge.rgbSender = { cmd, answer ->
-            val c = cdc
-            when {
-                c == null || (c is BleLink && !relayRadio) -> "radio non connectée"
-                !direct || startupReading -> "radio pas encore reconnue : patientez quelques secondes"
-                radioModel != RadioModel.K10PRO -> "réglage propre à l'UV-K10 Pro"
-                fwRevision < RgbColor.MIN_REVISION -> "il faut le firmware Fusion PTT r${RgbColor.MIN_REVISION} (radio : r$fwRevision)"
-                ptt.held || longSequenceRunning || progSession -> "radio occupée, réessayez"
-                else -> {
-                    Thread { val r = request(c, cmd, 800); ui.post { answer(r) } }.start()
-                    null
-                }
-            }
+            if (cdc != null && radioModel != null && radioModel != RadioModel.K10PRO) "réglage propre à l'UV-K10 Pro"
+            else askRadio(cmd, RgbColor.MIN_REVISION, answer)
         }
+        MemoryBridge.ask = { cmd, answer -> askRadio(cmd, RadioMenu.MIN_REVISION, answer) }
         MemoryBridge.menuSender = { items ->
             val c = cdc
             when {
@@ -821,6 +884,28 @@ class MainActivity : Activity() {
                 progSession -> "Lecture ou écriture des canaux en cours"
                 else -> if (sendSteps(settingSteps(items.map { (m, v) -> m to v.toString() }))) null else "Envoi refusé par l'appli (voir le message)"
             }
+        }
+    }
+
+    /** Commandes des autres écrans : une seule file, donc toujours dans l'ordre où elles ont été demandées (0.90). */
+    private val askExec = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    /** Envoie [cmd] ; renvoie la raison d'un refus immédiat, sinon null et [answer] reçoit la réponse (null = aucune). */
+    private fun askRadio(cmd: ByteArray, revision: Int, answer: (ByteArray?) -> Unit): String? {
+        val c = cdc
+        val gen = linkGen
+        return when {
+            c == null || (c is BleLink && !relayRadio) -> "radio non connectée"
+            !direct || startupReading -> "radio pas encore reconnue : patientez quelques secondes"
+            fwRevision < revision -> "il faut le firmware Fusion PTT r$revision ou plus (radio : r$fwRevision)"
+            ptt.held || longSequenceRunning || progSession -> "radio occupée, réessayez"
+            else -> if (runCatching {
+                askExec.execute {
+                    // Radio débranchée ou remplacée entre-temps : la commande ne part pas vers une autre
+                    val r = if (cdc === c && linkGen == gen) request(c, cmd, 1500) else null
+                    ui.post { answer(if (linkGen == gen) r else null) }
+                }
+            }.isSuccess) null else "l'écran principal se ferme"
         }
     }
 
@@ -874,6 +959,7 @@ class MainActivity : Activity() {
             sheet != null -> closeSheet()
             helpMode -> { helpMode = false; buildUi() }
             editMode -> { editMode = false; buildUi() }
+            leaveRadioScreen() -> {}
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
@@ -892,11 +978,13 @@ class MainActivity : Activity() {
             MemoryBridge.channelSelector = null
             MemoryBridge.relayApplier = null
             MemoryBridge.rgbSender = null
+            MemoryBridge.ask = null
             MemoryBridge.owner = null
         }
         disconnect(null)
         runCatching { unregisterReceiver(usbReceiver) }
         sender.shutdownNow()
+        askExec.shutdown()
         pttExec.shutdown()                             // laisse partir un « relâché » déjà en file
         super.onDestroy()
     }
@@ -1057,7 +1145,7 @@ class MainActivity : Activity() {
             // La radio a pu redémarrer sur un autre emplacement Multiboot (autre firmware) :
             // on vérifiera de nouveau son firmware à la première image.
             direct = false
-            radioInfo = null; radioModel = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false
+            radioInfo = null; radioModel = null; fwRevision = 0; fwProtocol = 0; teamSettings = null; longFrameChecked = false; Board.reset(); home?.update(null, null)
         lightsReadAt = 0L; setStartupReading(false); radioScanList = null; scanRequested = null; scanTracker.reset(); linkGen++; spectrumKeys = false
             lastProbeAt = 0L
             watcherFor = null
@@ -1268,6 +1356,11 @@ class MainActivity : Activity() {
         // après une lecture manquée (un ancien « repos » arrêtait fictivement le scan)
         (raw?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.let { st ->
             freshStateAt = t
+            Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
+            if (prefs.uiMode == 2 && fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
+                Board.setName(ch, Board.nameFrom(request(c, Board.nameRequest(ch), 800))?.takeIf { it.first == ch }?.second ?: "")
+            }
+            ui.post { home?.update(Board.snapshot, Board.model) }
             val was = scanTracker.running
             val fn = st.function
             if (st.spectrumActive == true) spectrumSeenAt = System.currentTimeMillis()
@@ -1840,6 +1933,7 @@ class MainActivity : Activity() {
             if (runCatching { pttExec.execute { runCatching { old.close() } } }.isFailure) old.close()
         }
         cdc = null
+        Board.reset()
         pendingBle?.close()
         pendingBle = null
         relayRadio = false
@@ -2061,15 +2155,17 @@ class MainActivity : Activity() {
 
         opBand = null
         opGrid = null
+        home = null
         chipsHost = null
         callerPill = null
         statusPill = null; statusText = null; statusDot = null
         rxChip = null; txChip = null
         val operation = prefs.uiMode == 1 && !editMode && !helpMode
-        if (operation) buildOperation(content, L) else {
+        if (prefs.uiMode == 2 && !radioScreen && !editMode && !helpMode) buildHome(content)
+        else if (operation) buildOperation(content, L) else {
         val header = buildHeader(L)
         // Ligne 2 : pastille d'état + boutons ; en mode aide, le bandeau d'aide vient dessous
-        val controls = buildControlRow(L, null)
+        val controls = buildControlRow(L, if (prefs.uiMode == 2) homeLink() else null)
         val helpBanner: View? = if (helpMode) buildHelpBanner() else null
         val lcdFrame = FrameLayout(this).apply {
             background = Ui.shape(this@MainActivity, p.lcdFrame, 18f, p.lcdFrameBorder)
@@ -2529,6 +2625,72 @@ class MainActivity : Activity() {
             content.addView(left, LinearLayout.LayoutParams(0, -1, 1.2f).apply { marginEnd = dp(14) })
             content.addView(right, LinearLayout.LayoutParams(0, -1, 1f))
         }
+    }
+
+    // ---------------- Nouvel accueil (0.90) ----------------
+
+    private var home: HomeScreen? = null
+    /** Accueil V2 : l'écran de la radio et son clavier sont affichés à la demande (« Écran radio »). */
+    private var radioScreen = false
+
+    private fun homeLink() = text("‹  Accueil", 13f, p.text, medium).apply {
+        maxLines = 1; gravity = Gravity.CENTER; setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = Ui.ripple(this@MainActivity, p.surface, 999f, p.border, night = p.night)
+        contentDescription = "Revenir à l'accueil"
+        setOnClickListener { radioScreen = false; editMode = false; helpMode = false; buildUi() }
+    }
+
+    private fun leaveRadioScreen(): Boolean {
+        if (prefs.uiMode != 2 || !radioScreen) return false
+        radioScreen = false; editMode = false; helpMode = false; buildUi(); return true
+    }
+
+    private fun buildHome(content: LinearLayout) {
+        val k = Kit(this, p)
+        val head = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            p.headerBg?.let { background = Ui.shape(this@MainActivity, it, 14f, p.headerBorder); setPadding(dp(10), dp(4), dp(6), dp(4)) }
+            addView(k.one(text("UV-Kx OPS", if (k.wDp < 350) 20f else 23f, p.text, Fonts.stencil(this@MainActivity))).apply { setOnLongClickListener { showDiagnostic(); true } })
+            addView(LinearLayout(this@MainActivity).apply { gravity = Gravity.END; addView(buildStatusPill()) }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(8); marginEnd = dp(8) })
+            addView(k.iconView("gear", p.text).apply {
+                val m = dp(11); setPadding(m, m, m, m); background = Ui.ripple(this@MainActivity, p.surface, 999f, p.border, night = p.night)
+                contentDescription = "Préférences"; setOnClickListener { startActivity(Intent(this@MainActivity, PreferencesActivity::class.java)) }
+            }, LinearLayout.LayoutParams(dp(44), dp(44)))
+        }
+        val h = HomeScreen(k, head, if (prefs.remotePtt) pttRow(if (k.wide) 20f else 17f) else null, object : HomeScreen.Actions {
+            override fun pickLine(line: Int) = chooseLine(line) {}
+            override fun openSetting(line: Int, radio: String) = chooseLine(line) {
+                val s = RadioMenu.settings(Board.model).firstOrNull { it.radio == radio }
+                startActivity(RadioMenuActivity.intent(this@MainActivity, s?.let { RadioMenu.sectionOf(it).id }, s?.pos ?: 0))
+            }
+            override fun run(id: String) { when (id) {
+                "menu" -> startActivity(RadioMenuActivity.intent(this@MainActivity))
+                "channels" -> openChannels()
+                "team" -> startActivity(Intent(this@MainActivity, MapActivity::class.java))
+                "screen" -> { radioScreen = true; buildUi() }
+                // Le spectre se lit sur l'écran de la radio
+                "spectrum" -> { radioScreen = true; buildUi(); if (!spectrumOpen()) runShortcut(Shortcut(-1, "Spectre", "action", "spectrum")) }
+                else -> runShortcut(Shortcut(-1, Actions.byId(id)?.name ?: id, "action", id))
+            } }
+        })
+        content.orientation = LinearLayout.VERTICAL
+        content.addView(h.build(), LinearLayout.LayoutParams(-1, -1))
+        home = h
+        h.update(Board.snapshot, Board.model)
+    }
+
+    /** Choisit la ligne A (0) ou B (1), puis [then] ; sans attente si c'est déjà elle. */
+    private fun chooseLine(line: Int, then: () -> Unit) {
+        if (Board.snapshot?.selected == line) { then(); return }
+        val why = askRadio(RadioMenu.select(line), RadioMenu.MIN_REVISION) { r ->
+            val no = RadioMenu.refusal(r?.getOrNull(1)?.toInt()?.and(0xFF))
+            if (no != null) toast("Ligne non changée : $no") else {
+                Board.snapshot = Board.snapshot?.copy(selected = line); home?.update(Board.snapshot, Board.model)
+                statusKick = true; watchKick = true
+                then()
+            }
+        }
+        if (why != null) toast(why.replaceFirstChar { it.uppercase() })
     }
 
     /** Bande d'état de l'interface « En opération » : émission, réception, veille ou liaison. */

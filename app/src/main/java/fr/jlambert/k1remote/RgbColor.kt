@@ -23,6 +23,8 @@ data class RgbColor(val r: Int, val g: Int, val b: Int) {
         const val OP = 0x0C
         const val MIN_REVISION = 36
         val READ: ByteArray get() = K5ViewerProtocol.command(OP)
+        /** Couleur enregistrée, même pendant un aperçu (firmware r37). */
+        val READ_SAVED: ByteArray get() = K5ViewerProtocol.command(OP, 1)
 
         val PRESETS = listOf(
             "Jaune" to RgbColor(255, 255, 0),          // couleur d'usine

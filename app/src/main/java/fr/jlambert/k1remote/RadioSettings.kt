@@ -146,6 +146,7 @@ object RadioSettings {
                     Value.Text(String(raw, off, len, Charsets.US_ASCII))
                 }
                 len == 2 -> Value.Num(u(off) or (u(off + 1) shl 8))
+                len == 4 -> Value.Num(u(off) or (u(off + 1) shl 8) or (u(off + 2) shl 16) or (u(off + 3) shl 24))   // r37 : décalage relais
                 else -> return Result.Invalid("longueur $len pour la position $p")
             }
             out += Entry(p, s, value)

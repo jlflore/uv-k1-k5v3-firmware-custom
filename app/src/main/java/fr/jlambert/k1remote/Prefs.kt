@@ -40,6 +40,17 @@ class Prefs(ctx: Context) {
         set(v) { sp.edit().putBoolean("vibrateLong", v).apply() }
 
     /** Interface de l'écran principal : 0 complète, 1 « En opération » (simplifiée, gros boutons). */
+    /** Menu de la radio (0.90) : tuiles plutôt que liste, vue par numéro, configurations enregistrées (JSON). */
+    var menuTiles: Boolean
+        get() = sp.getBoolean("menuTiles", false)
+        set(v) { sp.edit().putBoolean("menuTiles", v).apply() }
+    var menuByNumber: Boolean
+        get() = sp.getBoolean("menuByNumber", false)
+        set(v) { sp.edit().putBoolean("menuByNumber", v).apply() }
+    var radioConfigs: String
+        get() = sp.getString("radioConfigs", "[]") ?: "[]"
+        set(v) { sp.edit().putString("radioConfigs", v).apply() }
+
     var uiMode: Int
         get() = sp.getInt("uiMode", 0)
         set(v) { sp.edit().putInt("uiMode", v).apply() }

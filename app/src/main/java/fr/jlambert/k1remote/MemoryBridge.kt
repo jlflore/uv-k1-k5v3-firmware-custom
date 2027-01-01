@@ -23,6 +23,12 @@ object MemoryBridge {
      */
     @Volatile var rgbSender: ((ByteArray, (ByteArray?) -> Unit) -> String?)? = null
 
+    /**
+     * Commande directe quelconque vers la radio (0.90, firmware r37) : même règle que [rgbSender], sans condition
+     * de modèle. Les commandes partent une par une, dans l'ordre où elles sont demandées.
+     */
+    @Volatile var ask: ((ByteArray, (ByteArray?) -> Unit) -> String?)? = null
+
     /** Applique tout de suite la lumière et la veille du boîtier, sans quitter les Préférences (0.85.1). */
     @Volatile var relayApplier: (() -> Unit)? = null
 

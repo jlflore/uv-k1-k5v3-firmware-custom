@@ -225,6 +225,11 @@ object Ui {
         return RippleDrawable(ColorStateList.valueOf(wave), content, mask)
     }
 
+    /** Comme [ripple], avec une épaisseur de cadre au choix (0.90). */
+    fun ripple2(ctx: Context, fill: Int, radiusDp: Float, stroke: Int, strokeDp: Float, night: Boolean): Drawable =
+        RippleDrawable(ColorStateList.valueOf(if (night) Color.argb(70, 232, 72, 58) else Color.argb(50, 20, 38, 58)),
+            shape(ctx, fill, radiusDp, stroke, strokeDp), shape(ctx, Color.WHITE, radiusDp))
+
     /** Touche du clavier : face + liseré dessous (effet de relief), avec onde au toucher. */
     fun key(ctx: Context, fill: Int, border: Int, edge: Int?, radiusDp: Float, night: Boolean): Drawable {
         val face = shape(ctx, fill, radiusDp, border)

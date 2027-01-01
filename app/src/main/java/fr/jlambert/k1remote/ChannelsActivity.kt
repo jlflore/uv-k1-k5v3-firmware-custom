@@ -610,8 +610,9 @@ class ChannelsActivity : Activity() {
         box.addView(text("\nAvant d'écrire, l'appli relit la radio et en garde une sauvegarde. Elle écrit ensuite " +
             "${blocks.size} petit${if (blocks.size > 1) "s" else ""} bloc${if (blocks.size > 1) "s" else ""}, les relit un par un, " +
             "et n'annonce la réussite qu'après vérification. Seuls les canaux, leurs noms et leurs listes sont écrits. " +
-            "Ensuite, éteignez puis rallumez la radio.\n\nPar le boîtier K1 Relais : appuyez brièvement sur son bouton BOOT " +
-            "quand l'appli le demande (lumière orange clignotante). Sans cet appui, le boîtier refuse toute écriture.", 12f, p.muted))
+            (if (Board.revision >= HotChannels.MIN_REVISION && HotChannels.plan(base, mem) != null) "La radio les prend aussitôt, sans redémarrer."
+             else "\n\nPar le boîtier K1 Relais : appuyez brièvement sur son bouton BOOT " +
+                "quand l'appli le demande (lumière orange clignotante). Sans cet appui, le boîtier refuse toute écriture."), 12f, p.muted))
         themedDialog("Envoyer à la radio", android.widget.ScrollView(this).apply { addView(box) }, "Envoyer", {
             val w = MemoryBridge.writer
             if (w == null) toast("Revenez à l'écran principal de l'appli, radio connectée, puis réessayez")

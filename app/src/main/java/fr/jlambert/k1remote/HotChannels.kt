@@ -1,0 +1,64 @@
+package fr.jlambert.k1remote
+
+/**
+ * Écriture des canaux un par un (commande 0x0F, firmware r37) : sans bouton BOOT sur le boîtier, sans session de
+ * programmation et sans redémarrer la radio. Fiche de 28 octets : enregistrement (16), nom (10), attributs (2).
+ */
+object HotChannels {
+    const val MIN_REVISION = 37
+    const val OP = 0x0F
+    private const val LOCK = 0x40          // TXLock (octet 12) : la radio garde le sien sur un canal existant
+
+    fun record(m: RadioMemory, i: Int): ByteArray =
+        m.image.copyOfRange(i * 16, i * 16 + 16) + m.image.copyOfRange(0x4000 + i * 16, 0x400A + i * 16) + m.image.copyOfRange(0x8000 + i * 2, 0x8002 + i * 2)
+
+    private fun empty(rec: ByteArray) = rec[26].toInt() and 7 == 7
+
+    /**
+     * Cases à traiter, dans l'ordre : d'abord celles qui étaient vides, puis les canaux modifiés, puis les
+     * effacements ; un envoi interrompu ne perd donc pas un canal déplacé. null = cette voie ne convient pas
+     * (autre chose que des canaux a changé, ou un verrou TXLock) : il faut la session de programmation.
+     */
+    fun plan(base: RadioMemory, draft: RadioMemory): List<Int>? {
+        val channelBytes = { a: Int -> a < 0x4000 || a in 0x4000 until 0x8000 || a in 0x8000 until 0x8000 + 2 * RadioMemory.CHANNELS }
+        for (zone in RadioMemory.WRITE_ZONES) for (a in zone) if (!channelBytes(a) && base.image[a] != draft.image[a]) return null
+        val changed = (0 until RadioMemory.CHANNELS).filter { !record(base, it).contentEquals(record(draft, it)) }
+        for (i in changed) {
+            val a = record(base, i); val b = record(draft, i)
+            if (!empty(a) && !empty(b) && (a[12].toInt() xor b[12].toInt()) and LOCK != 0) return null
+        }
+        return changed.sortedBy { i -> if (empty(record(draft, i))) 2 else if (empty(record(base, i))) 0 else 1 }
+    }
+
+    fun deleted(draft: RadioMemory, i: Int) = empty(record(draft, i))
+
+    fun deposits(rec: ByteArray): List<ByteArray> = (0 until rec.size step 7).map { o ->
+        K5ViewerProtocol.command(OP, o, *rec.copyOfRange(o, minOf(o + 7, rec.size)).map { it.toInt() and 0xFF }.toIntArray())
+    }
+    fun commit(i: Int, rec: ByteArray): ByteArray = ProgProtocol.crc16(rec).let { K5ViewerProtocol.command(OP, 0x80, i and 0xFF, i shr 8, it and 0xFF, it shr 8) }
+    fun read(i: Int): ByteArray = K5ViewerProtocol.command(OP, 0x81, i and 0xFF, i shr 8)
+
+    /** Fiche du canal [i] dans la réponse de la radio ; null si la réponse ne convient pas. */
+    fun parse(r: ByteArray?, i: Int): ByteArray? =
+        r?.takeIf { it.size == 33 && it[0].toInt() == OP && it[1].toInt() == 0 && (it[2].toInt() and 0xFF) == 0x81 &&
+            ((it[3].toInt() and 0xFF) or ((it[4].toInt() and 0xFF) shl 8)) == i }?.copyOfRange(5, 33)
+
+    private fun name(rec: ByteArray) = rec.copyOfRange(16, 26).takeWhile { it in 32..126 }
+
+    /** La radio a-t-elle bien gardé [want] ? La bande est la sienne, le verrou aussi. Case vide : rien d'autre à comparer. */
+    fun same(want: ByteArray, got: ByteArray): Boolean {
+        if (empty(want) || empty(got)) return empty(want) == empty(got)
+        for (k in 0 until 16) {
+            val m = if (k == 12) LOCK.inv() else 0xFF
+            if ((want[k].toInt() and m and 0xFF) != (got[k].toInt() and m and 0xFF)) return false
+        }
+        return name(want) == name(got) && (want[26].toInt() and 0xF8) == (got[26].toInt() and 0xF8) && want[27] == got[27]
+    }
+
+    /** Recopie une fiche relue dans une image de la mémoire. */
+    fun store(m: RadioMemory, i: Int, rec: ByteArray) {
+        rec.copyInto(m.image, i * 16, 0, 16)
+        for (k in 0 until 16) m.image[0x4000 + i * 16 + k] = if (k < 10) rec[16 + k] else 0
+        rec.copyInto(m.image, 0x8000 + i * 2, 26, 28)
+    }
+}

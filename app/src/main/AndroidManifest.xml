@@ -74,6 +74,12 @@
             android:exported="false"
             android:label="Préférences" />
         <activity
+            android:name=".RadioMenuActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"
+            android:label="Menu de la radio" />
+        <activity
             android:name=".ChannelsActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false"

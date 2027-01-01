@@ -1,0 +1,64 @@
+package fr.jlambert.k1remote
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HotChannelsTest {
+    private fun memory(): RadioMemory {
+        val m = RadioMemory(ByteArray(RadioMemory.SIZE) { 0xFF.toByte() }, "essai", 0L, "")
+        for (i in 0 until RadioMemory.CHANNELS) m.deleteChannel(i)
+        m.setChannel(0, ChannelEdit(name = "UN", rxHz = 446_006_250, scanList = 1))
+        m.setChannel(1, ChannelEdit(name = "DEUX", rxHz = 446_018_750))
+        return m
+    }
+
+    @Test fun ordreAjoutsModificationsEffacements() {
+        val base = memory(); val d = base.copy()
+        d.moveChannel(0, 9); d.setChannel(1, d.edit(d.channel(1)!!).copy(name = "BIS"))
+        assertEquals(listOf(9, 1, 0), HotChannels.plan(base, d))
+        assertTrue(HotChannels.deleted(d, 0)); assertFalse(HotChannels.deleted(d, 9))
+    }
+
+    @Test fun autreChoseQueDesCanauxDemandeLaSession() {
+        val base = memory(); val d = base.copy()
+        // Zones inscriptibles : rien d'autre que les canaux aujourd'hui ; si elles grandissent, ce cas le voit
+        val other = RadioMemory.WRITE_ZONES.flatMap { it }.firstOrNull { it >= 0x8000 + 2 * RadioMemory.CHANNELS }
+        if (other != null) { d.image[other] = 'X'.code.toByte(); assertNull(HotChannels.plan(base, d)) }
+        val e = base.copy(); e.image[12] = (e.image[12].toInt() xor 0x40).toByte()
+        assertNull("verrou TXLock", HotChannels.plan(base, e))
+        assertEquals(emptyList<Int>(), HotChannels.plan(base, base.copy()))
+    }
+
+    @Test fun trames() {
+        val m = memory(); val rec = HotChannels.record(m, 1)
+        assertEquals(28, rec.size)
+        val d = HotChannels.deposits(rec)
+        assertEquals(4, d.size)
+        // AA 55 08 longueur, puis op, position, 7 octets au plus
+        assertEquals(listOf(0, 7, 14, 21), d.map { it[5].toInt() })
+        assertEquals(rec.toList(), d.flatMap { it.copyOfRange(6, 13).toList() })
+        val c = HotChannels.commit(0x123, rec); val crc = ProgProtocol.crc16(rec)
+        assertEquals(listOf(0x0F, 0x80, 0x23, 0x01, crc and 0xFF, crc shr 8), c.copyOfRange(4, 10).map { it.toInt() and 0xFF })
+    }
+
+    @Test fun relecture() {
+        val m = memory(); val rec = HotChannels.record(m, 0)
+        val r = byteArrayOf(0x0F, 0, 0x81.toByte(), 0, 0) + rec
+        assertTrue(HotChannels.parse(r, 0)!!.contentEquals(rec))
+        assertNull(HotChannels.parse(r, 1)); assertNull(HotChannels.parse(r.copyOf(32), 0)); assertNull(HotChannels.parse(null, 0))
+        val got = rec.copyOf(); got[12] = (got[12].toInt() xor 0x40).toByte(); got[26] = (got[26].toInt() and 0xF8 or 2).toByte()
+        assertTrue("verrou et bande : ceux de la radio", HotChannels.same(rec, got))
+        got[16] = 'Z'.code.toByte(); assertFalse(HotChannels.same(rec, got))
+        val gone = rec.copyOf(); gone[26] = 7; assertFalse(HotChannels.same(rec, gone)); assertTrue(HotChannels.same(gone, ByteArray(28) { 0xFF.toByte() }))
+        val copy = memory(); copy.deleteChannel(0); HotChannels.store(copy, 0, rec)
+        assertTrue(copy.image.contentEquals(m.image))
+    }
+
+    @Test fun accueilOuvreDesReglagesExistants() {
+        for (model in listOf(RadioModel.K10PRO, null)) for (n in listOf("Power", "RxCTCS", "TxCTCS", "RxDCS", "TxDCS", "W/N", "Mode", "ChList"))
+            assertTrue(n, RadioMenu.settings(model).any { it.radio == n })
+    }
+}

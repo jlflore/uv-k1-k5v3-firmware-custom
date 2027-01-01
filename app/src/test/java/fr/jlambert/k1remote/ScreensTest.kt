@@ -258,8 +258,69 @@ class ScreensTest {
         controller.pause().stop().destroy()
     }
 
+    /** V2 (0.90) : radio d'exemple, K10 Pro, A et B en mode canal. */
+    private fun exampleRadio() {
+        fun line(n: Int, hz: Long, power: Int, list: Int, tone: RadioStatus.Tone) = RadioStatus.Line(RadioStatus.LineKind.MEMORY, n, hz, power,
+            RadioStatus.Modulation.FM, RadioStatus.Width.NARROW, false, false, false, false, list, tone, tone)
+        Board.model = RadioModel.K10PRO; Board.revision = 37
+        Board.setName(1, "Scorpio"); Board.setName(12, "PMR 4")
+        Board.snapshot = RadioStatus.Snapshot(3, 0, false, true, false, false, false, false, RadioStatus.Function.RECEIVE,
+            line(1, 446_006_250, 4, 1, RadioStatus.Tone(1, 1000)), line(12, 446_043_750, 6, 25, RadioStatus.Tone(0, 0)),
+            RadioStatus.RxSource.A, false, -99, 0, 78)
+        val values = HashMap<Int, Int>()
+        for (x in RadioMenu.settings(RadioModel.K10PRO)) when (val kind = x.kind(RadioModel.K10PRO)) {
+            is RadioMenu.Kind.Choice -> values[x.pos] = kind.options[kind.options.size / 3].first
+            is RadioMenu.Kind.Range -> values[x.pos] = (kind.min + kind.max) / 2
+            is RadioMenu.Kind.ChannelNumber -> values[x.pos] = 0
+            RadioMenu.Kind.Switch -> values[x.pos] = x.pos % 2
+        }
+        RadioMenuActivity.demo = values
+    }
+
+    private fun <T : android.app.Activity> captureV2(name: String, label: String, size: String, cls: Class<T>, intent: android.content.Intent? = null) {
+        RuntimeEnvironment.setQualifiers("$size-xhdpi")
+        exampleRadio()
+        val controller = Robolectric.buildActivity(cls, intent).setup()
+        shadowOf(Looper.getMainLooper()).idle()
+        val dm = controller.get().resources.displayMetrics; val w = dm.widthPixels; val h = dm.heightPixels
+        val root = controller.get().window.decorView
+        root.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        root.layout(0, 0, w, h)
+        shadowOf(Looper.getMainLooper()).idle()
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        root.draw(Canvas(bmp))
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        shots += name to label
+        controller.pause().stop().destroy()
+        Board.reset(); RadioMenuActivity.demo = null
+    }
+
+    private fun screensV2() {
+        val ctx = RuntimeEnvironment.getApplication()
+        val sizes = listOf("petit" to "w320dp-h569dp-port", "moyen" to "w360dp-h780dp-port", "grand" to "w412dp-h915dp-port", "couche_paysage" to "w800dp-h360dp-land", "tablette" to "w800dp-h1280dp-port")
+        for ((n, q) in sizes) {
+            prefs(ThemeId.CIEL, false, 2)
+            captureV2("v2_accueil_$n", "V2 · accueil · $n", q, MainActivity::class.java)
+            captureV2("v2_menu_$n", "V2 · menu · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
+            captureV2("v2_ligne_$n", "V2 · sous-menu ouvert · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, RadioMenu.sectionOf(RadioMenu.settings(null).first { it.radio == "Power" }).id, RadioMenu.settings(null).first { it.radio == "Power" }.pos))
+        }
+        for (t in listOf(ThemeId.CIEL to true, ThemeId.OTAN to false)) {
+            prefs(t.first, t.second, 2); val n = if (t.second) "nuit" else "otan"
+            captureV2("v2_accueil_$n", "V2 · accueil · $n", sizes[1].second, MainActivity::class.java)
+            captureV2("v2_menu_$n", "V2 · menu · $n", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
+        }
+        prefs(ThemeId.CIEL, false, 2)
+        for (sec in RadioMenu.SECTIONS) captureV2("v2_section_${sec.id}", "V2 · ${sec.name}", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, sec.id))
+        Prefs(ctx).menuTiles = true
+        captureV2("v2_menu_tuiles", "V2 · menu en tuiles", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
+        Prefs(ctx).menuByNumber = true
+        captureV2("v2_menu_numeros", "V2 · par numéro", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
+        captureV2("v2_configurations", "V2 · configurations", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, "configs"))
+    }
+
     @Test
     fun allScreens() {
+        screensV2()
         // 0.80 : écran d'ouverture (portrait et paysage) et touches du spectre
         prefs(ThemeId.CIEL, false, 0)
         // Toutes les photos, dans les deux orientations (forêt et séracs ne sont jamais tirées en paysage)
