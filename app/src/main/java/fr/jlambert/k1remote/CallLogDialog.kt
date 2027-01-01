@@ -208,7 +208,7 @@ object CallLogDialog {
         row1.addView(button("Technique", false) { dialog.dismiss(); onTechnical() }, LinearLayout.LayoutParams(0, dp(44), 1f))
         card.addView(row1, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
         bottom = row1
-        pick(radioTab)
+        pick(false)
         card.addView(button("Fermer", true) { dialog.dismiss() }, LinearLayout.LayoutParams(-1, dp(46)).apply { topMargin = dp(8) })
 
         dialog.setContentView(card)
@@ -218,5 +218,6 @@ object CallLogDialog {
         }
         dialog.setOnDismissListener { CallLog.listener = null; reads++ }
         dialog.show()
+        if (radioTab) pick(true)          // la lecture ne répond qu'à une fenêtre affichée
     }
 }
