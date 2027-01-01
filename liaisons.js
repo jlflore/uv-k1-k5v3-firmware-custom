@@ -1,0 +1,77 @@
+// Liaisons avec une vraie radio : câble USB (Web Serial, ou WebUSB à défaut) et boîtier K1 Relais (Bluetooth).
+// Même contrat que la radio simulée : send(octets), onData, onLost. Le « relâché » du PTT passe devant tout le reste.
+const PING_MS = 250, KEEPALIVE = Uint8Array.from([0x55, 0xAA, 0, 0]);
+class RealPort {
+  constructor(label) { this.label = label; this.onData = null; this.onLost = () => {}; this.todo = []; this.busy = false; this.closed = false; }
+  started() { this.beat = setInterval(() => { if (!this.todo.length && !this.busy) this.send(KEEPALIVE); }, PING_MS); }
+  send(bytes) {
+    if (this.closed) return;
+    if (bytes[2] === 6 && bytes[1] === 0x55) { this.todo = this.todo.filter(b => b[2] !== 6 || b[1] !== 0x55); this.todo.unshift(bytes); } else this.todo.push(bytes);
+    this.drain();
+  }
+  async drain() {
+    if (this.busy) return; this.busy = true;
+    try { while (this.todo.length && !this.closed) await this.write(this.todo.shift()); } catch (e) { this.lost('La liaison avec la radio est coupée'); }
+    this.busy = false;
+  }
+  got(view) { if (this.onData && view.byteLength) this.onData(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)); }
+  lost(why) { if (this.closed) return; this.close(); this.onLost(why); }
+  close() { if (this.closed) return; this.closed = true; clearInterval(this.beat); this.end().catch(() => {}); }
+}
+
+class SerialCable extends RealPort {
+  static get ok() { return 'serial' in navigator; }
+  static async open() {
+    const port = await navigator.serial.requestPort(), p = new SerialCable('Câble USB');
+    await port.open({ baudRate: 38400, bufferSize: 4096 });
+    await port.setSignals({ dataTerminalReady: true, requestToSend: true });      // sans DTR, la radio n'envoie rien
+    p.port = port; p.writer = port.writable.getWriter(); p.loop(); p.started();
+    port.addEventListener('disconnect', () => p.lost('Câble débranché'));
+    return p;
+  }
+  async loop() {
+    try { while (!this.closed && this.port.readable) { this.reader = this.port.readable.getReader(); try { for (;;) { const { value, done } = await this.reader.read(); if (done) break; if (value) this.got(value); } } finally { this.reader.releaseLock(); } } }
+    catch (e) { this.lost('Câble débranché'); }
+  }
+  write(b) { return this.writer.write(b); }
+  async end() { try { await this.writer.write(Proto.ptt(false)); } catch (e) {} try { this.writer.releaseLock(); } catch (e) {} try { await this.reader.cancel(); } catch (e) {} await this.port.close(); }
+}
+
+class UsbCable extends RealPort {
+  static get ok() { return 'usb' in navigator; }
+  static async open() {
+    const d = await navigator.usb.requestDevice({ filters: [{ classCode: 2 }, { classCode: 0xEF }, { classCode: 10 }] }), p = new UsbCable('Câble USB');
+    await d.open(); if (!d.configuration) await d.selectConfiguration(1);
+    const all = d.configuration.interfaces, com = all.find(i => i.alternate.interfaceClass === 2), data = all.find(i => i.alternate.interfaceClass === 10);
+    if (!data) { await d.close(); throw new Error('Ce n’est pas une radio reconnue'); }
+    if (com) await d.claimInterface(com.interfaceNumber); await d.claimInterface(data.interfaceNumber);
+    p.d = d; p.inn = data.alternate.endpoints.find(e => e.direction === 'in' && e.type === 'bulk'); p.out = data.alternate.endpoints.find(e => e.direction === 'out' && e.type === 'bulk').endpointNumber;
+    const ctl = (request, value, body) => d.controlTransferOut({ requestType: 'class', recipient: 'interface', request, value, index: com ? com.interfaceNumber : 0 }, body);
+    await ctl(0x20, 0, Uint8Array.from([0, 0x96, 0, 0, 0, 0, 8])); await ctl(0x22, 3);
+    navigator.usb.addEventListener('disconnect', e => { if (e.device === d) p.lost('Câble débranché'); });
+    p.loop(); p.started(); return p;
+  }
+  async loop() { try { while (!this.closed) { const r = await this.d.transferIn(this.inn.endpointNumber, this.inn.packetSize * 8); if (r.status === 'stall') await this.d.clearHalt('in', this.inn.endpointNumber); else if (r.data) this.got(r.data); } } catch (e) { this.lost('Câble débranché'); } }
+  async write(b) { const r = await this.d.transferOut(this.out, b); if (r.status !== 'ok') throw new Error(r.status); }
+  async end() { try { await this.d.transferOut(this.out, Proto.ptt(false)); } catch (e) {} await this.d.close(); }
+}
+
+class RelayBox extends RealPort {
+  static get ok() { return 'bluetooth' in navigator; }
+  static async open() {
+    const id = n => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`, p = new RelayBox('Boîtier Bluetooth');
+    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [id(1)] }, { name: 'K1 Relais' }], optionalServices: [id(1)] });
+    dev.addEventListener('gattserverdisconnected', () => p.lost('Boîtier Bluetooth perdu'));
+    p.dev = dev; const g = await dev.gatt.connect(), s = await g.getPrimaryService(id(1));
+    const tx = await s.getCharacteristic(id(3)), st = await s.getCharacteristic(id(4)); p.rx = await s.getCharacteristic(id(2));
+    const info = new Uint8Array((await st.readValue()).buffer);                   // lecture protégée : lance l'association si besoin
+    p.version = String.fromCharCode(...info.slice(1)); p.radio = !!(info[0] & 1);
+    st.addEventListener('characteristicvaluechanged', e => { const on = !!(e.target.value.getUint8(0) & 1); if (on !== p.radio) { p.radio = on; p.onRadio && p.onRadio(on); } });
+    await st.startNotifications();
+    tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value)); await tx.startNotifications();
+    p.label = 'Boîtier ' + p.version; p.started(); return p;
+  }
+  write(b) { return this.rx.writeValueWithResponse(b); }
+  async end() { if (this.dev.gatt.connected) { try { await this.rx.writeValueWithResponse(Proto.ptt(false)); } catch (e) {} this.dev.gatt.disconnect(); } }
+}
+const Cable = SerialCable.ok ? SerialCable : UsbCable;
