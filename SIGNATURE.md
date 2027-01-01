@@ -4,14 +4,16 @@ Android n'installe un APK par-dessus un autre que s'ils ont la même signature. 
 sur le téléphone (`~/.android/debug.keystore`) : l'appli compilée sur le téléphone garde donc sa signature, sans désinstallation.
 
 ## Mise en place, une seule fois
-Dans le terminal de Code on the Go, à la racine du projet :
+Dans le terminal de Code on the Go :
 
-1. `sh outils/cle-commune.sh` : note l'empreinte (elle n'est pas secrète).
-2. `sh outils/cle-commune.sh exporter` : écrit `Téléchargements/CLE_APK.txt`.
-3. GitHub › Settings › Secrets and variables › Actions › New repository secret, nom **CLE_APK**, valeur : tout le contenu du fichier.
-4. Ranger une copie de ce fichier dans un gestionnaire de mots de passe.
-5. `sh outils/cle-commune.sh effacer`.
-6. Mettre l'empreinte dans `signature-commune.txt` : toute compilation signée autrement est alors arrêtée.
+1. Coller cette ligne (aucun projet à ouvrir), puis Entrée. Elle écrit `Téléchargements/CLE_APK.txt` :
+
+       (printf android:; base64 ~/.android/debug.keystore | tr -d '\n') > /sdcard/Download/CLE_APK.txt && echo OK
+
+2. GitHub › Settings › Secrets and variables › Actions › New repository secret, nom **CLE_APK**, valeur : tout le contenu du fichier.
+3. Ranger une copie de ce fichier dans un gestionnaire de mots de passe, puis le supprimer du téléphone.
+4. Après la première publication, mettre l'empreinte affichée par GitHub dans `signature-commune.txt` : toute compilation
+   signée autrement est alors arrêtée.
 
 Le contenu de CLE_APK.txt est un secret : jamais dans le dépôt, un message ou une conversation.
 
