@@ -28,6 +28,7 @@
     #include "app/beam.h"
 #endif
 #include "app/app.h"
+#include "apps/app_api.h"
 #include "app/aprs.h"
 #include "app/chFrScanner.h"
 #include "app/scan_workspace.h"
@@ -2159,7 +2160,7 @@ volatile bool gK1R_Stealth = false;
 // Révision des ajouts K1 Remote (r1 PTT, r2 écran en émission, r3 réglages directs, r4 modèle/version,
 // r5 retrait de l'écran en émission, r6 diagnostic, r7 écran affiché pour l'aide, r8 enregistrement immédiat des réglages directs, r9 PTT à distance aussi en mode une pression, r10 écran complet à la connexion, r11 origine de la « programmation PC » dans le diagnostic, r12 registres BK4819 dans le diagnostic, r13 nom court + correction du débordement d'écran au démarrage, r14 affichage borné sans casser les positions sur la ligne suivante)
 #ifndef K1R_REVISION
-#define K1R_REVISION "39"
+#define K1R_REVISION "40"
 #endif
 
 // Enregistre tout de suite ce qu'une commande directe a changé, comme le fait
@@ -2988,6 +2989,25 @@ static void K1R_Protected(const uint8_t *c, uint8_t n)
     K5VIEWER_SendReply(r, len);
 }
 
+#if defined(ENABLE_FEAT_F4HWN_RXTX_LOG) && defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
+/* r40 — op 0x11 « journal de la radio » (RfLog), une ligne par demande, de la plus récente à la plus ancienne.
+ *   11 case16   FFFF = la plus récente, sinon celle d'avant cette case
+ *   -> 11 0 état case16 ligne(28, app_rflog_entry_t) ; case FFFF et pas de ligne = fin
+ * état : bit 0 journal en marche, bit 1 au moins une émission ou réception. La radio n'a pas d'heure. */
+static void K1R_RadioLog(const uint8_t *c, uint8_t n)
+{
+    uint32_t r[9] = { 0 };                       // aligné : la ligne commence à l'octet 8
+    uint8_t *b = (uint8_t *)r + 3;
+    const int32_t slot = n == 3 ? RXTX_LOG_AppCtl(APP_RFLOG_OLDER, c[1] | (c[2] << 8), &r[2]) : APP_RFLOG_END;
+    b[0] = 0x11;
+    b[1] = n != 3;
+    b[2] = (uint8_t)RXTX_LOG_AppCtl(APP_RFLOG_STATE, 0, NULL);
+    b[3] = (uint8_t)slot;
+    b[4] = (uint8_t)((uint32_t)slot >> 8);
+    K5VIEWER_SendReply(b, slot < 0 ? 5 : 33);
+}
+#endif
+
 static void K1R_RunCommand(void)
 {
     if (k1rCommitAfterApp) {             // réglage reçu pendant une appli externe : enregistré ici
@@ -3181,6 +3201,11 @@ static void K1R_RunCommand(void)
         case 0x0F:
             K1R_Channel(c, n);        // un canal, lu ou écrit sans redémarrer (r37)
             return;
+#if defined(ENABLE_FEAT_F4HWN_RXTX_LOG) && defined(ENABLE_FEAT_F4HWN_OVERLAY_APPS)
+        case 0x11:
+            K1R_RadioLog(c, n);       // journal de la radio (r40)
+            return;
+#endif
         case 0x0A:
             K1R_ReadSettings(c, n);   // lecture de réglages, contrat 0x0A v2.1 (r32)
             return;
