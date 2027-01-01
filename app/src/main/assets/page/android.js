@@ -24,6 +24,7 @@ const UVKX = window.UVKX = {
   back() { if (A.dialog) { ACT.no(); return true; } if (A.page === 'home') return false; ACT.back(); return true; }
 };
 async function appPlug() {
+  if (A.real) { const old = A.port; if (A.ptt) pttStop(); A.gen++; A.link = null; A.snap = null; A.real = false; old.close(); render(); }
   try { connect(await AppPort.open(), true); say('Radio de l’appli reliée à cet écran'); }
   catch (e) { if (!A.link) connect(Sim, false); say(`${e.message}. Cet écran montre la radio simulée.`); }
 }

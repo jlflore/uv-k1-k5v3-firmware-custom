@@ -1,4 +1,10 @@
-# K1 Remote Essai · version 0.96-essai (firmware Fusion PTT 0.96.045)
+# K1 Remote Essai · version 0.96.1-essai (firmware Fusion PTT 0.96.045)
+
+## 0.96.1-essai — reprise de la radio par « Plus… »
+
+- « Plus… » pouvait annoncer une liaison bloquée si l'écran principal attendait une réponse de la radio à cet instant, ou refuser de
+  se relier une seconde fois. Corrigé, et aucun « maintenu » ne peut partir après le « relâché » final.
+- Un lot de canaux préparé n'est plus perdu si la liaison se coupe ; il est abandonné si ce n'est plus la même radio.
 
 ## 0.96-essai — les écrans de la page internet dans l'appli
 

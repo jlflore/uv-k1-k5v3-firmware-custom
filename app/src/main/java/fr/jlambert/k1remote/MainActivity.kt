@@ -148,7 +148,7 @@ class MainActivity : Activity() {
             synchronized(waiting) { waiting[op] = q }
             try {
                 if (!c.write(cmd)) return null
-                return q.poll(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+                return q.poll(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)?.takeIf { it.isNotEmpty() }     // vide : liaison prêtée entre-temps
             } finally { synchronized(waiting) { if (waiting[op] === q) waiting.remove(op) } }
         }
     }
@@ -352,19 +352,23 @@ class MainActivity : Activity() {
     private fun lendLink(client: PageClient): Any {
         val c = cdc
         if (c == null || (c is BleLink && !relayRadio)) return "Radio non connectée dans l'appli"
-        if (progSession || pageClient != null) return "Lecture ou écriture des canaux en cours"
+        if (pageClient != null) return PageRules.BUSY          // prêt précédent en train de se terminer
+        if (progSession) return "Lecture ou écriture des canaux en cours"
         if (ptt.held || longSequenceRunning) return "Radio occupée, réessayez"
         progSession = true                       // plus aucune interrogation, touche ni PTT d'ici
         pageClient = client; parser.reset()
+        // Une commande d'ici attend peut-être sa réponse, qui n'arrivera plus : libérée, elle ne retient pas la page
+        synchronized(waiting) { waiting.values.forEach { it.offer(ByteArray(0)) } }
         return object : PageLoan {
             private val over = java.util.concurrent.atomic.AtomicBoolean(false)
             override val label = c.label
             // cmdLock : une commande de l'écran principal déjà partie finit d'abord
-            override fun write(bytes: ByteArray) = !over.get() && cdc === c && pageClient === client && synchronized(cmdLock) { c.write(bytes) }
+            // « rendu » revérifié sous le verrou : un « maintenu » qui attendait ne peut pas partir après le « relâché » final
+            override fun write(bytes: ByteArray) = synchronized(cmdLock) { !over.get() && cdc === c && pageClient === client && c.write(bytes) }
             override fun relay(op: Int, value: Int): Boolean { val b = c as? BleLink ?: return false; if (over.get()) return false; if (op == 1) b.setLed(value) else b.setSleep(value); return true }
             override fun end() {
                 if (!over.compareAndSet(false, true)) return
-                runCatching { pttExec.execute { repeat(2) { runCatching { c.write(K5ViewerProtocol.ptt(false)) } }; ui.post { if (pageClient === client) endLoan() } } }
+                runCatching { pttExec.execute { runCatching { c.write(K5ViewerProtocol.ptt(false)) }; synchronized(cmdLock) { runCatching { c.write(K5ViewerProtocol.ptt(false)) } }; ui.post { if (pageClient === client) endLoan() } } }
                     .onFailure { if (pageClient === client) endLoan() }
             }
         }

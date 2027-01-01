@@ -48,6 +48,7 @@ interface PageClient {
 /** Règles de l'écran « page » qui ne dépendent pas d'Android. */
 object PageRules {
     const val HOST = "page.uvkx.invalid"
+    const val BUSY = "La radio n'est pas encore rendue par l'écran précédent"
     const val START = "https://$HOST/index.html"
     private val FILES = Regex("^[a-z]+\\.(html|js|css)$")
 
@@ -156,12 +157,19 @@ class PageActivity : Activity() {
             runOnUiThread {
                 if (!resumed) { done.offer("écran caché"); return@runOnUiThread }
                 giveBack(); val id = synchronized(inbox) { ++loanId }
-                val r = MemoryBridge.lend?.invoke(object : PageClient {
+                val client = object : PageClient {
                     override fun onBytes(b: ByteArray) = deliver(id, b)
                     override fun onRadio(on: Boolean) { if (id == loanId) js("radio", id, on) }
                     override fun onLost(why: String) { if (id == loanId) { loan = null; js("lost", id, why) } }
-                }) ?: "L'écran principal est fermé : revenez-y, puis recommencez"
-                if (r is PageLoan) loan = r; done.offer(r)
+                }
+                // Le prêt précédent finit d'envoyer « relâché » : on attend qu'il soit rendu, 4 s au plus
+                fun ask(left: Int) {
+                    if (id != loanId || !resumed) { done.offer("écran caché"); return }
+                    val r = MemoryBridge.lend?.invoke(client) ?: "L'écran principal est fermé : revenez-y, puis recommencez"
+                    if (r == PageRules.BUSY && left > 0) { web.postDelayed({ ask(left - 1) }, 100); return }
+                    if (r is PageLoan) loan = r; done.offer(r)
+                }
+                ask(40)
             }
             val r = done.poll(8, java.util.concurrent.TimeUnit.SECONDS) ?: "L'appli ne répond pas"
             return if (r is PageLoan) JSONObject().put("id", loanId).put("label", r.label).toString() else JSONObject().put("why", r.toString()).toString()
