@@ -112,6 +112,7 @@ class Emu:
         elif c[0]==4: s.wel=False
         elif c[0] in(0x20,0x52,0xD8,2) and len(c)>=4:
             ad=c[1]<<16|c[2]<<8|c[3]; s.flashwrites+=1; s.wel=False
+            if any(lo<=ad<hi for lo,hi in getattr(s,'panne',())): return      # secteurs en panne : rien n'est écrit
             if c[0]==2:
                 for i,x in enumerate(c[4:]):
                     q=(ad&~0xff)|((ad+i)&0xff); s.flash[q]&=x

@@ -38,6 +38,7 @@
 #ifdef ENABLE_FMRADIO_EMBEDDED
     #include "app/fm.h"
 #endif
+#include "app/common.h"
 #include "app/generic.h"
 #include "app/main.h"
 #include "app/menu.h"
@@ -2412,6 +2413,8 @@ void K1R_BuildStatus(uint8_t *d, bool inSpectrum)
     }
     if ((fn == 0 || fn == 4) && gScanStateDir != SCAN_OFF)
         fn = 5;                                                // balayage en cours
+    if (SCANNER_IsScanning())
+        fn = 5;                                                // recherche de fréquence ou de sous-canal
     if (inSpectrum)
         fn = 5;                                                // appli spectre : information sûre
     d[5] = fn;
@@ -2796,7 +2799,7 @@ static uint8_t K1R_ChannelsBusy(void)
  *   0F 80 ch16 crc16   écrit la fiche déposée (CRC16 XMODEM des 28 octets) dans le canal ch (0..1023)
  *   0F 81 ch16         lit un canal -> 0F 0 81 ch16 fiche
  * Réponse : 0F statut o. Statuts : 0 fait, 1 trame, 2 canal ou contenu refusé, 3 CRC, 5 balayage ou touche,
- * 6 émission, 7 relecture différente. */
+ * 6 émission, 7 relecture différente. Le verrou TXLock d'un canal existant n'est jamais changé ici. */
 static void K1R_Channel(const uint8_t *c, uint8_t n)
 {
     static uint8_t rec[28];
@@ -2828,22 +2831,55 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
                  (f >= BX4819_band1.upper && f < BX4819_band2.lower) || att.scanlist > SCAN_LIST_MODE_ALL) r[1] = 2;
         else {
             att.band = FREQUENCY_GetBand(f);          // toujours celle de la fréquence
-            char name[16] = { 0 };
-            for (uint8_t i = 0; i < 10 && rec[16 + i] >= 32 && rec[16 + i] < 127; i++) name[i] = (char)rec[16 + i];
-            // Attributs en dernier : une coupure laisse un canal neuf marqué vide, jamais à moitié valable
-            PY25Q16_WriteBuffer(ch * 16u, rec, 16, false);
-            PY25Q16_WriteBuffer(0x4000u + ch * 16u, name, sizeof(name), false);
-            MR_SetChannelAttributes(ch, &att);
-            uint8_t chk[16];
-            PY25Q16_ReadBuffer(ch * 16u, chk, sizeof(chk));
-            if (memcmp(chk, rec, sizeof(chk)) != 0) r[1] = 7;
-            PY25Q16_ReadBuffer(0x8000u + ch * 2u, chk, 2);
-            if (memcmp(chk, &att, 2) != 0) r[1] = 7;
-            if (gEeprom.ScreenChannel[0] == ch || gEeprom.ScreenChannel[1] == ch)
-                K1R_ReloadChannels();
+            uint8_t w[32] = { 0 }, chk[32];           // enregistrement puis nom
+            memcpy(w, rec, 16);
+            for (uint8_t i = 0; i < 10 && rec[16 + i] >= 32 && rec[16 + i] < 127; i++) w[16 + i] = rec[16 + i];
+            PY25Q16_ReadBuffer(ch * 16u, chk, 16);
+            if (RADIO_CheckValidChannel(ch, false, 0))        // TXLock ne se change que par 0x0D
+                w[12] = (uint8_t)((w[12] & ~0x40u) | (chk[12] & 0x40u));
+            // Attributs en dernier, une fois le reste relu : un canal neuf reste vide si l'écriture échoue
+            PY25Q16_WriteBuffer(ch * 16u, w, 16, false);
+            PY25Q16_WriteBuffer(0x4000u + ch * 16u, &w[16], 16, false);
+            PY25Q16_ReadBuffer(ch * 16u, chk, 16);
+            PY25Q16_ReadBuffer(0x4000u + ch * 16u, &chk[16], 16);
+            if (memcmp(chk, w, sizeof(w)) == 0) {
+                MR_SetChannelAttributes(ch, &att);
+                PY25Q16_ReadBuffer(0x8000u + ch * 2u, chk, 2);
+                if (memcmp(chk, &att, 2) != 0) r[1] = 7;
+            } else r[1] = 7;
+            if (r[1]) MR_InvalidateChannelAttributesCache();
+            else if (gEeprom.ScreenChannel[0] == ch || gEeprom.ScreenChannel[1] == ch ||
+                     gEeprom.SCANLIST_PRIORITY_CH[0] == ch || gEeprom.SCANLIST_PRIORITY_CH[1] == ch)
+                K1R_ReloadChannels();                 // veille étendue : elle écoute aussi les canaux prioritaires
         }
     } else r[1] = 1;
     K5VIEWER_SendReply(r, len);
+}
+
+/* r37 — op 0x10 « choisir la ligne et ce qu'elle affiche » : 10 ligne n16
+ * ligne 0 = A, 1 = B, qui devient la ligne active ; n = canal (0..1023), FFFE = mode fréquence, FFFF = inchangé.
+ * Statuts : 0 fait, 1 trame, 2 ligne inconnue ou canal vide, 5 balayage, 6 émission. */
+static uint8_t K1R_Select(const uint8_t *c, uint8_t n)
+{
+    if (n != 4)   return 1;
+    if (c[1] > 1) return 2;
+    const uint16_t ch   = (uint16_t)(c[2] | (c[3] << 8));
+    const uint8_t  busy = K1R_ChannelsBusy();
+    if (busy)     return busy;
+    if (ch < 0xFFFE && !RADIO_CheckValidChannel(ch, false, 0)) return 2;
+    if (gEeprom.TX_VFO != c[1])
+        COMMON_SwitchVFOs();
+    if (ch != 0xFFFF) {
+        if (ch == 0xFFFE)
+            gEeprom.ScreenChannel[c[1]] = gEeprom.FreqChannel[c[1]];
+        else
+            gEeprom.ScreenChannel[c[1]] = gEeprom.MrChannel[c[1]] = ch;
+        gRequestSaveVFO   = true;
+        gVfoConfigureMode = VFO_CONFIGURE_RELOAD;
+    }
+    K1R_Commit();
+    gUpdateDisplay = true;
+    return 0;
 }
 
 /* r37 — op 0x0D « réglage protégé » : F Lock, 350 En, TXLock, BatCal, ChDele, Reset. Toujours en deux temps.
@@ -2854,12 +2890,14 @@ static void K1R_Channel(const uint8_t *c, uint8_t n)
 static void K1R_Protected(const uint8_t *c, uint8_t n)
 {
     static uint8_t  want[4];               // position, valeur, jeton (0 = aucune demande)
+    static uint16_t target;                // ligne et canal visés : la confirmation ne vaut que pour eux
     static uint32_t since;
     uint8_t r[6] = { 0x0D, 0 }, len = 2;
     const uint8_t pos = n > 1 ? c[1] : 0;
     const uint8_t id  = pos ? K1R_MenuAt(pos) : 0xFF;
     const int32_t v   = n >= 4 ? (int32_t)(c[2] | (c[3] << 8)) : -1;
     int32_t mn = 0, mx = -1;
+    const uint16_t here = (uint16_t)(gEeprom.ScreenChannel[gEeprom.TX_VFO] | (gEeprom.TX_VFO << 15));
 
     if (n != 4 && !(n == 6 && c[5] == 0xA5)) r[1] = 1;
     else if (id != MENU_F_LOCK && id != MENU_350EN && id != MENU_TX_LOCK && id != MENU_BATCAL &&
@@ -2872,12 +2910,13 @@ static void K1R_Protected(const uint8_t *c, uint8_t n)
         memcpy(want, &c[1], 3);
         want[3] = (uint8_t)((SysTick->VAL >> 4) ^ now) | 1u;
         since = now;
+        target = here;
         memcpy(&r[2], want, 4);
         len = 6;
         K5VIEWER_SendReply(r, len);
         return;
     }
-    else if (want[3] == 0 || SCHEDULER_GetTick10ms() - since > 2000u || memcmp(want, &c[1], 4) != 0) r[1] = 7;
+    else if (want[3] == 0 || SCHEDULER_GetTick10ms() - since > 2000u || target != here || memcmp(want, &c[1], 4) != 0) r[1] = 7;
     else {
         if (id == MENU_F_LOCK && v == F_LOCK_NONE)
             MENU_ConfirmUnlockAll();
@@ -2885,13 +2924,17 @@ static void K1R_Protected(const uint8_t *c, uint8_t n)
             K5VIEWER_SendReply(r, len);          // la radio redémarre ensuite, comme depuis son menu
             SYSTEM_DelayMs(50);
         }
+        const int32_t selection = gSubMenuSelection;     // un menu peut être ouvert sur la radio
         gSubMenuSelection = v;
         MENU_AcceptSettingId(id);
         if (id == MENU_RESET)
             NVIC_SystemReset();
-        if (id == MENU_TX_LOCK && IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE))
+        gSubMenuSelection = selection;
+        if (id == MENU_TX_LOCK && IS_MR_CHANNEL(gTxVfo->CHANNEL_SAVE)) {
             gRequestSaveChannel = 2;             // gardé dans le canal ; depuis le menu, il serait perdu
-        if (id == MENU_DEL_CH)
+            K1R_Commit();
+            K1R_ReloadChannels();                // l'autre ligne peut afficher le même canal
+        } else if (id == MENU_DEL_CH)
             K1R_ReloadChannels();
         else {
             gFlagReconfigureVfos = true;
@@ -3086,6 +3129,9 @@ static void K1R_RunCommand(void)
         case 0x0E:                    // canaux écrits par la programmation : les relire (r37)
             status = K1R_ChannelsBusy();
             if (status == 0) K1R_ReloadChannels();
+            break;
+        case 0x10:
+            status = K1R_Select(c, n);
             break;
         case 0x0F:
             K1R_Channel(c, n);        // un canal, lu ou écrit sans redémarrer (r37)
