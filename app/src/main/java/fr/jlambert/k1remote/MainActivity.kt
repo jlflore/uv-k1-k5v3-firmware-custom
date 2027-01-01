@@ -165,6 +165,7 @@ class MainActivity : Activity() {
             val code = String(r, 3, n, Charsets.US_ASCII)
             ui.post { announceCaller(code, fromRadio = true) }
         } else if (Spectrum.isFrame(r)) {
+            lastFrameAt = System.currentTimeMillis()      // la radio répond, même sans envoyer son écran (0.92)
             // Une seule trame en attente d'affichage : si le téléphone est occupé, la plus récente remplace l'ancienne
             if (spectrumFrame.getAndSet(r) == null) ui.post { spectrumFrame.getAndSet(null)?.let { MemoryBridge.spectrum?.invoke(it) } }
         } else if (r.isNotEmpty()) waiting[r[0].toInt() and 0xFF]?.offer(r)
@@ -1353,6 +1354,18 @@ class MainActivity : Activity() {
     // =====================================================================
 
     /** Appelée par la boucle de surveillance (fil k1-watch), jamais pendant un réglage long. */
+    /** Journal des appels (0.92) : où la radio reçoit ou émet en ce moment. Rien si la ligne n'est pas certaine. */
+    private fun noteCall(st: RadioStatus.Snapshot) {
+        val tx = st.function == RadioStatus.Function.TRANSMIT
+        if (!tx && st.function != RadioStatus.Function.RECEIVE && st.function != RadioStatus.Function.MONITOR) return
+        val i = if (tx) st.selected else when (st.rxSource) { RadioStatus.RxSource.A -> 0; RadioStatus.RxSource.B -> 1; else -> return }
+        val l = st.line(i) ?: return
+        val memory = l.kind == RadioStatus.LineKind.MEMORY
+        // La radio donne la fréquence de réception : en émission, elle ne vaut que sans décalage (sinon, le canal seul)
+        CallLog.detail(if (tx) CallLog.Kind.TX else CallLog.Kind.RX, l.rxHz.takeIf { !tx || !l.hasShift }, if (memory) l.number else null,
+            if (memory) l.number?.let { Board.name(it) } else null, if (!tx && st.signalLine == i) st.signalDbm else null)
+    }
+
     private fun pollStatus(c: RadioLink) {
         val now = System.currentTimeMillis()
         val (support, delay) = synchronized(rstate) { rstate.support to rstate.nextPollDelay(now) }
@@ -1376,8 +1389,9 @@ class MainActivity : Activity() {
         (raw?.let { RadioStatus.decode(it) } as? RadioStatus.Result.Ok)?.snapshot?.let { st ->
             freshStateAt = t
             lineUnsure = false
+            noteCall(st)
             Board.snapshot = st; Board.model = radioModel; Board.revision = fwRevision
-            if (prefs.uiMode == 2 && fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
+            if (fwRevision >= HotChannels.MIN_REVISION) Board.missingNames(st).firstOrNull()?.let { ch ->
                 Board.nameFrom(request(c, Board.nameRequest(ch), 800))?.let { Board.setName(it.first, it.second) }   // sans réponse : au prochain état
             }
             ui.post { home?.update(Board.snapshot, Board.model) }

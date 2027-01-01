@@ -1,4 +1,11 @@
-# K1 Remote Essai · version 0.91-essai (firmware Fusion PTT r32 à r39)
+# K1 Remote Essai · version 0.92-essai (firmware Fusion PTT r32 à r40)
+
+## 0.92-essai — journal complet
+
+- **Journal des appels** : fréquence, canal et signal de chaque appel, et les écoutes faites pendant le spectre.
+- Onglet **Dans la radio** : le journal tenu par la radio (RfLog), y compris ce qu'elle a reçu sans le téléphone.
+  Demande le firmware **Fusion PTT r40**. La radio n'a pas d'heure : seulement l'ordre et ses allumages.
+- **APK dans les Releases** du dépôt. Secret `CLE_APK` (facultatif) : signature fixe, pour mettre à jour sans désinstaller.
 
 ## 0.91-essai — spectre dessiné par le téléphone (à essayer)
 

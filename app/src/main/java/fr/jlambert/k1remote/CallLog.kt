@@ -26,13 +26,19 @@ object CallLog {
 
     enum class Kind { RX, TX }
 
-    data class Entry(val start: Long, val kind: Kind, var end: Long, var name: String? = null, var code: String? = null) {
+    data class Entry(val start: Long, val kind: Kind, var end: Long, var name: String? = null, var code: String? = null,
+                     /** Où (0.92) : relevé dans l'état de la radio pendant l'appel ; null = pas connu (appel très court). */
+                     var hz: Long? = null, var channel: Int? = null, var channelName: String? = null,
+                     /** Meilleur signal reçu, en dBm. */
+                     var dbm: Int? = null) {
         val durMs: Long get() = (end - start).coerceAtLeast(0)
-        fun line() = listOf(start, kind.name, end, name.orEmpty().replace('\t', ' '), code.orEmpty()).joinToString("\t")
+        fun line() = listOf(start, kind.name, end, name.orEmpty().replace('\t', ' '), code.orEmpty(),
+            hz ?: "", channel ?: "", channelName.orEmpty().replace('\t', ' '), dbm ?: "").joinToString("\t")
         companion object {
             fun parse(l: String): Entry? = runCatching {
                 val f = l.split('\t')
-                Entry(f[0].toLong(), Kind.valueOf(f[1]), f[2].toLong(), f.getOrNull(3)?.ifEmpty { null }, f.getOrNull(4)?.ifEmpty { null })
+                Entry(f[0].toLong(), Kind.valueOf(f[1]), f[2].toLong(), f.getOrNull(3)?.ifEmpty { null }, f.getOrNull(4)?.ifEmpty { null },
+                    f.getOrNull(5)?.toLongOrNull(), f.getOrNull(6)?.toIntOrNull(), f.getOrNull(7)?.ifEmpty { null }, f.getOrNull(8)?.toIntOrNull())
             }.getOrNull()
         }
     }
@@ -97,6 +103,16 @@ object CallLog {
         add(e)
     }
 
+    /** Fréquence, canal et signal de l'appel en cours ; le signal gardé est le plus fort. */
+    @Synchronized
+    fun detail(kind: Kind, hz: Long?, channel: Int?, channelName: String?, dbm: Int?) {
+        val e = (if (kind == Kind.RX) openRx else openTx) ?: return
+        if (e.hz == null && e.channel == null) { e.hz = hz; e.channel = channel }
+        if (e.hz != hz || e.channel != channel) return
+        if (!channelName.isNullOrEmpty()) e.channelName = channelName
+        if (dbm != null) e.dbm = maxOf(dbm, e.dbm ?: dbm)
+    }
+
     /** Appelant reconnu (ou code inconnu, [name] nul) pendant ou juste après une réception. */
     @Synchronized
     fun caller(name: String?, code: String, now: Long = System.currentTimeMillis()) {
@@ -114,9 +130,12 @@ object CallLog {
     private fun commit(e: Entry) {
         val prev = entries.lastOrNull()
         if (prev != null && prev.kind == Kind.RX && e.start - prev.end < MERGE_GAP_MS &&
+            (e.hz == null || prev.hz == null || e.hz == prev.hz) &&
             (e.code == null || prev.code == null || e.code == prev.code)) {
             prev.end = e.end
             if (prev.code == null && e.code != null) { prev.code = e.code; prev.name = e.name }
+            if (prev.hz == null) { prev.hz = e.hz; prev.channel = e.channel; prev.channelName = e.channelName }
+            e.dbm?.let { d -> prev.dbm = maxOf(d, prev.dbm ?: d) }
             changed(); return
         }
         if (e.durMs < MIN_MS && e.code == null) return
@@ -155,6 +174,9 @@ object CallLog {
         else -> "Réception · appelant non identifié"
     }
 
+    /** « Scorpio (canal 1) · 446,00625 MHz · −82 dBm » ; vide si rien n'a été relevé. */
+    fun place(e: Entry): String = listOfNotNull(RadioLog.where(e.hz, e.channel, e.channelName), e.dbm?.let { Spectrum.dbm(it) }).joinToString(" · ")
+
     fun dayTitle(t: Long, now: Long = System.currentTimeMillis()): String {
         val c = Calendar.getInstance().apply { timeInMillis = t }
         val n = Calendar.getInstance().apply { timeInMillis = now }
@@ -181,6 +203,7 @@ object CallLog {
             if (d != day) { if (day.isNotEmpty()) sb.append('\n'); sb.append(d).append('\n'); day = d }
             sb.append("  ").append(time(e.start)).append("  ").append(label(e))
             duration(e.durMs).takeIf { it.isNotEmpty() }?.let { sb.append(" · ").append(it) }
+            place(e).takeIf { it.isNotEmpty() }?.let { sb.append(" · ").append(it) }
             sb.append('\n')
         }
         return sb.toString().trimEnd()

@@ -130,13 +130,14 @@ class SpectrumActivity : Activity() {
     override fun onResume() {
         super.onResume(); alive = true; openedAt = System.currentTimeMillis()
         if (demo != null) return
-        MemoryBridge.spectrum = { r -> Spectrum.decode(r)?.let { f -> lastFrameAt = System.currentTimeMillis(); message = null; view.show(f); refresh() } }
+        MemoryBridge.spectrum = { r -> Spectrum.decode(r)?.let { f -> lastFrameAt = System.currentTimeMillis(); message = null; view.show(f); noteCall(f); refresh() } }
         ui.post(renew)
     }
 
     override fun onPause() {
         super.onPause(); alive = false; ui.removeCallbacks(renew)
         if (demo != null) return
+        CallLog.rxEnd()
         MemoryBridge.spectrum = null
         MemoryBridge.ask?.invoke(Spectrum.STOP) {}
         // La radio ne reste pas dans le spectre, inaccessible au fond du gilet
@@ -158,6 +159,16 @@ class SpectrumActivity : Activity() {
             ui.postDelayed(this, if (lastFrameAt == 0L) 600 else Spectrum.RENEW_MS)
         }
     }
+
+    /** Pendant le spectre, l'écran de la radio n'arrive plus : ses écoutes sont notées ici (0.92). */
+    private fun noteCall(f: Spectrum.Frame) {
+        if (!f.listening || f.peakHz != heardHz) CallLog.rxEnd()
+        heardHz = if (f.listening) f.peakHz else 0L
+        if (!f.listening) return
+        CallLog.rxStart()
+        CallLog.detail(CallLog.Kind.RX, f.peakHz, null, null, f.index(f.peakHz)?.let { f.levels[it] })
+    }
+    private var heardHz = 0L
 
     private fun key(id: String) { MemoryBridge.key?.invoke(id) }
 

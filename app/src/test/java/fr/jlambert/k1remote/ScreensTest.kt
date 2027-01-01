@@ -298,6 +298,33 @@ class ScreensTest {
     private fun exampleSpectrum() = Spectrum.Frame(1, 40, false, false, 0, 1, 445_650_000L, 12_500, 64, 446_050_000L, -108, 445_650_000L,
         List(64) { i -> -124 + (i * 7919 % 5) + (if (i in 31..33) 34 - 9 * kotlin.math.abs(i - 32) else if (i in 50..51) 16 else 0) })
 
+    /** Journal (0.92) : les deux onglets, avec une radio d'exemple qui répond à la commande 0x11. */
+    private fun captureLog(name: String, radio: Boolean, theme: ThemeId, night: Boolean) {
+        RuntimeEnvironment.setQualifiers("w360dp-h780dp-port-xhdpi"); prefs(theme, night, 2)
+        CallLog.resetForTest(); val t = System.currentTimeMillis() - 600_000
+        CallLog.rxStart(t); CallLog.caller("Bravo", "A2", t + 100); CallLog.detail(CallLog.Kind.RX, 446_006_250, 1, "Scorpio", -82); CallLog.rxEnd(t + 6_000)
+        CallLog.txStart(t + 20_000); CallLog.detail(CallLog.Kind.TX, 446_006_250, 1, "Scorpio", null); CallLog.txEnd(t + 24_000)
+        CallLog.rxStart(t + 60_000); CallLog.detail(CallLog.Kind.RX, 446_050_000, null, null, -97); CallLog.rxEnd(t + 72_000)
+        val lines = listOf(Triple(0, 29, "Scorpio"), Triple(1, 1, "Scorpio"), Triple(8, 255, ""), Triple(0, 6, "PMR 4"), Triple(4, 3, ""))
+        MemoryBridge.ask = { cmd, answer ->
+            val from = (cmd[5].toInt() and 0xFF) or ((cmd[6].toInt() and 0xFF) shl 8); val n = if (from == 0xFFFF) 0 else from + 1
+            if (n >= lines.size) answer(byteArrayOf(0x11, 0, 1, -1, -1)) else {
+                val (flags, meter, label) = lines[n]; val b = ByteArray(33); b[0] = 0x11; b[2] = 1; b[3] = n.toByte()
+                val hz = if (label == "PMR 4") 44_604_375 else 44_600_625; for (i in 0..3) b[5 + i] = (hz shr (8 * i)).toByte()
+                b[9] = (4 + n * 3).toByte(); val ch = when (label) { "Scorpio" -> 0; "PMR 4" -> 11; else -> 0xFFFF }; b[11] = ch.toByte(); b[12] = (ch shr 8).toByte()
+                b[13] = flags.toByte(); b[14] = meter.toByte(); b[15] = 195.toByte(); label.toByteArray().copyInto(b, 19); answer(b)
+            }
+            null
+        }
+        val c = Robolectric.buildActivity(android.app.Activity::class.java).setup()
+        CallLogDialog.show(c.get(), {}, {}, radio); shadowOf(Looper.getMainLooper()).idle()
+        val v = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
+        v.measure(View.MeasureSpec.makeMeasureSpec(660, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1560, View.MeasureSpec.AT_MOST)); v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+        val bmp = Bitmap.createBitmap(v.measuredWidth, v.measuredHeight, Bitmap.Config.ARGB_8888); v.draw(Canvas(bmp))
+        File(out, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }; shots += name to "V2 · journal"
+        org.robolectric.shadows.ShadowDialog.getLatestDialog().dismiss(); c.pause().stop().destroy(); MemoryBridge.ask = null; CallLog.resetForTest()
+    }
+
     private fun screensV2() {
         val ctx = RuntimeEnvironment.getApplication()
         val sizes = listOf("petit" to "w320dp-h569dp-port", "moyen" to "w360dp-h780dp-port", "grand" to "w412dp-h915dp-port", "couche_paysage" to "w800dp-h360dp-land", "tablette" to "w800dp-h1280dp-port")
@@ -307,6 +334,8 @@ class ScreensTest {
             captureV2("v2_menu_$n", "V2 · menu · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
             captureV2("v2_ligne_$n", "V2 · sous-menu ouvert · $n", q, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, RadioMenu.sectionOf(RadioMenu.settings(null).first { it.radio == "Power" }).id, RadioMenu.settings(null).first { it.radio == "Power" }.pos))
         }
+        captureLog("v2_journal_telephone", false, ThemeId.CIEL, false); captureLog("v2_journal_radio", true, ThemeId.CIEL, false)
+        captureLog("v2_journal_radio_otan", true, ThemeId.OTAN, false); captureLog("v2_journal_radio_nuit", true, ThemeId.CIEL, true)
         SpectrumActivity.demo = exampleSpectrum()
         for ((n, q) in sizes) { prefs(ThemeId.CIEL, false, 2); captureV2("v2_spectre_$n", "V2 · spectre · $n", q, SpectrumActivity::class.java) }
         for (t in listOf(ThemeId.CIEL to true, ThemeId.OTAN to false)) { prefs(t.first, t.second, 2); val n = if (t.second) "nuit" else "otan"

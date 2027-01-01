@@ -11,8 +11,8 @@ android {
         applicationId = "fr.jlambert.k1remote.essai"   // appli d'essai, installable à côté de K1 Remote (0.63)
         minSdk = 24
         targetSdk = 35
-        versionCode = 98
-        versionName = "0.91-essai"
+        versionCode = 99
+        versionName = "0.92-essai"
     }
 
     // Clé fixe si la compilation en fournit une (secret CLE_APK du dépôt) : les mises à jour s'installent alors

@@ -46,7 +46,7 @@ jobs:
       - name: Contrôle des fonctions (sans radio)
         if: always()
         run: |
-          ./gradlew --no-daemon testDebugUnitTest --tests fr.jlambert.k1remote.FunctionsTest --tests fr.jlambert.k1remote.RadioStatusTest --tests fr.jlambert.k1remote.RadioStateTest --tests fr.jlambert.k1remote.ShortcutStatesTest --tests fr.jlambert.k1remote.LightPlanTest --tests fr.jlambert.k1remote.TeamMatchTest --tests fr.jlambert.k1remote.RadioSettingsTest --tests fr.jlambert.k1remote.ScanControlTest --tests fr.jlambert.k1remote.PttControllerTest --tests fr.jlambert.k1remote.Robustesse085Test --tests fr.jlambert.k1remote.RadioMenuTest --tests fr.jlambert.k1remote.HotChannelsTest --tests fr.jlambert.k1remote.SpectrumTest
+          ./gradlew --no-daemon testDebugUnitTest --tests fr.jlambert.k1remote.FunctionsTest --tests fr.jlambert.k1remote.RadioStatusTest --tests fr.jlambert.k1remote.RadioStateTest --tests fr.jlambert.k1remote.ShortcutStatesTest --tests fr.jlambert.k1remote.LightPlanTest --tests fr.jlambert.k1remote.TeamMatchTest --tests fr.jlambert.k1remote.RadioSettingsTest --tests fr.jlambert.k1remote.ScanControlTest --tests fr.jlambert.k1remote.PttControllerTest --tests fr.jlambert.k1remote.Robustesse085Test --tests fr.jlambert.k1remote.RadioMenuTest --tests fr.jlambert.k1remote.HotChannelsTest --tests fr.jlambert.k1remote.SpectrumTest --tests fr.jlambert.k1remote.RadioLogTest
       - name: APK
         if: always()
         uses: actions/upload-artifact@v4
@@ -92,7 +92,7 @@ jobs:
           F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"; cp app/build/outputs/apk/debug/*.apk "$F"
           if [ -n "$APK_KEYSTORE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
           else S="Signature temporaire : désinstallez la version précédente avant d'installer. Exportez d'abord vos sauvegardes de canaux."; fi
-          printf 'Version d'"'"'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r39 ou plus.\n\n%s\n\nCode : %s\n' "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          printf 'Version d'"'"'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r40 ou plus.\n\n%s\n\nCode : %s\n' "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           if gh release view "appli-$V" >/dev/null 2>&1; then
             gh release upload "appli-$V" "$F" --clobber; gh release edit "appli-$V" --notes-file "$RUNNER_TEMP/notes.md"
           else
