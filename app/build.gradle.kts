@@ -15,7 +15,18 @@ android {
         versionName = "0.91-essai"
     }
 
+    // Clé fixe si la compilation en fournit une (secret CLE_APK du dépôt) : les mises à jour s'installent alors
+    // par-dessus la version précédente. Sans elle, clé de débogage de la machine, comme avant.
+    val keyFile = System.getenv("APK_KEYSTORE")?.let { file(it) }?.takeIf { it.exists() }
+    if (keyFile != null) signingConfigs {
+        create("fixe") {
+            storeFile = keyFile; storeType = "PKCS12"
+            storePassword = System.getenv("APK_PASSWORD"); keyAlias = "uvkxops"; keyPassword = System.getenv("APK_PASSWORD")
+        }
+    }
+
     buildTypes {
+        debug { if (keyFile != null) signingConfig = signingConfigs.getByName("fixe") }
         release {
             isMinifyEnabled = false
         }

@@ -24,6 +24,15 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      - name: Clé de signature (secret CLE_APK, facultatif)
+        env:
+          CLE: ${{ secrets.CLE_APK }}
+        run: |
+          [ -n "$CLE" ] || { echo "Pas de clé fixe : APK signé avec une clé temporaire"; exit 0; }
+          printf '%s' "${CLE#*:}" | base64 -d > "$RUNNER_TEMP/cle.p12"
+          echo "::add-mask::${CLE%%:*}"
+          echo "APK_KEYSTORE=$RUNNER_TEMP/cle.p12" >> "$GITHUB_ENV"
+          echo "APK_PASSWORD=${CLE%%:*}" >> "$GITHUB_ENV"
       - name: Compilation de l'APK
         run: ./gradlew --no-daemon assembleDebug
       - name: Tous les fichiers de test sont lancés
@@ -74,3 +83,18 @@ jobs:
           git add -A
           git commit -qm "Captures de ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "$DEST"
+      - name: Publier l'APK dans les Releases
+        if: success() && github.ref_name == 'k1remote-app-v8'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)
+          F="$RUNNER_TEMP/UV-Kx-OPS-$V.apk"; cp app/build/outputs/apk/debug/*.apk "$F"
+          if [ -n "$APK_KEYSTORE" ]; then S="Signature fixe : s'installe par-dessus une version signée de la même façon."
+          else S="Signature temporaire : désinstallez la version précédente avant d'installer. Exportez d'abord vos sauvegardes de canaux."; fi
+          printf 'Version d'"'"'essai, pour Android 7 et plus. Firmware conseillé : Fusion PTT r39 ou plus.\n\n%s\n\nCode : %s\n' "$S" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          if gh release view "appli-$V" >/dev/null 2>&1; then
+            gh release upload "appli-$V" "$F" --clobber; gh release edit "appli-$V" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "appli-$V" "$F" --prerelease --target "$GITHUB_SHA" --title "UV-Kx OPS $V" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
