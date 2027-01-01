@@ -170,6 +170,7 @@ function newChannel() { let i = 0; while (A.chans[i]) i++; if (i > 1023) return 
 
 // ------------------------------------------------------------------ PTT
 function pttStart() {
+  if (A.dialog) return;                                    // jamais d'émission derrière une fenêtre
   if (notHere('Émettre')) return;
   if (A.ptt || !A.link) return; if (!A.snap || A.pickLine !== null || performance.now() - A.seen > 2500) return say('État de la radio en cours de vérification, réessayez');
   if (A.real && !A.txOk) return dialog('Émettre avec la vraie radio ?', `La radio émettra sur ${mhz(A.snap.lines[A.snap.sel].hz)} MHz tant que vous tenez le bouton. Antenne ou charge fictive branchée, sur une fréquence où vous y êtes autorisé.\n\nValable jusqu’à la fin de cette connexion.`, 'Autoriser', () => { A.txOk = true; say('Émission permise : tenez le bouton PTT'); });
@@ -384,7 +385,7 @@ const PAGES = {
   spectrum() {
     const B = (id, n, a, c = '', l = '') => `<button class="btn ${c}" id="${id}" data-a="${a}" ${l ? `aria-label="${l}"` : ''} disabled>${n}</button>`;
     const row = (name, id, less, more) => `<div class="stp"><span class="nm">${name}</span>${B(`sp-${id}1`, '−', less, '', name + ' moins')}<span class="sv"><b id="sp-${id}"></b><small id="sp-${id}n"></small></span>${B(`sp-${id}2`, '+', more, '', name + ' plus')}</div>`;
-    return { head: headOf('Mesuré par la radio', 'Spectre'), view: `<div class="spec"><div class="box"><div class="spt"><button class="big" data-a="spask" aria-label="Centrer le spectre sur une fréquence"><b id="sp-f"></b><span id="sp-u" class="mu"></span>${icon('edit')}</button><span class="lv2"><b id="sp-d"></b><small id="sp-m" class="mu"></small></span></div>
+    return { head: headOf(A.real ? 'Mesuré par la radio' : 'Signaux simulés', 'Spectre'), view: `<div class="spec"><div class="box"><div class="spt"><button class="big" data-a="spask" aria-label="Centrer le spectre sur une fréquence"><b id="sp-f"></b><span id="sp-u" class="mu"></span>${icon('edit')}</button><span class="lv2"><b id="sp-d"></b><small id="sp-m" class="mu"></small></span></div>
 <canvas id="spec" aria-label="Spectre. Toucher pour choisir une fréquence"></canvas><div class="ax s mu"><span id="sp-l"></span><span id="sp-c"></span><span id="sp-r"></span></div><div class="stat"><span id="sp-s" class="s"></span><button class="lnk" id="sp-x" data-a="spclear" hidden>Lâcher le point</button></div>
 <div class="g4 nav">${B('sp-v1', '◀◀', 'spmove:-1', '', 'Plage plus basse')}${B('sp-n1', '◀', 'spnudge:-1', '', 'Point précédent')}${B('sp-n2', '▶', 'spnudge:1', '', 'Point suivant')}${B('sp-v2', '▶▶', 'spmove:1', '', 'Plage plus haute')}</div><button class="btn main" id="sp-go" data-a="spgo" hidden>Reprendre le balayage</button></div>
 <div class="box"><div class="g2" style="margin:0">${B('sp-a', 'Mettre sur A', 'tune:0')}${B('sp-b', 'Mettre sur B', 'tune:1')}</div>${row('Largeur', 'w', 'spset:points:-1', 'spset:points:1')}${row('Pas', 'p', 'spset:step:-1', 'spset:step:1')}${row('Seuil', 't', 'spthr:-1', 'spthr:1')}<div class="g3" style="margin-bottom:0">${B('sp-k', 'Centrer', 'spmid')}${B('sp-ta', 'Seuil auto', 'spauto')}${B('sp-j', 'Ignorer', 'spskip')}</div></div></div>` };
@@ -405,10 +406,21 @@ function render() {
   paint('head', x.head);
   if (typing && typing.dataset.i && painted.view !== x.view) { const at = typing.selectionStart, id = typing.id; paint('view', x.view); const e = $(id); if (e) { e.focus(); try { e.setSelectionRange(at, at); } catch (_) {} } }
   else if (!typing || typing.type === 'range' && !held) { const list = document.querySelector('.opts .sc'), y = list && list.scrollTop, before = painted.view; paint('view', x.view); if (before !== painted.view) { const l = document.querySelector('.opts .sc'), on = l && l.querySelector('.on'); if (l) l.scrollTop = y != null ? y : on ? on.offsetTop - l.offsetTop - 96 : 0; fonts(); } }
-  paint('foot', x.foot || ''); paint('bar', A.notice ? `<span>${esc(A.notice)}</span>${A.undo ? '<button data-a="undo">Annuler</button>' : ''}` : ''); paint('over', A.dialog || '');
+  paint('foot', x.foot || ''); paint('bar', A.notice ? `<span>${esc(A.notice)}</span>${A.undo ? '<button data-a="undo">Annuler</button>' : ''}` : ''); paint('over', A.dialog || ''); modal();
   if (p === 'spectrum') { specPaint(); drawSpectrum(); } if (window.drawSet) drawSet();
 }
 function fonts() { document.querySelectorAll('canvas[data-font]').forEach(c => { const g = c.getContext('2d'); g.fillStyle = getComputedStyle(c).color; Lcd.small(g, 1, 0, 'ABCDabcd', +c.dataset.font); Lcd.big(g, 0, 10, '446,00625', +c.dataset.font); }); }
+/** Fenêtre ouverte : tout le reste est hors d'atteinte, souris et clavier, et le curseur est dedans. Fermée : il revient où il était. */
+let opener = null, modalHtml = '';
+function modal() {
+  const open = !!A.dialog; if (open && A.ptt) pttStop();
+  const now = document.activeElement, mark = e => e && e !== document.body && !e.closest('#over') ? e.id ? '#' + e.id : e.dataset.a ? `[data-a="${CSS.escape(e.dataset.a)}"]` : e.dataset.b ? `[data-b="${CSS.escape(e.dataset.b)}"]` : null : null;
+  if (open && !modalHtml) opener = mark(now);
+  for (const id of ['head', 'view', 'foot', 'bar', 'bench']) $(id).inert = open;
+  if (open && modalHtml !== A.dialog) { const d = $('over').querySelector('.dlg'); if (d) { d.tabIndex = -1; (d.querySelector('input') || d.querySelector('button:not(.bad)') || d).focus(); } }
+  if (!open && modalHtml && opener) { const e = document.querySelector(opener); if (e) e.focus({ preventScroll: true }); opener = null; }
+  modalHtml = open ? A.dialog : '';
+}
 function dialog(t, text, ok, then, bad, input, more = '') { A.input = ''; A.then = then; A.dialog = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2><p>${esc(text)}</p>${input !== undefined ? `<input class="q" id="ask" data-i="input" placeholder="${esc(input)}" autocomplete="off">` : ''}${more}<div class="g2"><button class="btn" data-a="no">Annuler</button><button class="btn ${bad ? 'bad' : 'main'}" data-a="yes">${esc(ok)}</button></div></div>`; held = false; render(); const e = $('ask'); if (e) e.focus(); }
 function sheet(t, rows) { A.dialog = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${rows}<button class="btn" data-a="no">Fermer</button></div>`; render(); }
 
@@ -463,7 +475,7 @@ $('app').addEventListener('click', e => { const b = e.target.closest('[data-a]')
 $('app').addEventListener('input', e => { const t = e.target; if (t.dataset.i) { A[t.dataset.i] = t.value; if (t.dataset.i !== 'input') render(); } if (t.dataset.r) $('rv' + t.dataset.r).textContent = t.value; });
 $('app').addEventListener('change', e => { const t = e.target; if (t.dataset.r) { t.blur(); choose(byPos(+t.dataset.r), +t.value); } if (t.dataset.f) { t.blur(); editField(+A.page.split(':')[1], t.dataset.f, t.value); } });
 $('app').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'ask') ACT.yes(); if (e.key === 'Escape' && A.dialog) ACT.no(); if (e.key === ' ' && e.target.id === 'ptt' && !e.repeat) { e.preventDefault(); pttStart(); } });
-$('app').addEventListener('keyup', e => { if (e.key === ' ' && A.ptt) { e.preventDefault(); pttStop(); } });
+addEventListener('keyup', e => { if (e.key === ' ' && A.ptt) { e.preventDefault(); pttStop(); } });
 // Un appui en cours n'est jamais perdu : l'écran n'est pas redessiné tant que le doigt est posé.
 addEventListener('pointerdown', e => { if (e.target.closest('#ptt')) { e.preventDefault(); pttStart(); return; } if (e.target.closest('#spec')) { const r = e.target.getBoundingClientRect(); specTouch((e.clientX - r.left) / r.width); return; } const key = e.target.closest('.key'); if (key) keyStart(key); held = !!e.target.closest('#app'); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { keyEnd(n === 'pointerup' && e.target.closest && e.target.closest('.key') === (keyDown && keyDown.b)); pttStop(); setTimeout(() => { if (held) { held = false; render(); } }, 60); });

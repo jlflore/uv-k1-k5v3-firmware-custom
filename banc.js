@@ -5,9 +5,12 @@ const Lcd = {
   small(g, x, y, s, v) { for (const c of s) { const k = c.charCodeAt(0) - 33; if (k >= 0 && k < 94) for (let i = 0; i < 6; i++) this.col(g, x + i, y, this.hx(FONTS.small[this.text(v)], k * 6 + i)); x += 7; } },
   big(g, x, y, s, v) { const f = FONTS.big[this.digits(v)]; for (const c of s) { if (c === ',') { g.fillRect(x + 1, y + 12, 3, 3); x += 5; continue; } const k = +c * 26; for (let i = 0; i < 13; i++) { this.col(g, x + i, y, this.hx(f, k + i)); this.col(g, x + i, y + 8, this.hx(f, k + 13 + i)); } x += 13; } }
 };
-const Sim = new RadioSim(mem.get('radio', null)); let saveT;
-Sim.onChange = () => { clearTimeout(saveT); saveT = setTimeout(() => mem.set('radio', Sim.save()), 400); drawSet(); };
-function useSim(m) { A.dialog = null; if (m !== Sim.model) { Sim.factory(m); Sim.onChange(); } Sim.plug(true); connect(Sim, false); }
+// Une sauvegarde par modèle : passer du K10 au K1 et revenir rend les canaux et réglages simulés d'avant.
+const last = mem.get('radio', null); if (last && mem.get('radio' + last.model, null) === null) mem.set('radio' + last.model, last);
+const Sim = new RadioSim(last); let saveT;
+const keep = () => { clearTimeout(saveT); saveT = 0;      /* sans repousser l'échéance : la page interroge la radio toutes les 350 ms */ const s = Sim.save(); mem.set('radio', s); mem.set('radio' + Sim.model, s); };
+Sim.onChange = () => { saveT = saveT || setTimeout(keep, 400); drawSet(); };
+function useSim(m) { A.dialog = null; if (m !== Sim.model) { keep(); const s = mem.get('radio' + m, null); Sim.factory(m); if (s) Sim.restore(s); Sim.onChange(); } Sim.plug(true); connect(Sim, false); }
 const lines = []; let paused = false;
 function trace(d, b) { const op = d === '<' ? b[0] : b[2] === 8 ? b[4] : null, name = op !== null ? Proto.OPS[op] || 'Commande' : b[2] === 6 ? b[3] ? 'PTT tenu' : 'PTT relâché' : b[2] === 3 || b[2] === 4 ? 'Touche' : null; if (!name || paused) return; lines.push([d, name, hex(b.length > 40 ? b.slice(0, 40) : b) + (b.length > 40 ? ' …' : '')]); if (lines.length > 80) lines.shift(); if (!trace.t) trace.t = setTimeout(showTrace, 150); }
 function showTrace() { trace.t = 0; const t = $('trace'); if (!t) return; t.innerHTML = lines.map(([d, n, h]) => `<div class="${d === '<' ? 'rx' : ''}"><span>${d === '>' ? '→' : '←'}</span><span>${n}</span><span>${h}</span></div>`).join(''); t.scrollTop = t.scrollHeight; }
