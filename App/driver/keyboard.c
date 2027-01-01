@@ -182,6 +182,11 @@ static inline bool KEYBOARD_InjectKey(uint8_t keyCode, bool keyLong)
     return false;
 }
 
+bool KEYBOARD_InjectSpectrumKey(uint8_t key) { return KEYBOARD_InjectKey(key, false); }
+
+// Sortie d'une appli externe : la touche du téléphone qui n'y a pas servi ne passe pas à l'écran suivant (r41)
+void KEYBOARD_DropSerialKey(void) { gKeyFromSerial = KEY_INVALID; }
+
 static int32_t KEYBOARD_ReadI32Le(const uint8_t *bytes)
 {
     const uint32_t value = (uint32_t)bytes[0] |

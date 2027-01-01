@@ -767,6 +767,13 @@ static void ACTION_1750(void)
     if(gEeprom.KEY_LOCK && (gSetting_set_lck & SET_LCK_PTT))
         return;
 
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+    /* r41 : l'émission dure jusqu'à la touche suivante. Une touche du téléphone ne la déclenche jamais : si la
+     * liaison tombait, rien ne l'arrêterait. Émettre à distance passe par le PTT et ses sécurités. */
+    if (KEYBOARD_SerialQuiet())
+        return;
+#endif
+
     gTx1750Active = true;
     gInputBoxIndex = 0;
     gFlagPrepareTX = true;
