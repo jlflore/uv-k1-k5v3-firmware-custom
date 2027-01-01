@@ -34,7 +34,8 @@ r,t=bt(e,4); ok('présence, sans câble',len(r)>7 and r[1]==0 and r[2]==75 and b
 r,_=bt(e,9); ok('état : 56 octets',len(r)==56 and r[0]==9,len(r))
 r,_=bt(e,0x0A,1,40); b0=r[-1] if r else None; r,_=bt(e,1,40,1-(b0 or 0),0); ok('réglage du bip',r[:2]==b'\1\0',r.hex()); r,_=bt(e,0x0A,1,40); ok('bip relu',bool(r),r.hex())
 r,_=bt(e,0x10,0,0xFE,0xFF); ok('fréquence libre',r[:2]==b'\x10\0',r.hex()); f=44600625; r,_=bt(e,2,f&255,f>>8&255,f>>16&255,f>>24,0); ok('fréquence réglée',r[:2]==b'\2\0',r.hex()); r,_=bt(e,9); ok('fréquence relue',struct.unpack('<I',r[9:13])[0]==f,r[:20].hex())
-for n,c in (('réglage protégé',(0x0D,1)),('écriture de canal',(0x0F,0x81,0,0,0)),('spectre',(0x0B,1))): r,_=bt(e,*c); ok('refusé : '+n,not out,out.hex())
+for n,c in (('réglage protégé',(0x0D,1)),('dépôt de canal',(0x0F,0,1,2,3,4,5,6,7)),('écriture de canal',(0x0F,0x80,0,0,0,0,0)),('spectre',(0x0B,1))): r,_=bt(e,*c); ok('refusé : '+n,not out,out.hex())
+r,_=bt(e,0x0F,0x81,0,0,0); ok('canal lu',len(r)>3 and r[0]==0x0F,r.hex())
 del out[:]
 for _ in range(6): air(e,bytes([0xAA,0x55,6,1,0xA4])); e.run(200)
 ok('PTT par Bluetooth natif : aucune émission',not e.pa()); air(e,bytes([0xAA,0x55,3,10])); e.run(400); ok('touche ignorée',not out)

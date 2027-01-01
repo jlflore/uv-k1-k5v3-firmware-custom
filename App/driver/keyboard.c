@@ -78,13 +78,14 @@ bool gReplyToBt;
 #ifdef ENABLE_BT
 static bool gCmdBt;
 // Bluetooth natif : aucune association, donc seulement lire, régler, choisir la ligne, le canal ou la fréquence
-#define BT_OPS (1u<<0x01 | 1u<<0x02 | 1u<<0x04 | 1u<<0x05 | 1u<<0x07 | 1u<<0x09 | 1u<<0x0A | 1u<<0x0C | 1u<<0x10 | 1u<<0x11)
+#define BT_OPS (1u<<0x01 | 1u<<0x02 | 1u<<0x04 | 1u<<0x05 | 1u<<0x07 | 1u<<0x09 | 1u<<0x0A | 1u<<0x0C | 1u<<0x0F | 1u<<0x10 | 1u<<0x11)
 void KEYBOARD_BtCommand(const uint8_t *f, uint8_t n)
 {
     if (n < 6u || gCmdLen) return;
     const uint8_t l = f[3];
     uint8_t chk = 0;
     if (f[0] != 0xAA || f[1] != 0x55 || f[2] != 8 || l > 9u || n != l + 5u || f[4] > 0x11 || !(BT_OPS >> f[4] & 1u)) return;
+    if (f[4] == 0x0F && f[5] != 0x81u) return;              // d'un canal, la lecture seulement
     for (uint8_t i = 2; i < n; i++) chk ^= f[i];
     if (chk) return;
     memcpy(gCmdBuf, f + 4, l);
