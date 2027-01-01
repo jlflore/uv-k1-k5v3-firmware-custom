@@ -26,6 +26,7 @@ class SerialCable extends RealPort {
   static async open(all) {
     const known = all ? [] : (await navigator.serial.getPorts()).filter(p => p.getInfo().usbVendorId === 0x36B7 && p.connected !== false);      // déjà autorisée et branchée : pas de question
     const port = known.length === 1 ? known[0] : await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x36B7 }] }), p = new SerialCable('Câble USB'), i = port.getInfo(), id = x => (x || 0).toString(16).toUpperCase().padStart(4, '0');
+    if (!i.usbVendorId) throw Object.assign(new Error('port interne de l’ordinateur'), { name: 'PasUneRadio', step: 'open', port: 'sans numéro USB' });      // sur Mac : Bluetooth-Incoming-Port, debug-console… s'ouvrent mais ne répondent jamais
     for (let k = 0; ; k++) {                      // un port tout juste branché ou refermé refuse parfois la première ouverture
       try { await port.open({ baudRate: 38400, bufferSize: 4096 }); break; }
       catch (e) { if (k < 3 && e.name !== 'SecurityError') { await new Promise(r => setTimeout(r, 500)); continue; } e.port = id(i.usbVendorId) + ':' + id(i.usbProductId); e.step = 'open'; throw e; }
