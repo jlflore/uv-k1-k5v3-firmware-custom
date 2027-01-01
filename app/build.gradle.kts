@@ -1,3 +1,6 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -58,8 +61,8 @@ if (commune.length == 64 && System.getenv("CI") == null) tasks.matching { it.nam
         val dir = System.getenv("ANDROID_USER_HOME")?.let { File(it) } ?: File(System.getProperty("user.home"), ".android")
         val ks = File(dir, "debug.keystore")
         val here = runCatching {
-            val k = java.security.KeyStore.getInstance(ks, "android".toCharArray())
-            java.security.MessageDigest.getInstance("SHA-256").digest(k.getCertificate(k.aliases().nextElement()).encoded).joinToString("") { b -> "%02X".format(b) }
+            val k = KeyStore.getInstance(ks, "android".toCharArray())
+            MessageDigest.getInstance("SHA-256").digest(k.getCertificate(k.aliases().nextElement()).encoded).joinToString("") { b -> "%02X".format(b) }
         }.getOrNull()
         if (here != commune) throw GradleException("Clé de signature différente de la clé commune. Remettez-la : sh outils/cle-commune.sh restaurer (voir SIGNATURE.md)")
     }
