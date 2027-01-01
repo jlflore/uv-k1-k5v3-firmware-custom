@@ -60,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.9"
+#define FW_VERSION      "2.0"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -596,6 +596,13 @@ static void notify_state(void)
 
 static void advertise(void);
 
+static esp_timer_handle_t s_sec_timer;
+static bool s_slow_asked;
+static void security_late(void *arg)
+{
+    if (s_conn != BLE_HS_CONN_HANDLE_NONE && !s_secure) ble_gap_security_initiate(s_conn);
+}
+
 static int gap_event(struct ble_gap_event *ev, void *arg)
 {
     switch (ev->type) {
@@ -607,19 +614,19 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
             s_secure = false;
             s_connected_at = esp_timer_get_time();
             s_bonds_at_connect = bond_count();
-            ESP_LOGI(TAG, "téléphone connecté, demande de chiffrement");
-            ble_gap_security_initiate(s_conn);
-            /* connexion rapide : 7,5 à 15 ms */
-            struct ble_gap_upd_params p = {
-                .itvl_min = 6, .itvl_max = 12, .latency = 0, .supervision_timeout = 400,
-            };
-            ble_gap_update_params(s_conn, &p);
+            ESP_LOGI(TAG, "appareil connecté");
+            /* 2.0 : un ordinateur lance lui-même le chiffrement en lisant l'état protégé, et supporte mal qu'on le lui
+             * réclame pendant qu'il découvre les services. On ne le demande donc que s'il ne l'a pas fait après 1,5 s.
+             * Rien ne change pour la sécurité : tant que s_secure est faux, aucune trame ne passe. */
+            esp_timer_stop(s_sec_timer);
+            esp_timer_start_once(s_sec_timer, 1500 * 1000);
         } else {
             advertise();
         }
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         ESP_LOGI(TAG, "téléphone déconnecté");
+        esp_timer_stop(s_sec_timer);
         s_conn = BLE_HS_CONN_HANDLE_NONE;
         s_phone = false;
         s_notify = false;
@@ -660,13 +667,26 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         s_secure = true;
         s_pair_until = 0;
         s_passkey = 0;
+        esp_timer_stop(s_sec_timer);
         ESP_LOGI(TAG, "liaison chiffrée");
+        /* Connexion rapide, demandée une fois l'association finie (2.0) : 7,5 à 15 ms. Si l'appareil la refuse
+         * (ordinateurs Apple), une seconde demande suit, conforme à leurs règles : voir BLE_GAP_EVENT_CONN_UPDATE. */
+        s_slow_asked = false;
+        struct ble_gap_upd_params fast = { .itvl_min = 6, .itvl_max = 12, .latency = 0, .supervision_timeout = 400 };
+        ble_gap_update_params(s_conn, &fast);
         /* 1.7 : débit doublé et paquets longs si le téléphone les connaît ; sinon rien ne change */
         ble_gap_set_data_len(s_conn, 251, 2120);
         ble_gap_set_prefered_le_phy(s_conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
         notify_state();
         break;
     }
+    case BLE_GAP_EVENT_CONN_UPDATE:
+        if (ev->conn_update.status != 0 && s_secure && !s_slow_asked) {
+            s_slow_asked = true;
+            struct ble_gap_upd_params p = { .itvl_min = 12, .itvl_max = 24, .latency = 0, .supervision_timeout = 400 };   // 15 à 30 ms
+            ble_gap_update_params(ev->conn_update.conn_handle, &p);
+        }
+        break;
     case BLE_GAP_EVENT_PASSKEY_ACTION:
         /* Association avec code : le boîtier affiche 6 chiffres, à taper sur le téléphone.
          * Un téléphone qui ne voit pas l'écran du boîtier ne peut donc pas s'associer, et
@@ -947,9 +967,9 @@ static void sleep_task(void *arg)
     while (1) {
         vTaskDelay(pdMS_TO_TICKS(5000));
         /* Un téléphone inconnu qui se connecte sans finir l'association garderait la seule
-         * place de connexion : au bout de 15 s sans liaison chiffrée, il est déconnecté. */
+         * place de connexion : au bout de 15 s sans liaison chiffrée (45 s pendant une association), il est déconnecté. */
         if (s_conn != BLE_HS_CONN_HANDLE_NONE && !s_secure &&
-            esp_timer_get_time() - s_connected_at > (s_passkey ? 90LL : 15LL) * 1000000) {   // 90 s pour taper le code
+            esp_timer_get_time() - s_connected_at > (s_passkey ? 90LL : pairing_open() ? 45LL : 15LL) * 1000000) {   // 90 s pour taper le code, 45 s pour accepter l'association
             ESP_LOGW(TAG, "connexion non sécurisée trop longue : coupée");
             ble_gap_terminate(s_conn, BLE_ERR_AUTH_FAIL);
         }
@@ -1019,6 +1039,8 @@ void app_main(void)
     ESP_ERROR_CHECK(nimble_port_init());
     ble_hs_cfg.sync_cb = on_sync;
     ble_hs_cfg.store_status_cb = store_status;
+    const esp_timer_create_args_t late = { .callback = security_late, .name = "chiffrement" };
+    ESP_ERROR_CHECK(esp_timer_create(&late, &s_sec_timer));
     ble_hs_cfg.sm_io_cap = BLE_HS_IO_NO_INPUT_OUTPUT;   // pas d'écran sur la carte : confirmation sur le téléphone
     ble_hs_cfg.sm_bonding = 1;
     ble_hs_cfg.sm_mitm = 0;
