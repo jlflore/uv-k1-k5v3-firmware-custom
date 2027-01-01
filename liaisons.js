@@ -69,24 +69,42 @@ class RelayBox extends RealPort {
   static async open() {
     const id = n => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`, p = new RelayBox('Boîtier Bluetooth');
     const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [id(1)] }, { name: 'K1 Relais' }], optionalServices: [id(1)] });
-    p.dev = dev; let tx, st, info;
+    p.dev = dev; let tx, st, info, step;
     // Le boîtier demande le chiffrement dès la connexion et raccroche s'il ne connaît pas l'appareil. Pendant une association,
     // la première tentative échoue souvent le temps d'accepter la demande de l'ordinateur : on insiste un peu.
     for (let k = 0; ; k++) {
       try {
-        const g = await dev.gatt.connect(), s = await g.getPrimaryService(id(1));
+        step = 'connexion'; const g = await dev.gatt.connect(); step = 'recherche du service'; const s = await g.getPrimaryService(id(1));
         tx = await s.getCharacteristic(id(3)); st = await s.getCharacteristic(id(4)); p.rx = await s.getCharacteristic(id(2));
-        info = new Uint8Array((await st.readValue()).buffer); break;                   // lecture protégée : lance l'association si besoin
-      } catch (e) { if (k < 3) { await new Promise(r => setTimeout(r, 1500)); continue; } try { dev.gatt.disconnect(); } catch (_) {} throw Object.assign(new Error(e.message), { name: e.name, step: 'bt' }); }
+        step = 'lecture protégée (association)'; info = new Uint8Array((await st.readValue()).buffer);                   // lance l'association si besoin
+        step = 'abonnement à l’état'; await st.startNotifications(); step = 'abonnement aux réponses'; await tx.startNotifications(); break;
+      } catch (e) { if (k < 3) { await new Promise(r => setTimeout(r, 1500)); continue; } try { dev.gatt.disconnect(); } catch (_) {} throw Object.assign(new Error('étape « ' + step + ' » : ' + e.message), { name: e.name, step: 'bt' }); }
     }
     dev.addEventListener('gattserverdisconnected', () => p.lost('Boîtier Bluetooth perdu'));
     p.version = String.fromCharCode(...info.slice(1)); p.radio = !!(info[0] & 1);
     st.addEventListener('characteristicvaluechanged', e => { const on = !!(e.target.value.getUint8(0) & 1); if (on !== p.radio) { p.radio = on; p.onRadio && p.onRadio(on); } });
-    await st.startNotifications();
-    tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value)); await tx.startNotifications();
+    tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value));
     p.label = 'Boîtier ' + p.version; p.started(); return p;
   }
   write(b) { return this.rx.writeValueWithResponse(b); }
   async end() { if (this.dev.gatt.connected) { try { await this.rx.writeValueWithResponse(Proto.ptt(false)); } catch (e) {} this.dev.gatt.disconnect(); } }
 }
 const Cable = SerialCable.ok ? SerialCable : UsbCable;
+
+/** Bluetooth de l'UV-K10 Pro lui-même (firmware 0.95.044, menu BlueTh). Ni code ni association : la radio n'y accepte que les
+ *  réglages simples. Son module se fige si l'on parle en même temps que lui : une demande à la fois, jamais de trame d'entretien. */
+class NativeRadio extends RealPort {
+  static get ok() { return 'bluetooth' in navigator; }
+  static async open(all) {
+    const dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [0xFF12] } : { filters: [{ services: [0xFF12] }, { namePrefix: 'UV-K' }, { namePrefix: 'UV_K' }, { namePrefix: 'K10' }, { namePrefix: 'Quansheng' }], optionalServices: [0xFF12] }), p = new NativeRadio('Bluetooth de la radio');
+    p.lite = true; p.dev = dev;
+    for (let k = 0; ; k++) {
+      try { const s = await (await dev.gatt.connect()).getPrimaryService(0xFF12); p.rx = await s.getCharacteristic(0xFFF2); const tx = await s.getCharacteristic(0xFFF3); tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value)); await tx.startNotifications(); break; }
+      catch (e) { if (k < 2) { await new Promise(r => setTimeout(r, 1200)); continue; } try { dev.gatt.disconnect(); } catch (_) {} throw Object.assign(new Error(e.message), { name: e.name, step: 'nat' }); }
+    }
+    dev.addEventListener('gattserverdisconnected', () => p.lost('Bluetooth de la radio perdu')); return p;
+  }
+  send(b) { if (b[0] === 0xAA && b[2] === 8) super.send(b); }                // ni PTT, ni touches, ni entretien
+  write(b) { return this.rx.writeValueWithResponse(b); }
+  async end() { if (this.dev.gatt.connected) this.dev.gatt.disconnect(); }
+}

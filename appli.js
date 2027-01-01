@@ -8,7 +8,10 @@ const A = { link: null, port: null, real: false, gen: 0, model: 0, modelName: MO
 const painted = {}; let held = false;
 function paint(id, html) { if (painted[id] === html || (held && id !== 'foot')) return; painted[id] = html; $(id).innerHTML = html; }
 const numOf = s => s.num[A.model], title = s => numOf(s) + ' · ' + s.name;
-const ask = (d, t) => A.link ? A.link.request(d, t) : Promise.resolve(null);
+/** Liaison par le Bluetooth de la radio : réglages simples seulement. */
+const lite = () => !!(A.real && A.port && A.port.lite);
+const ask = (d, t) => A.link ? A.link.request(d, lite() ? Math.max(t || 0, 1800) : t) : Promise.resolve(null);
+const notHere = what => { if (!lite()) return false; say(`${what} : par le câble ou le boîtier. Le Bluetooth de la radio ne fait que les réglages simples.`); return true; };
 const bank = () => A.snap ? A.snap.bank : 0;
 
 // ------------------------------------------------------------------ liaison
@@ -36,7 +39,7 @@ async function connect(port, real) {
       const s = decodeStatus(await ask(Proto.STATUS, 900)); if (gen !== A.gen) return;
       if (s) { misses = 0; onStatus(s); } else if (++misses === 3) { A.snap = null; A.waiting = 'La radio ne répond plus'; render(); }
     }
-    await wait(A.ptt ? 300 : 350);
+    await wait(lite() ? 900 : A.ptt ? 300 : 350);
   }
 }
 function onStatus(s) {
@@ -91,6 +94,7 @@ function guard(s, v, t, after) {
   }, s.p === 85);
 }
 async function protectedWrite(p, v, t) {
+  if (lite()) return 'réglage protégé : par le câble ou le boîtier seulement';
   const r = await ask(Proto.askProtected(p, v, t)); const no = refusal(r); if (no) return no;
   if (r.length !== 9 || [...r.slice(2, 8)].join() !== Proto.askProtected(p, v, t).slice(1).join()) return 'réponse inattendue';
   return refusal(await ask(Proto.confirm(p, v, t, r[8])));
@@ -139,6 +143,7 @@ async function putChannel(i, rec) {
   A.chans[i] = got; A.names[i + 1] = Rec.name(got); return null;
 }
 async function saveChannel(i, rec, text) {
+  if (notHere('Modifier un canal')) return;
   if (A.pending) return say('Un envoi est déjà en cours'); const old = A.chans[i]; A.pending = true; render(); const why = await putChannel(i, rec); A.pending = false;
   say(why ? `Canal ${i + 1} non enregistré : ${why}` : text || `Canal ${i + 1} enregistré`, why || !old ? null : async () => { const w = await putChannel(i, old); say(w ? 'Non annulé : ' + w : `Canal ${i + 1} remis`); });
 }
@@ -165,6 +170,7 @@ function newChannel() { let i = 0; while (A.chans[i]) i++; if (i > 1023) return 
 
 // ------------------------------------------------------------------ PTT
 function pttStart() {
+  if (notHere('Émettre')) return;
   if (A.ptt || !A.link) return; if (!A.snap || A.pickLine !== null || performance.now() - A.seen > 2500) return say('État de la radio en cours de vérification, réessayez');
   if (A.real && !A.txOk) return dialog('Émettre avec la vraie radio ?', `La radio émettra sur ${mhz(A.snap.lines[A.snap.sel].hz)} MHz tant que vous tenez le bouton. Antenne ou charge fictive branchée, sur une fréquence où vous y êtes autorisé.\n\nValable jusqu’à la fin de cette connexion.`, 'Autoriser', () => { A.txOk = true; say('Émission permise : tenez le bouton PTT'); });
   const s = A.ptt = { since: performance.now(), air: false }; A.link.send(Proto.ptt(false)); A.link.send(Proto.ptt(true));
@@ -184,6 +190,7 @@ async function closeSpectrum() {
   return false;
 }
 async function openSpectrum() {
+  if (notHere('Spectre')) return;
   go('spectrum'); Object.assign(A, { frame: null, chosen: null, fall: [], hold: [], axis: null, specWhy: '', want: null, turning: false, typing: false }); const gen = A.gen, me = A.spec = {}, mine = () => me === A.spec && gen === A.gen && A.link;
   if (A.leaving) await A.leaving; if (!mine()) return;
   let s = decodeStatus(await ask(Proto.STATUS, 800));
@@ -420,28 +427,31 @@ if (TABS) TABS.onmessage = async e => { if (e.data !== 'prend' || !A.real || A.p
 function boxHelp(e) {
   sheet('Le boîtier refuse la connexion', `<p>Il n’accepte un nouvel appareil que si vous l’autorisez, et un seul à la fois.\n\n1. Déconnectez l’appli Android du boîtier, ou coupez le Bluetooth du téléphone.\n2. Maintenez le bouton BOOT du boîtier 3 secondes, jusqu’au clignotement violet.\n3. Réessayez dans les 2 minutes et acceptez la demande d’association.\n\nÀ faire une seule fois par appareil. S’il était déjà associé, oubliez « K1 Relais » dans les réglages Bluetooth, puis recommencez.</p><p class="s mu">Détail : ${esc(e.name + ' · ' + e.message)}</p><button class="btn main" data-a="plug:bt">Réessayer</button>`);
 }
+function natHelp(e) {
+  sheet('Radio non connectée en Bluetooth', `<p>1. Il faut un UV-K10 Pro avec le firmware 0.95.044 ou plus.\n2. Sur la radio : MENU, puis BlueTh sur ON.\n3. Fermez l’appli KISS BT et déconnectez tout autre téléphone.\n4. Si la radio n’est pas dans la liste, affichez tous les appareils.</p><p class="s mu">Détail : ${esc(e.name + ' · ' + e.message)}</p><button class="btn main" data-a="plug:nat">Réessayer</button><button class="btn" data-a="plug:natall">Voir tous les appareils</button>`);
+}
 async function plug(what) {
   if (TABS) TABS.postMessage('prend');
-  A.dialog = null; if (what === 'bt') A.notice = 'Connexion au boîtier… Acceptez l’association si l’ordinateur la demande.'; render(); const K = what === 'bt' ? RelayBox : what === 'direct' ? UsbCable : Cable;
+  A.dialog = null; if (what === 'bt') A.notice = 'Connexion au boîtier… Acceptez l’association si l’ordinateur la demande.'; render(); const K = what === 'bt' ? RelayBox : what === 'nat' || what === 'natall' ? NativeRadio : what === 'direct' ? UsbCable : Cable;
   if (A.real) { const old = A.port; A.gen++; A.link = null; A.real = false; old.close(); await wait(400); }
   if (!K.ok) return say(noBrowser(what));
-  try { const p = await K.open(what === 'all'); connect(p, true); say(p.label + ' connecté'); }
-  catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (what === 'bt' && e.name !== 'SecurityError' && e.name !== 'NotAllowedError') return boxHelp(e); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
+  try { const p = await K.open(what === 'all' || what === 'natall'); connect(p, true); say(p.label + ' connecté'); }
+  catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError' && what !== 'nat') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (what.startsWith('nat') && e.name !== 'SecurityError' && e.name !== 'NotAllowedError' || what === 'nat' && e.name === 'NotFoundError') return natHelp(e); if (what === 'bt' && e.name !== 'SecurityError' && e.name !== 'NotAllowedError') return boxHelp(e); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
 }
 const ACT = {
-  go: (...p) => { A.dialog = null; const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') ? 'channels' : 'home'), pick: i => pick(+i), freq: i => askFreq(+i),
+  go: (...p) => { A.dialog = null; if (p[0] === 'screen' && notHere('Écran et touches')) return; const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') ? 'channels' : 'home'), pick: i => pick(+i), freq: i => askFreq(+i),
   async cell(i, r) { const s = byRadio(r); await pick(+i); if (A.snap && A.snap.sel === +i) go('sec:' + s.sec, s.p); }, open: p => { A.open = A.open === +p ? 0 : +p; render(); }, set: (p, v) => choose(byPos(+p), +v), bynum: n => { A.byNum = n === '1'; mem.set('byNum', A.byNum); render(); }, tiles: () => { A.tiles = !A.tiles; A.byNum = false; mem.set('tiles', A.tiles); render(); }, reload: () => { A.problem = null; A.values = {}; load(); },
   chnum(p) { const s = byPos(+p), k = kindOf(s, A.model); dialog(title(s), 'Numéro du canal, de 1 à 1 024.' + (k.n != null ? ' Vide : aucun.' : ''), 'Enregistrer', () => { const t = (A.input || '').trim(); if (!t && k.n != null) return choose(s, k.n); const n = +t; n >= 1 && n <= 1024 && Number.isInteger(n) ? choose(s, n - 1) : say('Numéro de canal de 1 à 1 024'); }, false, A.values[s.p] < 1024 ? String(A.values[s.p] + 1) : ''); },
   saveconf: saveConfig, recall: i => recall(configs()[i]), delconf: i => { const c = configs(), [x] = c.splice(+i, 1); mem.set('configs', c); say(`« ${x.name} » supprimée`, () => { mem.set('configs', [...configs(), x]); say('Configuration remise'); }); },
   filter: f => { A.filter = f; render(); }, place: (i, l) => place(+i, +l), newchan: newChannel, erase: i => eraseChannel(+i), rxonly: i => editField(+i, 'rxOnly'), rechans: () => readChannels(true),
   async call() { let v = A.values[44]; if (v === undefined) { const r = decodeSettings(await ask([0x0A, 1, 44]), [44]); v = r && r[44]; } if (v == null || v > 1023) return say('Canal d’appel inconnu : réglez-le dans Menu, Appels et codes'); place(v, A.snap ? A.snap.sel : 0); },
-  scan() { if (A.link) A.link.send(Proto.key(Proto.KEYS.STAR, true)); }, async stealth() { const on = A.snap && A.snap.stealth, why = refusal(await ask([7, on ? 0 : 1])); say(why ? 'Furtif : ' + why : on ? 'Écran et voyants de la radio rallumés' : 'Écran et voyants de la radio éteints'); },
+  scan() { if (!notHere('Scan') && A.link) A.link.send(Proto.key(Proto.KEYS.STAR, true)); }, async stealth() { const on = A.snap && A.snap.stealth, why = refusal(await ask([7, on ? 0 : 1])); say(why ? 'Furtif : ' + why : on ? 'Écran et voyants de la radio rallumés' : 'Écran et voyants de la radio éteints'); },
   spectrum: () => A.link && A.rev ? openSpectrum() : say('Radio non connectée'), spask: () => specAsk(), spclear() { A.chosen = null; specPaint(); drawSpectrum(); }, spnudge: d => specNudge(+d), spmove(d) { const w = A.want || {}; A.chosen = null; if (!specLive() && !A.turning) return; A.want = Object.assign(w, { move: (w.move || 0) + +d, mid: undefined }); specPaint(); if (!A.turning) specWork(); },
   spset(k, d) { const q = specNow(); if (!q) return; const max = k === 'step' ? 14 : 3, v = q[k] + +d; if (q[k] >= 0 && v >= 0 && v <= max) specWant({ [k]: v }); }, spthr(d) { if (!specLive() && !A.turning) return; const w = A.want || {}; A.want = Object.assign(w, { thr: (w.thr || 0) + +d }); if (!A.turning) specWork(); }, spauto() { if (specLive()) { A.want = Object.assign(A.want || {}, { auto: true, thr: 0 }); if (!A.turning) specWork(); } },
   spmid() { const hz = A.frame && specHz(A.frame); if (hz != null) { A.chosen = hz; specWant({ mid: hz, exact: true }); } }, async spgo() { A.chosen = null; await ask([0x0B, 2, Proto.KEYS.DOWN]); },
   async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.rlog = null, render()),
   undo() { const u = A.undo; A.undo = null; A.notice = 'Retour au réglage d’avant…'; render(); u && u(); }, no: () => { A.dialog = null; render(); }, yes: () => { const t = A.then; A.dialog = null; render(); t(); }, theme: t => { A.theme = t; mem.set('theme', t); for (const k in painted) delete painted[k]; ACT.prefs(); },
-  link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p><div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div>`); },
+  link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p><div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div><button class="btn ${lite() ? 'main' : ''}" data-a="plug:nat">Bluetooth de la radio (K10 Pro)</button><p class="s mu">Sans boîtier, réglages simples seulement. Allumez d’abord BlueTh dans le menu de la radio (0.95.044).</p>`); },
   sim: m => useSim(+m), plug, prefs() { sheet('Réglages de la page', `<p class="mu">Couleurs</p><div class="g3" style="margin:0">${[['ciel', 'Ciel'], ['clair', 'Clair'], ['nuit', 'Nuit rouge']].map(([k, n]) => `<button class="btn ${A.theme === k ? 'main' : ''}" data-a="theme:${k}">${n}</button>`).join('')}</div><button class="btn" data-a="bench">Banc d’essai</button><button class="btn" data-a="link">Choisir la radio</button>`); }, bench() { A.dialog = null; render(); $('bench').classList.add('open'); $('bench').scrollIntoView({ block: 'start' }); }
 };
 // Touches du poste : appui court au relâchement, appui long à 0,6 s, comme sur la radio.
