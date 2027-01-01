@@ -305,7 +305,7 @@ gEeprom.FreqChannel[1]   = IS_FREQ_CHANNEL(Data16[5]) ? Data16[5] : (FREQ_CHANNE
 
     // 0E90..0E97
     PY25Q16_ReadBuffer(0x00A0A8, Data, 8);
-    gEeprom.BEEP_CONTROL                 = Data[0] & 1;
+    gEeprom.BEEP_CONTROL                 = Data[0] != 0xFF && (Data[0] & 1);   // mémoire vierge ou remise à zéro : bip coupé
     gEeprom.KEY_M_LONG_PRESS_ACTION      = ((Data[0] >> 1) < ACTION_OPT_LEN) ? (Data[0] >> 1) : ACTION_OPT_NONE;
     gEeprom.KEY_1_SHORT_PRESS_ACTION     = (Data[1] < ACTION_OPT_LEN) ? Data[1] : ACTION_OPT_MONITOR;
     gEeprom.KEY_1_LONG_PRESS_ACTION      = (Data[2] < ACTION_OPT_LEN) ? Data[2] : ACTION_OPT_NONE;
