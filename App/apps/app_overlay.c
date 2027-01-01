@@ -1768,8 +1768,24 @@ void APP_AfCaptureResumeAdc(void)
 }
 
 /* ---- v2 TX (beacon) ---- */
+#ifdef ENABLE_FEAT_F4HWN_K5VIEWER
+/* r42 : une touche du téléphone n'ouvre aucune émission dans une appli externe ; une touche ou le PTT du poste rend la main.
+ * Les envois automatiques en arrière-plan (APRS) ne viennent pas d'une touche : inchangés. */
+static bool app_tx_by_phone(void)
+{
+    return !app_state.silent_service && KEYBOARD_LastKeyFromPhone() && GPIO_IsInputPinSet(GPIO_PIN_PTT);   /* PTT du poste levé */
+}
+#else
+#define app_tx_by_phone() false
+#endif
+static void app_tx_set_params(void)
+{
+    if (!app_tx_by_phone())
+        RADIO_SetTxParameters();
+}
 static uint8_t app_tx_state(void)
 {
+    if (app_tx_by_phone()) return 1;
     if (gTxVfo->RX_ONLY || (TX_freq_check(gTxVfo->pTX->Frequency) != 0 && gTxVfo->TX_LOCK)) return 1; /* TX disable */
     if (gBatteryDisplayLevel == 0) return 2;  /* battery low */
     if (gBatteryDisplayLevel > 6)  return 3;  /* voltage high */
@@ -1779,7 +1795,7 @@ static uint8_t app_tx_state(void)
 static void     app_tx_tone(uint16_t hz) { BK4819_TransmitTone(false, hz); }
 static void     app_tx_mute(bool on)     { if (on) BK4819_EnterTxMute(); else BK4819_ExitTxMute(); }
 static void     app_tx_end(void)         { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false); RADIO_SetupRegisters(true); }
-static void     app_tx_carrier(bool on)  { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, on && !gCurrentVfo->RX_ONLY); }
+static void     app_tx_carrier(bool on)  { BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, on && !gCurrentVfo->RX_ONLY && !app_tx_by_phone()); }
 static uint32_t app_tx_freq(void)        { return gTxVfo->pTX->Frequency; }
 /* API level 4: the PA setting of the app's transmissions; the VFO keeps its
  * own power, from which the loader recomputes it when the app returns. */
@@ -2592,7 +2608,7 @@ static const app_api_t app_api = {
     .audio_scope      = UI_DisplayAudioScopeOverlay,
     .status_line      = gStatusLine,
     .tx_state         = app_tx_state,
-    .tx_set_params    = RADIO_SetTxParameters,
+    .tx_set_params    = app_tx_set_params,
     .tx_tone          = app_tx_tone,
     .tx_mute          = app_tx_mute,
     .tx_end           = app_tx_end,

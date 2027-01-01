@@ -712,7 +712,7 @@ static void ACTION_1750(void)
 #ifdef ENABLE_FEAT_F4HWN_K5VIEWER
     /* r41 : l'émission dure jusqu'à la touche suivante. Une touche du téléphone ne la déclenche jamais : si la
      * liaison tombait, rien ne l'arrêterait. Émettre à distance passe par le PTT et ses sécurités. */
-    if (KEYBOARD_SerialQuiet())
+    if (KEYBOARD_LastKeyFromPhone() || KEYBOARD_SerialQuiet())
         return;
 #endif
 

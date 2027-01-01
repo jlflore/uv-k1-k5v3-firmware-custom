@@ -90,6 +90,7 @@ bool KEYBOARD_RemoteTxReleased(void);
 bool KEYBOARD_TakeCommand(uint8_t *buf, uint8_t *len);
 bool KEYBOARD_InjectSpectrumKey(uint8_t key);   // appui court, demandé par l'op 0x0B
 void KEYBOARD_DropSerialKey(void);
+bool KEYBOARD_LastKeyFromPhone(void);
 // K1 Remote — vrai juste après une touche envoyée par le téléphone : bip coupé
 bool KEYBOARD_SerialQuiet(void);
 #endif
