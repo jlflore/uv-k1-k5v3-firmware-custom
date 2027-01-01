@@ -21,11 +21,16 @@ class RealPort {
 
 class SerialCable extends RealPort {
   static get ok() { return 'serial' in navigator; }
-  static async open() {
-    const port = await navigator.serial.requestPort(), p = new SerialCable('Câble USB');
-    await port.open({ baudRate: 38400, bufferSize: 4096 });
-    await port.setSignals({ dataTerminalReady: true, requestToSend: true });      // sans DTR, la radio n'envoie rien
-    p.port = port; p.writer = port.writable.getWriter(); p.loop(); p.started();
+  /** [all] : propose tous les ports, pas seulement ceux d'une radio Quansheng (36B7). */
+  static async open(all) {
+    const port = await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x36B7 }] }), p = new SerialCable('Câble USB'), i = port.getInfo(), id = x => (x || 0).toString(16).toUpperCase().padStart(4, '0');
+    for (let k = 0; ; k++) {                      // un port tout juste branché ou refermé refuse parfois la première ouverture
+      try { await port.open({ baudRate: 38400, bufferSize: 4096 }); break; }
+      catch (e) { if (k < 3 && e.name !== 'SecurityError') { await new Promise(r => setTimeout(r, 500)); continue; } e.port = id(i.usbVendorId) + ':' + id(i.usbProductId); e.step = 'open'; throw e; }
+    }
+    try { await port.setSignals({ dataTerminalReady: true, requestToSend: true }); }      // sans DTR, la radio n'envoie rien
+    catch (e) { await port.close().catch(() => {}); e.step = 'dtr'; throw e; }
+    p.port = port; p.writer = port.writable.getWriter(); p.reading = p.loop(); p.started();
     port.addEventListener('disconnect', () => p.lost('Câble débranché'));
     return p;
   }
@@ -34,7 +39,7 @@ class SerialCable extends RealPort {
     catch (e) { this.lost('Câble débranché'); }
   }
   write(b) { return this.writer.write(b); }
-  async end() { try { await this.writer.write(Proto.ptt(false)); } catch (e) {} try { this.writer.releaseLock(); } catch (e) {} try { await this.reader.cancel(); } catch (e) {} await this.port.close(); }
+  async end() { try { await this.writer.write(Proto.ptt(false)); } catch (e) {} try { this.writer.releaseLock(); } catch (e) {} try { await this.reader.cancel(); } catch (e) {} await this.reading; await this.port.close(); }
 }
 
 class UsbCable extends RealPort {

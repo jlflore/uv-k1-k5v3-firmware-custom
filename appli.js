@@ -281,11 +281,19 @@ function dialog(t, text, ok, then, bad, input) { A.input = ''; A.then = then; A.
 function sheet(t, rows) { A.dialog = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(t)}"><h2>${esc(t)}</h2>${rows}<button class="btn" data-a="no">Fermer</button></div>`; render(); }
 
 const noBrowser = what => what === 'bt' ? 'Ce navigateur ne sait pas parler au Bluetooth. Utilisez Chrome ou Edge, sur ordinateur ou Android.' : 'Ce navigateur ne sait pas ouvrir un câble USB. Utilisez Chrome ou Edge, sur ordinateur ou Android.';
+const ANDROID = /Android/.test(navigator.userAgent);
+/** Le port existe mais refuse de s'ouvrir : presque toujours un autre programme qui le tient. */
+function portHelp(e) {
+  const b = (a, n, c = '') => `<button class="btn ${c}" data-a="${a}">${n}</button>`, ok = !e.port || e.port.startsWith('36B7');
+  sheet('Le port de la radio ne s’ouvre pas', (ok ? `<p>Il est sans doute déjà pris par un autre programme.\n\n1. Fermez ${ANDROID ? 'l’appli UV-Kx OPS (retirez-la des applis récentes)' : 'UV Studio et tout autre onglet ou logiciel relié à la radio, y compris un second onglet de cette page'}.\n2. Débranchez la radio, attendez 3 secondes, rebranchez-la allumée.\n3. Réessayez.</p>` : `<p>Le port choisi (${esc(e.port)}) n’est pas celui d’une radio Quansheng. C’est peut-être le boîtier, ou un autre appareil.</p>`) +
+    `<p class="s mu">Détail : ${esc(e.name + ' · ' + e.message + (e.port ? ' · ' + e.port : ''))}</p>` + b('plug:usb', 'Réessayer', 'main') + (ANDROID && UsbCable.ok ? b('plug:direct', 'Essayer en USB direct') : '') + b('plug:all', 'Voir tous les ports'));
+}
 async function plug(what) {
-  A.dialog = null; render(); const K = what === 'bt' ? RelayBox : Cable;
+  A.dialog = null; render(); const K = what === 'bt' ? RelayBox : what === 'direct' ? UsbCable : Cable;
+  if (A.real) { const old = A.port; A.gen++; A.link = null; A.real = false; old.close(); await wait(400); }
   if (!K.ok) return say(noBrowser(what));
-  try { const p = await K.open(); connect(p, true); say(p.label + ' connecté'); }
-  catch (e) { if (e.name === 'NotFoundError') return say('Aucun appareil choisi'); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
+  try { const p = await K.open(what === 'all'); connect(p, true); say(p.label + ' connecté'); }
+  catch (e) { if (!A.link) connect(Sim, false); if (e.name === 'NotFoundError') return what === 'usb' && SerialCable.ok ? sheet('Aucune radio choisie', `<p>Si la liste était vide : radio allumée ? câble de données, pas seulement de charge ?</p><button class="btn main" data-a="plug:usb">Réessayer</button><button class="btn" data-a="plug:all">Voir tous les ports</button>`) : say('Aucun appareil choisi'); if (e.step || e.name === 'NetworkError' || e.name === 'InvalidStateError') return portHelp(e); say(e.name === 'SecurityError' || e.name === 'NotAllowedError' ? 'Accès refusé. Dans Claude, la page reste en simulation : ouvrez-la à son adresse internet, dans Chrome.' : 'Connexion impossible : ' + (e.message || e.name)); }
 }
 const ACT = {
   go: (...p) => { const pos = p[0] === 'sec' ? +p[2] || 0 : 0; go(p[0] === 'sec' ? 'sec:' + p[1] : p.join(':'), pos); }, back: () => go(A.page.startsWith('sec:') || A.page === 'configs' ? 'menu' : A.page.startsWith('chan:') ? 'channels' : 'home'), pick: i => pick(+i),
