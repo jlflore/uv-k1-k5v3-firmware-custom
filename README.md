@@ -6,6 +6,7 @@
   secret `CLE_APK`, GitHub ne publie plus d'APK. Les Préférences montrent le début de la signature.
 - **Versions** : le firmware porte le numéro de l'appli pour laquelle il est fait, puis le sien. Appli 0.95, firmware 0.95.043
   (ancienne r43). Une appli plus récente reste compatible tant que le firmware ne change pas.
+- **Polices de la radio** (menu SetFnt) : nom et exemple dessiné pour chacune, au lieu de « Police 1 »…
 - PTT après un changement de fréquence non confirmé : l'accord vaut pour la ligne et la fréquence annoncées, et pas pour une autre.
 - Canaux : l'appli retient la case d'origine de chaque canal déplacé ; l'ordre d'écriture n'est plus deviné.
 

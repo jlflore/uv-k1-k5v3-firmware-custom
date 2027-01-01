@@ -143,7 +143,7 @@ object RadioMenu {
             Setting(39, "Éclairage aux appels", "BLTxRx", "L'écran s'allume quand la radio émet ou reçoit.", kindOf = of(txRx)),
             Setting(59, "Contraste", "SetCtr", "", kindOf = of(Kind.Range(1, 15))),
             Setting(60, "Écran inversé", "SetInv", "", kindOf = of(Kind.Switch)),
-            Setting(74, "Police des fréquences", "SetFnt", "Style des chiffres sur l'écran de la radio.", kindOf = of(Kind.Choice((0..14).map { it to "Police ${it + 1}" }))),
+            Setting(74, "Polices de l'écran", "SetFnt", "Chiffres de la fréquence et petits textes de la radio. Exemples dessinés comme sur son écran.", kindOf = of(Kind.Choice((0..14).map { it to RadioFonts.name(it) }))),
             Setting(34, "Affichage des canaux", "ChDisp", "Ce que la radio montre en mode canal.", kindOf = of(list("Fréquence", "Numéro", "Nom", "Nom et fréquence"))),
             Setting(63, "Grandes lettres", "SetGUI", "Taille des textes de l'écran principal.", kindOf = of(list("Petites", "Classiques"))),
             Setting(62, "Indicateur de signal", "SetMet", "Dessin de la barre de réception.", kindOf = of(list("Petit", "Classique"))),

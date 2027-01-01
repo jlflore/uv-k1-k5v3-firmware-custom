@@ -152,7 +152,7 @@ object MenuHelp {
         "SetSav" to e("Économiseur d'écran", "Image affichée pendant la veille.", "OFF, LOGO, LOGO+, MATRIX.", "En furtif : OFF."),
         "SetCfg" to e("Banque de réglages", "Charge une autre banque de réglages Multiboot (C1, C2…). Chaque banque garde ses propres réglages et canaux.", "Banques disponibles.",
             "La banque active s'affiche en haut de l'écran (C2…)."),
-        "SetFnt" to e("Polices", "Style des textes (Normal, Caps, Block) et des grands chiffres de la fréquence (Terminus, Alt, 7 segments, Original, et Pochoir militaire depuis Fusion PTT r19).", "Font 1 à 12 : combinaisons d'origine. Font 13 à 15 : Pochoir avec textes Normal, Caps ou Block."),
+        "SetFnt" to e("Polices", "Style des textes (Normal, Caps, Block) et des grands chiffres de la fréquence (Terminus, Alt, 7 segments, Original, et Pochoir militaire depuis Fusion PTT r19).", "Font 1 à 12 : chiffres Terminus, Alt, 7 segments puis Original, avec les textes Normal (1 à 4), Caps (5 à 8) ou Block (9 à 12). Font 13 à 15 : Pochoir avec les mêmes textes. Le menu de l'appli montre un exemple de chacune."),
         "MyCall" to e("Indicatif de la station (v8)", "Indicatif radioamateur utilisé par les applis de la radio (APRS, balises, morse).", "10 caractères au plus : A-Z, 0-9 et /. NONE = vide.",
             "Sans licence radioamateur : laissez vide."),
         "AprsRx" to e("Réception APRS en arrière-plan (v8)", "Écoute les trames APRS sans ouvrir d'appli.", "OFF, ON ; « N/A » avec Fusion PTT, qui n'inclut pas ce service."),

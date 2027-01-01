@@ -9,6 +9,12 @@ import org.junit.Test
 
 /** Menu de la radio (0.90) : numéros, bornes et trames, d'après les binaires r37 (MENU_GetLimits exécuté en émulateur). */
 class RadioMenuTest {
+    @Test fun policesDeLaRadio() {
+        assertEquals("Terminus, textes normaux", RadioFonts.name(0)); assertEquals("D'origine, textes en bloc", RadioFonts.name(11)); assertEquals("Pochoir militaire, petites capitales", RadioFonts.name(13))
+        val all = (0..14).map { v -> RadioFonts.sample(v).joinToString("") { r -> r.joinToString("") { if (it) "#" else "." } } }
+        assertEquals("quinze exemples tous différents", 15, all.toSet().size)
+    }
+
     private val k10 = mapOf(75 to null, 77 to 0..1, 79 to 0..1, 84 to 0..1, 85 to 0..1, 88 to 0..10, 89 to 0..1, 90 to 1500..3500, 92 to 0..1)
     private val k1 = mapOf(79 to 0..1, 80 to 0..10, 81 to 0..1, 82 to 1500..3500, 83 to 0..4, 84 to 0..1, 85 to 0..1)
 

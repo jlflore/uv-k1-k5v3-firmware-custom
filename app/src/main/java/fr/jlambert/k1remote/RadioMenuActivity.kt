@@ -533,21 +533,26 @@ class RadioMenuActivity : Activity() {
         orientation = LinearLayout.VERTICAL; setBackgroundColor(p.chipBg); setPadding(k.dp(8), k.dp(8), k.dp(8), k.dp(10))
         if (s.help.isNotEmpty()) addView(k.text(s.help, 14f, p.chipText).apply { setPadding(k.dp(8), k.dp(2), k.dp(8), k.dp(8)); setLineSpacing(0f, 1.15f) })
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        var at = 0
+        var at = 0; val fonts = s.radio == "SetFnt"; val rowH = k.dp(if (fonts) 96 else 48)
         c.options.forEachIndexed { i, (x, name) ->
             val on = x == v; if (on) at = i
             list.addView(LinearLayout(context).apply {
                 gravity = Gravity.CENTER_VERTICAL; setPadding(k.dp(14), 0, k.dp(12), 0); background = Ui.ripple(context, if (on) p.primaryBg else p.chipBg, 10f, night = p.night)
-                addView(k.text(name, 16f, if (on) p.primaryText else p.chipText, on), LinearLayout.LayoutParams(0, -2, 1f))
+                val label = k.text(if (fonts) "${x + 1} · $name" else name, if (fonts) 14f else 16f, if (on) p.primaryText else p.chipText, on)
+                if (fonts) addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL; addView(label)
+                    addView(FontSample(context, x, if (on) p.primaryText else p.chipText), LinearLayout.LayoutParams(-1, k.dp(52)).apply { topMargin = k.dp(6) })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                else addView(label, LinearLayout.LayoutParams(0, -2, 1f))
                 if (on) addView(k.iconView("check", p.primaryText), LinearLayout.LayoutParams(k.dp(20), k.dp(20)))
                 isSelected = on; setOnClickListener { choose(s, x) }
-            }, LinearLayout.LayoutParams(-1, k.dp(48)))
+            }, LinearLayout.LayoutParams(-1, rowH))
         }
         val tall = c.options.size > 6
         addView(object : ScrollView(context) {
             override fun onInterceptTouchEvent(e: MotionEvent): Boolean { if (tall) parent?.requestDisallowInterceptTouchEvent(true); return super.onInterceptTouchEvent(e) }
-        }.apply { addView(list); isVerticalScrollBarEnabled = tall; isScrollbarFadingEnabled = false; post { scrollTo(0, (at - 2).coerceAtLeast(0) * k.dp(48)) } },
-            LinearLayout.LayoutParams(-1, if (tall) k.dp(264) else -2))
+        }.apply { addView(list); isVerticalScrollBarEnabled = tall; isScrollbarFadingEnabled = false; post { scrollTo(0, (at - 2).coerceAtLeast(0) * rowH) } },
+            LinearLayout.LayoutParams(-1, if (fonts) k.dp(340) else if (tall) k.dp(264) else -2))
     }
 
     private fun channelNumber(s: RadioMenu.Setting, kind: RadioMenu.Kind.ChannelNumber) {
@@ -575,5 +580,15 @@ class RadioMenuActivity : Activity() {
             }, k.lp(top = 12))
         }, k.lp(top = 12))
         body.addView(info("« Rappeler » applique aussitôt la configuration à la radio. Vous pouvez annuler juste après. Les réglages de ligne et les réglages protégés n'en font pas partie.", null) {}, k.lp(top = 12))
+    }
+}
+
+/** Exemple d'une police de la radio, point par point (0.95). */
+private class FontSample(ctx: android.content.Context, v: Int, color: Int) : View(ctx) {
+    private val px = RadioFonts.sample(v)
+    private val ink = android.graphics.Paint().apply { this.color = color }
+    override fun onDraw(c: android.graphics.Canvas) {
+        val d = minOf(width / RadioFonts.WIDTH.toFloat(), height / RadioFonts.HEIGHT.toFloat()).toInt().coerceAtLeast(1).toFloat()
+        for (y in px.indices) for (x in px[y].indices) if (px[y][x]) c.drawRect(x * d, y * d, (x + 1) * d, (y + 1) * d, ink)
     }
 }

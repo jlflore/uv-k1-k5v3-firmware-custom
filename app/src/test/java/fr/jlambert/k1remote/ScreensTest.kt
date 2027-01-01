@@ -351,6 +351,7 @@ class ScreensTest {
         Prefs(ctx).menuTiles = true
         captureV2("v2_menu_tuiles", "V2 · menu en tuiles", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
         Prefs(ctx).menuByNumber = true
+        RadioMenu.settings(null).first { it.radio == "SetFnt" }.let { f -> captureV2("v2_polices", "V2 · polices de la radio", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, RadioMenu.sectionOf(f).id, f.pos)) }
         captureV2("v2_menu_numeros", "V2 · par numéro", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx))
         captureV2("v2_configurations", "V2 · configurations", sizes[1].second, RadioMenuActivity::class.java, RadioMenuActivity.intent(ctx, "configs"))
     }
