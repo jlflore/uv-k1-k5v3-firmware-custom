@@ -51,7 +51,7 @@ async def main():
     # I16
     await ev("Sim.latency=150;go('rgb')"); await w(900); await ev("ACT.rgbset('255','0','0');ACT.rgbset('0','255','0');ACT.rgbno()"); await w(2500); T('I16 : annuler gagne sur les aperçus',await ev("String(Sim.rgbNow||Sim.rgb)===String(Sim.rgb)"),await ev('[String(Sim.rgbNow),String(Sim.rgb)]')); await ev("Sim.latency=40")
     # I17, B09
-    await ev("A.rev=Rev.now=43;go('sec:sys')"); await w(400); T('I17 : BlueTh caché en r43','BlueTh' not in await pg.inner_text('#view'))
+    await ev("A.rev=Rev.now=43;go('sec:sys')"); await w(400); T('I17 : BlueTh non réglable en r43, raison dite',await pg.locator('[data-pos="137"]').count()==0 and 'r44 minimum' in await pg.inner_text('#view'))
     await ev("const o=Sim.run.bind(Sim);Sim.run=c=>{const r=o(c);if(c[0]===4&&r.length>9)r[6]=window.mod??r[6];return r};window.mod=7;connect(Sim,false)and0".replace('connect(Sim,false)and0','void connect(Sim,false)')); await w(1500); q=await ev('Sim.settings[54]'); await ev("void choose(byPos(54),q0)".replace('q0',str((q+1)%10))); await w(700); T('B09 : modèle inconnu : rien écrit',await ev('Sim.settings[54]')==q and 'modèle' in await bar(),await bar()); await hold(); await w(600); T('B09 : ni émission',not await ev('!!Sim.tx')); await pg.mouse.up(); await ev("window.mod=undefined;void connect(Sim,false)"); await w(1500); T('B09 : poste connu : débloqué',await ev('A.locked')is None)
     # I24, M04, M05, M06, M07, M08, pas
     await ev("go('home');mem.set('callers','A2 = <b id=pirate>TEST</b>');Sim.talk[0]=-80"); await w(900); await ev("Sim.out([8,0,2,65,50])"); await w(600); T('I24 : nom d’appelant inoffensif',await pg.locator('#pirate').count()==0 and '<b id' in await pg.inner_text('#view'))

@@ -1,4 +1,4 @@
-// Radio simulée : répond aux mêmes trames que le firmware Fusion PTT 0.96.045, refus compris. Elle ne connaît rien de la page.
+// Radio simulée : répond aux mêmes trames que le firmware Fusion PTT 0.96.046, refus compris. Elle ne connaît rien de la page.
 const SAMPLE = [ // canal, nom, Hz, puissance, large 0 / étroite 1, mode, CTCSS reçu, émis, liste, écoute seule, sens, décalage
   [1, 'SCORPIO', 446006250, 4, 1, 0, 13, 13, 1, 0], [2, 'PMR 2', 446018750, 4, 1, 0, 0, 0, 1, 0], [3, 'PMR 3', 446031250, 4, 1, 0, 0, 0, 1, 0], [4, 'PMR 4', 446043750, 4, 1, 0, 0, 0, 25, 0],
   [5, 'PMR 5', 446056250, 4, 1, 0, 0, 0, 1, 0], [6, 'PMR 6', 446068750, 4, 1, 0, 0, 0, 1, 0], [7, 'PMR 7', 446081250, 4, 1, 0, 0, 0, 1, 0], [8, 'PMR 8', 446093750, 4, 1, 0, 0, 0, 1, 0],
@@ -72,7 +72,7 @@ class RadioSim {
     const ok = lv.map((d, i) => [d === null ? -999 : d, i]).sort((a, b) => b[0] - a[0])[0];
     if (s.hold < t && ok[0] >= s.thr && s.hold !== -1) { s.listen = true; } if (ok[0] < s.thr || s.hold > t) s.listen = false;
     if (!s.listen) { s.pos += 7 * s.dir; if (s.pos >= n - 1) { s.pos = n - 1; s.dir = -1; } if (s.pos <= 0) { s.pos = 0; s.dir = 1; } }
-    s.peak = ok[1]; s.start = start; s.stepHz = STEP; const turn = s.dir > 0 ? 0 : STEP;      // défaut du vrai firmware r43 : le début saute d'un pas au retour
+    s.peak = ok[1]; s.start = start; s.stepHz = STEP; const turn = this.jump && s.dir < 0 ? STEP : 0;      // jump : défaut des firmwares d'avant la r45, le début sautait d'un pas au retour
     const r = new Uint8Array(32 + n); r[0] = 0x0B; r[2] = s.seq = s.seq + 1 & 255; r[3] = s.pos; r[4] = 0xF0; r[6] = s.man ? 1 : 0; r[7] = s.listen ? 1 : 0;
     put32(r, 10, Math.round(s.f / 10)); put16(r, 14, STEP / 10); put16(r, 16, n); put32(r, 18, Math.round((start + ok[1] * STEP) / 10)); put16(r, 24, (s.thr + 160) * 2); put32(r, 26, Math.round((start + turn) / 10)); r[31] = n;
     lv.forEach((d, i) => r[32 + i] = d === null ? 255 : Math.max(0, Math.min(254, Math.round(d + 160))));
@@ -112,7 +112,7 @@ class RadioSim {
   run(c) {
     const op = c[0], st = s => [op, s];
     if (op === 9) return this.status();
-    if (op === 4) return this.app ? st(4) : [4, 0, 75, 49, 82, 7, this.model ? 0 : 2, ...[...(this.model ? 'v8.0.0 r45' : 'v8.0.1 r45')].map(x => x.charCodeAt(0))];
+    if (op === 4) return this.app ? st(4) : [4, 0, 75, 49, 82, 7, this.model ? 0 : 2, ...[...(this.model ? 'v8.0.0 r45' : 'v8.0.1 r46')].map(x => x.charCodeAt(0))];
     if (op === 7) { if (c.length < 2) return st(1); this.stealth = !!c[1]; return st(0); }
     if (op === 0x0B) return this.spectrumOp(c);
     if (op === 3 && !this.app && !this.tx) { const t = String.fromCharCode(...c.slice(1, 9)); if (!t || /[^0-9A-D*#]/.test(t)) return st(t ? 5 : 1); this.up = t; this.onChange(); return st(0); }

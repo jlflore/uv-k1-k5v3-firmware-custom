@@ -61,12 +61,14 @@ class Link {
     const p = new Parser(r => this.got(r), (px, flags) => { this.screen = px; this.screenAt = performance.now(); this.flags = flags; if (this.onScreen) this.onScreen(); });
     port.onData = b => p.feed(b);
   }
-  send(bytes) { this.trace('>', bytes); this.port.send(bytes); }
-  request(data, timeout = 1500) { return new Promise(ok => { this.queue.push({ data, timeout, ok }); this.next(); }); }
+  send(bytes) { if (this.dead) return; this.trace('>', bytes); this.port.send(bytes); }
+  /** La radio a changé : rien de ce qui attend ne part, et ce qui attendait une réponse ne reprend jamais. */
+  cancel() { this.dead = true; this.queue = []; const w = this.waiting; this.waiting = null; if (w) { clearTimeout(w.timer); if (this.port.drop) this.port.drop(w.bytes); } }
+  request(data, timeout = 1500) { return new Promise(ok => { if (this.dead) return; this.queue.push({ data, timeout, ok }); this.next(); }); }
   next() {
-    if (this.waiting || !this.queue.length) return;
+    if (this.dead || this.waiting || !this.queue.length) return;
     const w = this.waiting = this.queue.shift();
-    const bytes = Proto.command(...w.data);
+    const bytes = w.bytes = Proto.command(...w.data);
     w.timer = setTimeout(() => {
       this.waiting = null;       // une commande expirée ne doit plus jamais partir : retirée de la file du port, ou liaison coupée si l'envoi est bloqué
       if (this.port.drop && this.port.drop(bytes) === 'bloqué') this.port.lost('La liaison avec la radio est bloquée : reconnectez-vous');
@@ -75,6 +77,7 @@ class Link {
     this.send(bytes);
   }
   got(r) {
+    if (this.dead) return;
     this.trace('<', r);
     if (r[0] === 0x0B && r.length > 2) { if (this.onPush) this.onPush(r); return; }
     if (r[0] === 8 && r.length > 3 && this.onCode) return this.onCode(String.fromCharCode(...r.slice(3, 3 + Math.min(r[2], r.length - 3))));      // code d'appel reçu, envoyé sans qu'on le demande

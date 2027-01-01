@@ -10,7 +10,7 @@ async def main():
     async def calm(t=12000): await pg.wait_for_function('A.page==="spectrum"&&specLive()&&!A.turning&&!A.want',timeout=t)
     for m in (0,1):
       await pg.click(f'#bench [data-b="sim:{m}"]'); await w(1300); await c('spectrum'); await calm(); await w(500)
-      T('ouvert',await ev('Sim.app')=='spectre'); await pg.screenshot(path=f'sp{m}.png')
+      T('ouvert',await ev('Sim.app')=='spectre'); await ev('Sim.jump=true'); await pg.screenshot(path=f'sp{m}.png')
       a=await ev('A.frame.start'); await w(1500); T("axe stable malgré le saut du firmware",await ev('A.frame.start')==a)
       await c('spclear') if await pg.locator('#sp-x:visible').count() else None
       bx=await pg.locator('#spec').bounding_box(); await pg.mouse.click(bx['x']+bx['width']*.3,bx['y']+60); hz=await ev('A.chosen'); await w(2500); T('le repère reste',hz is not None and await ev('A.chosen')==hz,hz)
