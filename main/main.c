@@ -60,7 +60,7 @@
 
 void ble_store_config_init(void);
 
-#define FW_VERSION      "1.6"
+#define FW_VERSION      "1.7"
 #define DEVICE_NAME     "K1 Relais"
 #define LED_GPIO        48
 #define OLED_SDA        8
@@ -101,6 +101,7 @@ static volatile uint32_t s_on_off = 0;         // s_off_seq quand le dernier « 
 static volatile uint32_t s_on_phone = 0;       // connexion d'où il vient
 static volatile int64_t s_on_at = 0;           // et quand
 static volatile bool s_ptt_stuck = false;      // l'USB refuse un « relâché » : « maintenu » refusés en attendant
+#define GATHER_US (3LL * 1000)                 // regroupement radio -> téléphone (1.7)
 #define PTT_FRESH_US (300LL * 1000)            // un « maintenu » plus vieux ne part plus (le téléphone en envoie toutes les 200 ms)
 static volatile uint32_t s_drop_to_phone = 0;  // morceaux radio -> téléphone perdus (buffer plein)
 static volatile uint32_t s_drop_to_radio = 0;  // écritures téléphone -> radio refusées (buffer plein)
@@ -660,6 +661,9 @@ static int gap_event(struct ble_gap_event *ev, void *arg)
         s_pair_until = 0;
         s_passkey = 0;
         ESP_LOGI(TAG, "liaison chiffrée");
+        /* 1.7 : débit doublé et paquets longs si le téléphone les connaît ; sinon rien ne change */
+        ble_gap_set_data_len(s_conn, 251, 2120);
+        ble_gap_set_prefered_le_phy(s_conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, 0);
         notify_state();
         break;
     }
@@ -750,6 +754,17 @@ static void to_phone_task(void *arg)
             continue;
         }
         if (!n || s_conn == BLE_HS_CONN_HANDLE_NONE || !s_notify || !s_secure) continue;
+        /* 1.7 : la radio envoie son écran par petits morceaux. Un par notification, ils remplissaient la file
+         * Bluetooth et l'écran prenait du retard. On attend la suite 3 ms au plus, ou un paquet plein. */
+        const int64_t until = esp_timer_get_time() + GATHER_US;
+        while (n < max) {
+            const int64_t left = until - esp_timer_get_time();
+            if (left < 1000) break;
+            size_t m = xStreamBufferReceive(s_to_phone, buf + n, max - n, pdMS_TO_TICKS(left / 1000));
+            if (!m) break;
+            n += m;
+        }
+        if (gen != s_ble_gen) continue;       // téléphone parti entre-temps : vidé au tour suivant
         /* File Bluetooth pleine (téléphone loin, liaison lente) : on patiente jusqu'à 2 s tant que
          * le téléphone est là, au lieu d'abandonner le morceau au bout de 250 ms. */
         bool sent = false;
