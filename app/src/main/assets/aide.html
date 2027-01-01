@@ -279,7 +279,7 @@
   <li>Choisissez le réglage, <kbd>M</kbd> pour l'ouvrir, les flèches pour changer la valeur.</li>
   <li><kbd>M</kbd> valide, <kbd>EXIT</kbd> annule. <kbd>EXIT</kbd> remonte d'un niveau.</li>
 </ol>
-<p><b>Astuce</b> : depuis l'écran des catégories, tapez le numéro global du réglage (par exemple <code>52</code> pour <code>SysInf</code>) pour y aller directement. La catégorie <b>All</b> donne la liste complète.</p>
+<p><b>Astuce</b> : depuis l'écran des catégories, tapez le numéro global du réglage (par exemple <code>SysInf</code> : <code>52</code> sur l'UV-K1, <code>54</code> sur l'UV-K10 Pro) pour y aller directement. La catégorie <b>All</b> donne la liste complète.</p>
 <table>
 <tr><th>Catégorie</th><th>Contenu</th></tr>
 <tr><td>Channels</td><td>Pas, puissance, tonalités, décalage, largeur, gestion des canaux</td></tr>
@@ -294,110 +294,127 @@
 <tr><td>Service</td><td>Menu caché, visible seulement après le démarrage spécial</td></tr>
 </table>
 
-<h3>Réglages du canal (1 à 13)</h3>
+<p>Dans les listes qui suivent, le premier numéro est celui de l'<b>UV-K1</b>, le second celui de l'<b>UV-K10 Pro</b>. Ce sont les numéros du firmware F4HWN d'origine. Un tiret : ce menu n'existe pas sur ce poste.</p>
+<h3>Réglages du canal</h3>
 <table>
-<tr><td class="num">1</td><td><code>Step</code></td><td>Pas de fréquence (kHz) utilisé par les flèches.</td></tr>
-<tr><td class="num">2</td><td><code>Power</code></td><td>Puissance d'émission : LOW 1 à 5, MID, HIGH ou USER (réglée dans <code>SetPwr</code>).</td></tr>
-<tr><td class="num">3</td><td><code>RxDCS</code></td><td>Code DCS de réception : le squelch ne s'ouvre que si ce code est reçu. <kbd>✱</kbd> dans ce menu lance une recherche de code.</td></tr>
-<tr><td class="num">4</td><td><code>RxCTCS</code></td><td>Tonalité CTCSS de réception, même principe. <kbd>✱</kbd> lance une recherche.</td></tr>
-<tr><td class="num">5</td><td><code>TxDCS</code></td><td>Code DCS envoyé en émission.</td></tr>
-<tr><td class="num">6</td><td><code>TxCTCS</code></td><td>Tonalité CTCSS envoyée en émission.</td></tr>
-<tr><td class="num">7</td><td><code>TxODir</code></td><td>Sens du décalage d'émission (+ ou −), pour les relais.</td></tr>
-<tr><td class="num">8</td><td><code>TxOffs</code></td><td>Valeur du décalage d'émission.</td></tr>
-<tr><td class="num">9</td><td><code>W/N</code></td><td>Largeur de bande : WIDE 25 kHz ou NARROW 12,5 kHz.</td></tr>
-<tr><td class="num">10</td><td><code>BusyCL</code></td><td>Interdit d'émettre si le canal est occupé.</td></tr>
-<tr><td class="num">11</td><td><code>Compnd</code></td><td>Compresseur-expanseur, améliore l'audio. À activer sur les deux radios.</td></tr>
-<tr><td class="num">12</td><td><code>Mode</code></td><td>Démodulation : FM, ou AM / USB en écoute seulement.</td></tr>
-<tr><td class="num">13</td><td><code>TXLock</code></td><td>Interdit ou autorise l'émission sur ce canal (voir la rubrique F Lock).</td></tr>
+<tr><td class="num">1</td><td class="num">1</td><td><code>Step</code></td><td>Pas de fréquence (kHz) utilisé par les flèches.</td></tr>
+<tr><td class="num">2</td><td class="num">2</td><td><code>Power</code></td><td>Puissance d'émission : LOW 1 à 5, MID, HIGH ou USER (réglée dans <code>SetPwr</code>).</td></tr>
+<tr><td class="num">3</td><td class="num">3</td><td><code>RxDCS</code></td><td>Code DCS de réception : le squelch ne s'ouvre que si ce code est reçu. <kbd>✱</kbd> dans ce menu lance une recherche de code.</td></tr>
+<tr><td class="num">4</td><td class="num">4</td><td><code>RxCTCS</code></td><td>Tonalité CTCSS de réception, même principe. <kbd>✱</kbd> lance une recherche.</td></tr>
+<tr><td class="num">5</td><td class="num">5</td><td><code>TxDCS</code></td><td>Code DCS envoyé en émission.</td></tr>
+<tr><td class="num">6</td><td class="num">6</td><td><code>TxCTCS</code></td><td>Tonalité CTCSS envoyée en émission.</td></tr>
+<tr><td class="num">7</td><td class="num">7</td><td><code>TxODir</code></td><td>Sens du décalage d'émission (+ ou −), pour les relais.</td></tr>
+<tr><td class="num">8</td><td class="num">8</td><td><code>TxOffs</code></td><td>Valeur du décalage d'émission.</td></tr>
+<tr><td class="num">9</td><td class="num">9</td><td><code>W/N</code></td><td>Largeur de bande : WIDE 25 kHz ou NARROW 12,5 kHz.</td></tr>
+<tr><td class="num">10</td><td class="num">10</td><td><code>BusyCL</code></td><td>Interdit d'émettre si le canal est occupé.</td></tr>
+<tr><td class="num">11</td><td class="num">11</td><td><code>Compnd</code></td><td>Compresseur-expanseur, améliore l'audio. À activer sur les deux radios.</td></tr>
+<tr><td class="num">12</td><td class="num">12</td><td><code>Mode</code></td><td>Démodulation : FM, ou AM / USB en écoute seulement.</td></tr>
+<tr><td class="num">13</td><td class="num">13</td><td><code>TXLock</code></td><td>Interdit ou autorise l'émission sur ce canal (voir la rubrique F Lock).</td></tr>
 </table>
 <div class="note">Dans les menus de tonalités, le badge en haut à droite indique la position dans la liste et le numéro homologué (<code>--</code> si non homologué PMR446). Les codes DCS finissant par <code>N</code> sont normaux, par <code>I</code> inversés.</div>
 
-<h3>Canaux (14 à 17)</h3>
+<h3>Canaux</h3>
 <table>
-<tr><td class="num">14</td><td><code>ChList</code></td><td>Liste de scan du canal (OFF, 1 à 24, ALL).</td></tr>
-<tr><td class="num">15</td><td><code>ChSave</code></td><td>Enregistre le réglage en cours dans un canal mémoire.</td></tr>
-<tr><td class="num">16</td><td><code>ChDele</code></td><td>Supprime un canal mémoire.</td></tr>
-<tr><td class="num">17</td><td><code>ChName</code></td><td>Nomme un canal (voir ci-dessous).</td></tr>
+<tr><td class="num">14</td><td class="num">14</td><td><code>ChList</code></td><td>Liste de scan du canal (OFF, 1 à 24, ALL).</td></tr>
+<tr><td class="num">15</td><td class="num">15</td><td><code>ChSave</code></td><td>Enregistre le réglage en cours dans un canal mémoire.</td></tr>
+<tr><td class="num">16</td><td class="num">16</td><td><code>ChDele</code></td><td>Supprime un canal mémoire.</td></tr>
+<tr><td class="num">17</td><td class="num">17</td><td><code>ChName</code></td><td>Nomme un canal (voir ci-dessous).</td></tr>
 </table>
 <p><b>Saisir un nom</b> : choisissez le canal, <kbd>M</kbd>, puis tapez comme sur un ancien téléphone (<kbd>2</kbd> = a, b, c, 2…). Appui long sur un chiffre = le chiffre directement. <kbd class="f">F</kbd> court = majuscules/minuscules, <kbd class="f">F</kbd> long = #. <kbd>✱</kbd> court = tiret, long = étoile. <kbd>0</kbd> = espace puis 0. <kbd>M</kbd> passe au caractère suivant ; à la fin, <kbd>M</kbd> sur « Sure? » enregistre. <kbd>EXIT</kbd> court recule d'un caractère, long annule.</p>
 
-<h3>Scan (18 à 22)</h3>
+<h3>Scan</h3>
 <table>
-<tr><td class="num">18</td><td><code>ScList</code></td><td>Liste utilisée pour le scan des canaux : 01 à 24, MIX ou ALL.</td></tr>
-<tr><td class="num">19</td><td><code>ScPri</code></td><td>Active la surveillance des canaux prioritaires pendant le scan.</td></tr>
-<tr><td class="num">20</td><td><code>PriCh1</code></td><td>Canal prioritaire 1.</td></tr>
-<tr><td class="num">21</td><td><code>PriCh2</code></td><td>Canal prioritaire 2.</td></tr>
-<tr><td class="num">22</td><td><code>ScnRev</code></td><td>Reprise du scan après un signal : CARRIER (reprend quand le signal disparaît, après un délai réglable), STOP (s'arrête), TIMEOUT (reprend après un délai fixe).</td></tr>
+<tr><td class="num">18</td><td class="num">18</td><td><code>ScList</code></td><td>Liste utilisée pour le scan des canaux : 01 à 24, MIX ou ALL.</td></tr>
+<tr><td class="num">19</td><td class="num">19</td><td><code>ScPri</code></td><td>Active la surveillance des canaux prioritaires pendant le scan.</td></tr>
+<tr><td class="num">20</td><td class="num">20</td><td><code>PriCh1</code></td><td>Canal prioritaire 1.</td></tr>
+<tr><td class="num">21</td><td class="num">21</td><td><code>PriCh2</code></td><td>Canal prioritaire 2.</td></tr>
+<tr><td class="num">22</td><td class="num">22</td><td><code>ScnRev</code></td><td>Reprise du scan après un signal : CARRIER (reprend quand le signal disparaît, après un délai réglable), STOP (s'arrête), TIMEOUT (reprend après un délai fixe).</td></tr>
 </table>
 
-<h3>Touches (23 à 28)</h3>
+<h3>Touches</h3>
 <table>
-<tr><td class="num">23-26</td><td><code>F1Shrt</code> <code>F1Long</code> <code>F2Shrt</code> <code>F2Long</code></td><td>Actions des touches latérales (voir Raccourcis).</td></tr>
-<tr><td class="num">27</td><td><code>M Long</code></td><td>Action de l'appui long sur M.</td></tr>
-<tr><td class="num">28</td><td><code>KeyLck</code></td><td>Verrouillage automatique du clavier (OFF ou de 15 s à 10 min).</td></tr>
+<tr><td class="num">23-26</td><td class="num">23-26</td><td><code>F1Shrt</code> <code>F1Long</code> <code>F2Shrt</code> <code>F2Long</code></td><td>Actions des touches latérales (voir Raccourcis).</td></tr>
+<tr><td class="num">–</td><td class="num">27</td><td><code>F3Shrt</code></td><td>Ce que fait un appui court sur la touche F3, sur l’UV-K10 Pro.</td></tr>
+<tr><td class="num">–</td><td class="num">28</td><td><code>F3Long</code></td><td>Ce que fait un appui long sur la touche F3, sur l’UV-K10 Pro.</td></tr>
+<tr><td class="num">27</td><td class="num">29</td><td><code>M Long</code></td><td>Action de l'appui long sur M.</td></tr>
+<tr><td class="num">28</td><td class="num">30</td><td><code>KeyLck</code></td><td>Verrouillage automatique du clavier (OFF ou de 15 s à 10 min).</td></tr>
 </table>
 
-<h3>Énergie, affichage, audio (29 à 52)</h3>
+<h3>Énergie, affichage, audio</h3>
 <table>
-<tr><td class="num">29</td><td><code>TxTOut</code></td><td>Durée maximale d'une émission.</td></tr>
-<tr><td class="num">30</td><td><code>BatSav</code></td><td>Économie de batterie (OFF, 1:1 à 1:5).</td></tr>
-<tr><td class="num">31</td><td><code>BatTxt</code></td><td>Affiche la tension ou le pourcentage dans la barre d'état.</td></tr>
-<tr><td class="num">32</td><td><code>Mic</code></td><td>Sensibilité du micro.</td></tr>
-<tr><td class="num">33</td><td><code>MicBar</code></td><td>Barre de niveau micro pendant l'émission.</td></tr>
-<tr><td class="num">34</td><td><code>ChDisp</code></td><td>Style d'affichage des canaux (nom, fréquence…).</td></tr>
-<tr><td class="num">35</td><td><code>POnMsg</code></td><td>Écran de démarrage : ALL, SOUND, MESSAGE, VOLTAGE, LOGO ou NONE.</td></tr>
-<tr><td class="num">36</td><td><code>BLTime</code></td><td>Durée du rétroéclairage.</td></tr>
-<tr><td class="num">37</td><td><code>BLMin</code></td><td>Luminosité minimale (écran en veille).</td></tr>
-<tr><td class="num">38</td><td><code>BLMax</code></td><td>Luminosité maximale.</td></tr>
-<tr><td class="num">39</td><td><code>BLTxRx</code></td><td>Allume l'écran en émission et/ou en réception.</td></tr>
-<tr><td class="num">40</td><td><code>Beep</code></td><td>Bip des touches.</td></tr>
-<tr><td class="num">41</td><td><code>Roger</code></td><td>Bip de fin d'émission.</td></tr>
-<tr><td class="num">42</td><td><code>STE</code></td><td>Supprime le souffle en fin de réception.</td></tr>
-<tr><td class="num">43</td><td><code>RP STE</code></td><td>Idem, pour les relais.</td></tr>
-<tr><td class="num">44</td><td><code>1 Call</code></td><td>Canal d'appel rapide (appui long sur <kbd>9</kbd>).</td></tr>
-<tr><td class="num">45</td><td><code>UPCode</code></td><td>Code DTMF envoyé en début d'émission.</td></tr>
-<tr><td class="num">46</td><td><code>DWCode</code></td><td>Code DTMF envoyé en fin d'émission.</td></tr>
-<tr><td class="num">47</td><td><code>PTT ID</code></td><td>Choisit d'envoyer UPCode et/ou DWCode.</td></tr>
-<tr><td class="num">48</td><td><code>D ST</code></td><td>Entendre les tonalités DTMF émises.</td></tr>
-<tr><td class="num">49</td><td><code>D Prel</code></td><td>Délai avant l'envoi DTMF.</td></tr>
-<tr><td class="num">50</td><td><code>D Live</code></td><td>Affiche à l'écran les codes DTMF reçus.</td></tr>
-<tr><td class="num">51</td><td><code>VOX</code></td><td>Sensibilité du déclenchement vocal.</td></tr>
-<tr><td class="num">52</td><td><code>SysInf</code></td><td>Informations système sur plusieurs pages (flèches) : version, compilation, batterie, mémoire, QR codes.</td></tr>
+<tr><td class="num">29</td><td class="num">31</td><td><code>TxTOut</code></td><td>Durée maximale d'une émission.</td></tr>
+<tr><td class="num">30</td><td class="num">32</td><td><code>BatSav</code></td><td>Économie de batterie (OFF, 1:1 à 1:5).</td></tr>
+<tr><td class="num">31</td><td class="num">33</td><td><code>BatTxt</code></td><td>Affiche la tension ou le pourcentage dans la barre d'état.</td></tr>
+<tr><td class="num">32</td><td class="num">34</td><td><code>Mic</code></td><td>Sensibilité du micro.</td></tr>
+<tr><td class="num">33</td><td class="num">35</td><td><code>MicBar</code></td><td>Barre de niveau micro pendant l'émission.</td></tr>
+<tr><td class="num">34</td><td class="num">36</td><td><code>ChDisp</code></td><td>Style d'affichage des canaux (nom, fréquence…).</td></tr>
+<tr><td class="num">35</td><td class="num">37</td><td><code>POnMsg</code></td><td>Écran de démarrage : ALL, SOUND, MESSAGE, VOLTAGE, LOGO ou NONE.</td></tr>
+<tr><td class="num">36</td><td class="num">38</td><td><code>BLTime</code></td><td>Durée du rétroéclairage.</td></tr>
+<tr><td class="num">37</td><td class="num">39</td><td><code>BLMin</code></td><td>Luminosité minimale (écran en veille).</td></tr>
+<tr><td class="num">38</td><td class="num">40</td><td><code>BLMax</code></td><td>Luminosité maximale.</td></tr>
+<tr><td class="num">39</td><td class="num">41</td><td><code>BLTxRx</code></td><td>Allume l'écran en émission et/ou en réception.</td></tr>
+<tr><td class="num">40</td><td class="num">42</td><td><code>Beep</code></td><td>Bip des touches.</td></tr>
+<tr><td class="num">41</td><td class="num">43</td><td><code>Roger</code></td><td>Bip de fin d'émission.</td></tr>
+<tr><td class="num">42</td><td class="num">44</td><td><code>STE</code></td><td>Supprime le souffle en fin de réception.</td></tr>
+<tr><td class="num">43</td><td class="num">45</td><td><code>RP STE</code></td><td>Idem, pour les relais.</td></tr>
+<tr><td class="num">44</td><td class="num">46</td><td><code>1 Call</code></td><td>Canal d'appel rapide (appui long sur <kbd>9</kbd>).</td></tr>
+<tr><td class="num">45</td><td class="num">47</td><td><code>UPCode</code></td><td>Code DTMF envoyé en début d'émission.</td></tr>
+<tr><td class="num">46</td><td class="num">48</td><td><code>DWCode</code></td><td>Code DTMF envoyé en fin d'émission.</td></tr>
+<tr><td class="num">47</td><td class="num">49</td><td><code>PTT ID</code></td><td>Choisit d'envoyer UPCode et/ou DWCode.</td></tr>
+<tr><td class="num">48</td><td class="num">50</td><td><code>D ST</code></td><td>Entendre les tonalités DTMF émises.</td></tr>
+<tr><td class="num">49</td><td class="num">51</td><td><code>D Prel</code></td><td>Délai avant l'envoi DTMF.</td></tr>
+<tr><td class="num">50</td><td class="num">52</td><td><code>D Live</code></td><td>Affiche à l'écran les codes DTMF reçus.</td></tr>
+<tr><td class="num">51</td><td class="num">53</td><td><code>VOX</code></td><td>Sensibilité du déclenchement vocal.</td></tr>
+<tr><td class="num">52</td><td class="num">54</td><td><code>SysInf</code></td><td>Informations système sur plusieurs pages (flèches) : version, compilation, batterie, mémoire, QR codes.</td></tr>
 </table>
 
-<h3>Réglages avancés (53 à 72)</h3>
+<h3>Réglages avancés</h3>
 <table>
-<tr><td class="num">53</td><td><code>RxMode</code></td><td>Mode de réception : voir la rubrique Double écoute.</td></tr>
-<tr><td class="num">54</td><td><code>Sql</code></td><td>Seuil du squelch.</td></tr>
-<tr><td class="num">55</td><td><code>SetPwr</code></td><td>Puissance USER : LOW 1 (&lt; 20 mW), LOW 2 (125 mW), LOW 3 (250 mW), LOW 4 (500 mW), LOW 5 (1 W), MID (2 W), HIGH (5 W), valeurs approximatives.</td></tr>
-<tr><td class="num">56</td><td><code>SetPTT</code></td><td>PTT CLASSIC ou ONEPUSH.</td></tr>
-<tr><td class="num">57</td><td><code>SetTOT</code></td><td>Alerte de dépassement de durée d'émission : OFF, SOUND, VISUAL, ALL.</td></tr>
-<tr><td class="num">58</td><td><code>SetEOT</code></td><td>Alerte de fin d'émission, mêmes choix.</td></tr>
-<tr><td class="num">59</td><td><code>SetCtr</code></td><td>Contraste de l'écran.</td></tr>
-<tr><td class="num">60</td><td><code>SetInv</code></td><td>Écran en négatif (confortable la nuit).</td></tr>
-<tr><td class="num">61</td><td><code>SetLck</code></td><td>Ce que bloque le verrouillage (voir Verrouillage).</td></tr>
-<tr><td class="num">62</td><td><code>SetMet</code></td><td>Style du S-mètre : CLASSIC ou TINY.</td></tr>
-<tr><td class="num">63</td><td><code>SetGUI</code></td><td>Interface : CLASSIC (gros caractères) ou TINY (plus d'informations).</td></tr>
-<tr><td class="num">64</td><td><code>SetRxA</code></td><td>Profil audio. En FM : FLAT (le plus neutre), CLEAN (par défaut), MID, BOOST (signaux faibles, bruit ambiant), MAX (haut-parleur externe). En AM : SHARP (sélectif), STOCK (comme d'origine), OPEN (plus large).</td></tr>
-<tr><td class="num">65</td><td><code>SetTmr</code></td><td>Affiche les chronos de réception et d'émission.</td></tr>
-<tr><td class="num">66</td><td><code>SetOff</code></td><td>Délai avant la mise en veille profonde (OFF, 1 min à 2 h).</td></tr>
-<tr><td class="num">67</td><td><code>SetNFM</code></td><td>FM étroite : Narrow ou Narrower.</td></tr>
-<tr><td class="num">68</td><td><code>SetVol</code></td><td>Ajustement fin du volume.</td></tr>
-<tr><td class="num">69</td><td><code>SetKey</code></td><td>Touche qui active le mode RescueOps au démarrage.</td></tr>
-<tr><td class="num">70</td><td><code>SetScn</code></td><td>Moteur de scan : NORMAL ou FAST (plus rapide, par défaut).</td></tr>
-<tr><td class="num">71</td><td><code>SetSav</code></td><td>Écran de veille : OFF, LOGO, LOGO+ ou MATRIX. Ne fonctionne qu'avec une durée de rétroéclairage limitée.</td></tr>
-<tr><td class="num">72</td><td><code>SetCfg</code></td><td>Choix de la banque de configuration (CFG M, CFG 1 à 4), sans redémarrer.</td></tr>
+<tr><td class="num">53</td><td class="num">55</td><td><code>RxMode</code></td><td>Mode de réception : voir la rubrique Double écoute.</td></tr>
+<tr><td class="num">54</td><td class="num">56</td><td><code>Sql</code></td><td>Seuil du squelch.</td></tr>
+<tr><td class="num">55</td><td class="num">57</td><td><code>SetPwr</code></td><td>Puissance USER : LOW 1 (&lt; 20 mW), LOW 2 (125 mW), LOW 3 (250 mW), LOW 4 (500 mW), LOW 5 (1 W), MID (2 W), HIGH (5 W), valeurs approximatives.</td></tr>
+<tr><td class="num">56</td><td class="num">58</td><td><code>SetPTT</code></td><td>PTT CLASSIC ou ONEPUSH.</td></tr>
+<tr><td class="num">57</td><td class="num">59</td><td><code>SetTOT</code></td><td>Alerte de dépassement de durée d'émission : OFF, SOUND, VISUAL, ALL.</td></tr>
+<tr><td class="num">58</td><td class="num">60</td><td><code>SetEOT</code></td><td>Alerte de fin d'émission, mêmes choix.</td></tr>
+<tr><td class="num">59</td><td class="num">61</td><td><code>SetCtr</code></td><td>Contraste de l'écran.</td></tr>
+<tr><td class="num">60</td><td class="num">62</td><td><code>SetInv</code></td><td>Écran en négatif (confortable la nuit).</td></tr>
+<tr><td class="num">61</td><td class="num">63</td><td><code>SetLck</code></td><td>Ce que bloque le verrouillage (voir Verrouillage).</td></tr>
+<tr><td class="num">62</td><td class="num">64</td><td><code>SetMet</code></td><td>Style du S-mètre : CLASSIC ou TINY.</td></tr>
+<tr><td class="num">63</td><td class="num">65</td><td><code>SetGUI</code></td><td>Interface : CLASSIC (gros caractères) ou TINY (plus d'informations).</td></tr>
+<tr><td class="num">64</td><td class="num">66</td><td><code>SetRxA</code></td><td>Profil audio. En FM : FLAT (le plus neutre), CLEAN (par défaut), MID, BOOST (signaux faibles, bruit ambiant), MAX (haut-parleur externe). En AM : SHARP (sélectif), STOCK (comme d'origine), OPEN (plus large).</td></tr>
+<tr><td class="num">65</td><td class="num">67</td><td><code>SetRxG</code></td><td>Coupe le souffle entendu entre les mots de votre correspondant.</td></tr>
+<tr><td class="num">66</td><td class="num">68</td><td><code>SetTmr</code></td><td>Affiche les chronos de réception et d'émission.</td></tr>
+<tr><td class="num">67</td><td class="num">69</td><td><code>SetOff</code></td><td>Délai avant la mise en veille profonde (OFF, 1 min à 2 h).</td></tr>
+<tr><td class="num">68</td><td class="num">70</td><td><code>SetNFM</code></td><td>FM étroite : Narrow ou Narrower.</td></tr>
+<tr><td class="num">69</td><td class="num">71</td><td><code>SetVol</code></td><td>Ajustement fin du volume.</td></tr>
+<tr><td class="num">70</td><td class="num">72</td><td><code>SetKey</code></td><td>Touche qui active le mode RescueOps au démarrage.</td></tr>
+<tr><td class="num">71</td><td class="num">73</td><td><code>SetScn</code></td><td>Moteur de scan : NORMAL ou FAST (plus rapide, par défaut).</td></tr>
+<tr><td class="num">72</td><td class="num">74</td><td><code>SetSav</code></td><td>Écran de veille : OFF, LOGO, LOGO+ ou MATRIX. Ne fonctionne qu'avec une durée de rétroéclairage limitée.</td></tr>
+<tr><td class="num">73</td><td class="num">75</td><td><code>SetCfg</code></td><td>Choix de la banque de configuration (CFG M, CFG 1 à 4), sans redémarrer.</td></tr>
+<tr><td class="num">74</td><td class="num">76</td><td><code>SetFnt</code></td><td>Le dessin des chiffres et des petits textes de la radio.</td></tr>
+<tr><td class="num">–</td><td class="num">77</td><td><code>GPS</code></td><td>Allume le récepteur GPS de la radio.</td></tr>
+<tr><td class="num">–</td><td class="num">78</td><td><code>GpsTZ</code></td><td>Le décalage entre l’heure des satellites et la vôtre.</td></tr>
+<tr><td class="num">–</td><td class="num">79</td><td><code>GpsDST</code></td><td>Ajoute l’heure d’été. Daylight Saving Time.</td></tr>
+<tr><td class="num">75</td><td class="num">80</td><td><code>MyCall</code></td><td>L’indicatif de votre station, 10 caractères au plus.</td></tr>
+<tr><td class="num">76</td><td class="num">81</td><td><code>AprsRx</code></td><td>Écoute en fond les messages et positions APRS (Automatic Packet Reporting System), un système de radioamateurs. Non disponible dans ce firmware.</td></tr>
+<tr><td class="num">77</td><td class="num">82</td><td><code>AprsAk</code></td><td>Répond automatiquement qu’un message APRS est bien arrivé. Non disponible dans ce firmware.</td></tr>
+<tr><td class="num">78</td><td class="num">83</td><td><code>AprsBn</code></td><td>Envoie régulièrement votre position par APRS. Non disponible dans ce firmware.</td></tr>
+<tr><td class="num">79</td><td class="num">84</td><td><code>RfLog</code></td><td>Garde dans la radio la liste des émissions et réceptions.</td></tr>
+<tr><td class="num">–</td><td class="num">85</td><td><code>KeyMap</code></td><td>Place les fonctions du clavier comme sur l’UV-K1, ou comme d’origine sur l’UV-K10 Pro.</td></tr>
+<tr><td class="num">–</td><td class="num">86</td><td><code>KeyInf</code></td><td>Affiche sur la radio un rappel des raccourcis du clavier.</td></tr>
+<tr><td class="num">–</td><td class="num">87</td><td><code>SetRGB</code></td><td>La couleur de l’éclairage de l’écran. RGB : rouge, vert, bleu.</td></tr>
 </table>
 
-<h3>Menu caché (73 à 78)</h3>
+<h3>Menu caché (80 à 85 sur l'UV-K1, 88 à 92 sur l'UV-K10 Pro)</h3>
 <p>Pour l'ouvrir : radio éteinte, maintenez <b>PTT + SIDE 1</b> en l'allumant, puis relâchez. Les réglages apparaissent dans la catégorie <b>Service</b>.</p>
 <table>
-<tr><td class="num">73</td><td><code>F Lock</code></td><td>Plan de bandes autorisées en émission (CE HAM pour un radioamateur européen, PMR 446, DISABLE ALL…).</td></tr>
-<tr><td class="num">74</td><td><code>350 En</code></td><td>Active la réception sur 350 MHz.</td></tr>
-<tr><td class="num">75</td><td><code>BatCal</code></td><td>Étalonnage de la tension batterie (comparer avec un multimètre).</td></tr>
-<tr><td class="num">76</td><td><code>BatTyp</code></td><td>Type de batterie, utilisé pour le pourcentage : 1400 mAh K1 ou 2500 mAh K1 pour l'UV-K1.</td></tr>
-<tr><td class="num">77</td><td><code>SetNav</code></td><td>Navigation UV-K5 (haut/bas) ou UV-K1 (gauche/droite).</td></tr>
-<tr><td class="num">78</td><td><code>Reset</code></td><td>Remise à zéro : VFO (réglages des canaux) ou ALL (tout).</td></tr>
+<tr><td class="num">80</td><td class="num">88</td><td><code>F Lock</code></td><td>Plan de bandes autorisées en émission (CE HAM pour un radioamateur européen, PMR 446, DISABLE ALL…).</td></tr>
+<tr><td class="num">81</td><td class="num">89</td><td><code>350 En</code></td><td>Active la réception sur 350 MHz.</td></tr>
+<tr><td class="num">82</td><td class="num">90</td><td><code>BatCal</code></td><td>Étalonnage de la tension batterie (comparer avec un multimètre).</td></tr>
+<tr><td class="num">83</td><td class="num">91</td><td><code>BatTyp</code></td><td>Type de batterie, utilisé pour le pourcentage : 1400 mAh K1 ou 2500 mAh K1 pour l'UV-K1.</td></tr>
+<tr><td class="num">84</td><td class="num">–</td><td><code>SetNav</code></td><td>Navigation UV-K5 (haut/bas) ou UV-K1 (gauche/droite).</td></tr>
+<tr><td class="num">85</td><td class="num">92</td><td><code>Reset</code></td><td>Remise à zéro : VFO (réglages des canaux) ou ALL (tout).</td></tr>
+<tr><td class="num">–</td><td class="num">93</td><td><code>BlueTh</code></td><td>Allume le Bluetooth de l’UV-K10 Pro pour régler la radio sans câble ni boîtier.</td></tr>
 </table>
 <div class="note">Les numéros indiqués sont ceux de l'édition Fusion v6 complète. Ils peuvent différer légèrement selon la version installée : vérifiez le nom du réglage à l'écran.</div>
 </div>

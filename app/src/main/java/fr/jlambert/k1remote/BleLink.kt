@@ -80,6 +80,10 @@ class BleLink(
         val CTL: UUID = UUID.fromString("6e400005-b5a3-f393-e0a9-e50e24dcca9e")   // commandes du boîtier
         val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
         const val NAME = "K1 Relais"
+        const val FIND_MS = 12_000L
+        /** Le boîtier raccroche lui-même après 15 s sans chiffrement (45 s pendant une association, 90 s avec un code). */
+        const val SECURE_MS = 20_000L
+        const val BOND_MS = 95_000L
 
         /** Supprime l'appairage Android avec le boîtier (méthode cachée d'Android). */
         fun forget(ctx: Context, address: String) {
@@ -162,6 +166,13 @@ class BleLink(
     @Volatile private var lastWriteStatus = BluetoothGatt.GATT_SUCCESS
     @Volatile private var lastDescStatus = BluetoothGatt.GATT_SUCCESS
 
+    @Volatile private var deadline = 0L
+    @Volatile private var found = false
+    /** Radio branchée au boîtier, d'après le dernier STATE. */
+    @Volatile private var lastRadio = false
+    /** Premier STATE reçu : lisible seulement une fois la liaison chiffrée, il prouve que le boîtier accepte les commandes. */
+    private val stateSeen = java.util.concurrent.CountDownLatch(1)
+
     fun open() {
         val dev: BluetoothDevice = adapter(ctx)?.getRemoteDevice(address) ?: run {
             onLost("Bluetooth indisponible"); return
@@ -169,8 +180,14 @@ class BleLink(
         gatt = if (Build.VERSION.SDK_INT >= 23)
             dev.connectGatt(ctx, false, callback, BluetoothDevice.TRANSPORT_LE)
         else dev.connectGatt(ctx, false, callback)
-        // Sans réponse au bout de 12 s : on abandonne
-        main.postDelayed({ if (!ready && !closed) fail("Boîtier introuvable") }, 12_000)
+        // Chaque étape a son délai (0.97) : 12 s pour trouver le boîtier, puis celui de la liaison chiffrée, puis celui de l'association
+        deadline = android.os.SystemClock.elapsedRealtime() + FIND_MS
+        main.postDelayed(object : Runnable {
+            override fun run() {
+                if (ready || closed) return
+                if (android.os.SystemClock.elapsedRealtime() > deadline) fail(if (found) "Le boîtier refuse la liaison (association à refaire ?)" else "Boîtier introuvable") else main.postDelayed(this, 500)
+            }
+        }, 500)
     }
 
     private fun fail(msg: String) {
@@ -202,14 +219,25 @@ class BleLink(
             val st = svc.getCharacteristic(STATE)
             stateChar = st
             if (rx == null || tx == null) { fail("Boîtier K1 Relais incomplet"); return }
+            found = true; val from = android.os.SystemClock.elapsedRealtime(); deadline = from + SECURE_MS
             // Les opérations GATT doivent se suivre : on les enchaîne hors du fil Bluetooth
             Thread({
+                // Association en cours : l'utilisateur répond peut-être encore à la demande du téléphone
+                fun bonding() = runCatching { g.device.bondState == BluetoothDevice.BOND_BONDING }.getOrDefault(false)
+                fun patient() { while (!closed && bonding() && android.os.SystemClock.elapsedRealtime() - from < BOND_MS) { deadline = android.os.SystemClock.elapsedRealtime() + SECURE_MS; Thread.sleep(300) } }
+                patient()
                 // La liaison n'est déclarée prête que si le flux de la radio est réellement ouvert
+                if (!enableNotify(g, tx)) { patient() }
                 if (!enableNotify(g, tx)) { fail("Le boîtier refuse la liaison (association à refaire ?)"); return@Thread }
                 // STATE lu même si ses notifications sont refusées (version du boîtier, autorisation BOOT)
-                if (st != null) { enableNotify(g, st); g.readCharacteristic(st) }
+                if (st != null) {
+                    enableNotify(g, st)
+                    // Prêt seulement quand STATE est vraiment arrivé (0.97) : avant, les premières commandes pouvaient partir trop tôt
+                    while (!closed && stateSeen.count > 0) { g.readCharacteristic(st); if (stateSeen.await(1200, TimeUnit.MILLISECONDS)) break; patient() }
+                    if (closed) return@Thread
+                }
                 ready = true
-                main.post { onReady() }
+                main.post { onReady(); onRadio(lastRadio) }
             }, "k1-ble-setup").start()
         }
 
@@ -224,7 +252,9 @@ class BleLink(
                     if (value.size > 1) relayVersion = String(value, 1, value.size - 1)
                     progState = value[0].toInt() and 6
                     val radio = value[0].toInt() and 1 == 1
-                    main.post { onRadio(radio) }
+                    lastRadio = radio
+                    if (ready) main.post { onRadio(radio) }        // avant « prêt », l'écran principal ne connaît pas encore cette liaison
+                    stateSeen.countDown()
                 }
             }
         }
@@ -237,12 +267,13 @@ class BleLink(
             if (Build.VERSION.SDK_INT < 33) handle(c, c.value ?: return)
         }
 
-        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) =
-            handle(c, value)
+        override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray, status: Int) {
+            if (status == BluetoothGatt.GATT_SUCCESS) handle(c, value)
+        }
 
         @Deprecated("Android < 13")
         override fun onCharacteristicRead(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
-            if (Build.VERSION.SDK_INT < 33) handle(c, c.value ?: return)
+            if (Build.VERSION.SDK_INT < 33 && status == BluetoothGatt.GATT_SUCCESS) handle(c, c.value ?: return)
         }
 
         override fun onCharacteristicWrite(g: BluetoothGatt, c: BluetoothGattCharacteristic, status: Int) {
@@ -312,10 +343,10 @@ class BleLink(
     }
 
     /** Intensité de la lumière du boîtier : 0 éteinte, 1 faible, 2 normale. */
-    fun setLed(level: Int) = control(byteArrayOf(0x01, level.coerceIn(0, 2).toByte()))
+    fun setLed(level: Int, done: (Boolean) -> Unit = {}) = control(byteArrayOf(0x01, level.coerceIn(0, 2).toByte()), done)
 
     /** Veille du boîtier après [minutes] sans radio (0 = jamais). Ignoré par les boîtiers 1.0/1.1. */
-    fun setSleep(minutes: Int) = control(byteArrayOf(0x02, minutes.coerceIn(0, 240).toByte()))
+    fun setSleep(minutes: Int, done: (Boolean) -> Unit = {}) = control(byteArrayOf(0x02, minutes.coerceIn(0, 240).toByte()), done)
 
     /** Dernière demande de chaque commande du boîtier (lumière, veille, programmation) : seule la plus récente compte. */
     private val controlSeq = java.util.concurrent.atomic.AtomicIntegerArray(8)
@@ -325,16 +356,15 @@ class BleLink(
      * à la connexion, la liaison lit encore l'état du boîtier et la commande était perdue.
      */
     @Suppress("DEPRECATION")
-    private fun control(v: ByteArray) {
-        val g = gatt ?: return
-        val c = ctl ?: return
+    private fun control(v: ByteArray, answer: (Boolean) -> Unit = {}) {
+        val g = gatt; val c = ctl
+        if (g == null || c == null) { answer(false); return }
         val op = v[0].toInt() and 7
         val seq = controlSeq.incrementAndGet(op)
         Thread({
             for (attempt in 0 until 20) {
-                if (closed || controlSeq.get(op) != seq) return@Thread
+                if (closed || controlSeq.get(op) != seq) { answer(false); return@Thread }
                 val done = synchronized(writeLock) {
-                    if (closed || controlSeq.get(op) != seq) return@Thread
                     if (!settled()) false else {
                         lastWriteStatus = BluetoothGatt.GATT_SUCCESS
                         val ok = if (Build.VERSION.SDK_INT >= 33)
@@ -345,10 +375,10 @@ class BleLink(
                         else lastWriteStatus == BluetoothGatt.GATT_SUCCESS
                     }
                 }
-                if (done) return@Thread
+                if (done) { answer(true); return@Thread }
                 Thread.sleep(100)                 // hors du verrou : le PTT garde la priorité
             }
-            Journal.add("Boîtier : commande ${v[0]} non acceptée")
+            Journal.add("Boîtier : commande ${v[0]} non acceptée"); answer(false)
         }, "k1-ble-led").start()
     }
 

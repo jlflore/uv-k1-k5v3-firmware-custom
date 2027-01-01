@@ -138,12 +138,14 @@ class MainActivity : Activity() {
 
     private fun request(c: RadioLink?, cmd: ByteArray, timeoutMs: Long): ByteArray? {
         c ?: return null
+        if (pageClient != null) return null            // liaison prêtée : aucune demande d'ici, même déjà programmée
         val op = cmd[4].toInt() and 0xFF
         // Une seule commande en vol à la fois, quel que soit son code (0.63) : le firmware n'a
         // qu'une place pour la commande reçue (KEYBOARD_TakeCommand) ; deux commandes envoyées
         // coup sur coup depuis deux fils (surveillance 05, état 09, réglage 01…) pouvaient
         // s'écraser. Les réponses restent triées par leur code.
         synchronized(cmdLock) {
+            if (pageClient != null) return null
             val q = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
             synchronized(waiting) { waiting[op] = q }
             try {
@@ -361,11 +363,21 @@ class MainActivity : Activity() {
         synchronized(waiting) { waiting.values.forEach { it.offer(ByteArray(0)) } }
         return object : PageLoan {
             private val over = java.util.concurrent.atomic.AtomicBoolean(false)
+            private val guard = PageGuard { android.os.SystemClock.elapsedRealtime() }
+            private val mine get() = !over.get() && cdc === c && pageClient === client
             override val label = c.label
             // cmdLock : une commande de l'écran principal déjà partie finit d'abord
-            // « rendu » revérifié sous le verrou : un « maintenu » qui attendait ne peut pas partir après le « relâché » final
-            override fun write(bytes: ByteArray) = synchronized(cmdLock) { !over.get() && cdc === c && pageClient === client && c.write(bytes) }
-            override fun relay(op: Int, value: Int): Boolean { val b = c as? BleLink ?: return false; if (over.get()) return false; if (op == 1) b.setLed(value) else b.setSleep(value); return true }
+            // « rendu » et la garde du PTT sont revus sous le verrou : un « maintenu » qui attendait ne part pas après le « relâché » final
+            override fun write(bytes: ByteArray) = synchronized(cmdLock) { mine && guard.allow(bytes) && c.write(bytes) }
+            override fun relay(op: Int, value: Int, done: (Boolean) -> Unit) {
+                val b = c as? BleLink
+                if (b == null || !mine) done(false) else if (op == 1) b.setLed(value, done) else b.setSleep(value, done)
+            }
+            override fun visible(on: Boolean) { if (guard.visible(on)) release() }
+            private fun release() { runCatching { pttExec.execute { repeat(2) { synchronized(cmdLock) { if (mine && !guard.held) runCatching { c.write(K5ViewerProtocol.ptt(false)) } } } } } }
+            /** Durée maximale et page figée : surveillées ici, pas dans la page. */
+            private val watch = object : Runnable { override fun run() { if (!mine) return; if (guard.expired()) release(); ui.postDelayed(this, 200) } }
+            init { ui.postDelayed(watch, 200) }
             override fun end() {
                 if (!over.compareAndSet(false, true)) return
                 runCatching { pttExec.execute { runCatching { c.write(K5ViewerProtocol.ptt(false)) }; synchronized(cmdLock) { runCatching { c.write(K5ViewerProtocol.ptt(false)) } }; ui.post { if (pageClient === client) endLoan() } } }

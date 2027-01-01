@@ -403,8 +403,9 @@ class RadioMenuActivity : Activity() {
         host.removeAllViews()
         if (query.isNotBlank()) {
             val hits = RadioMenu.search(query, model)
-            host.addView(if (hits.isEmpty()) info("Aucun réglage trouvé. Essayez le nom affiché par la radio, par exemple « Sql ».", null) {}
-                else grid(hits.map { numbered(it, RadioMenu.sectionOf(it).name) }), k.lp(top = 12))
+            val more = RadioMenu.searchFixed(query, model)
+            host.addView(if (hits.isEmpty() && more.isEmpty()) info("Aucun réglage trouvé. Essayez le nom affiché par la radio, par exemple « Sql ».", null) {}
+                else grid((hits.map { RadioMenu.number(it.pos, model) to numbered(it, RadioMenu.sectionOf(it).name) } + more.map { it.number(model)!! to fixedRow(it) }).sortedBy { it.first }.map { it.second }), k.lp(top = 12))
             return
         }
         host.addView(LinearLayout(this).apply {
@@ -417,7 +418,7 @@ class RadioMenuActivity : Activity() {
                 }, LinearLayout.LayoutParams(0, k.dp(44), 1f))
             }
         }, k.lp(top = 12))
-        if (prefs.menuByNumber) host.addView(grid(RadioMenu.settings(model).map { numbered(it, it.radio) }), k.lp(top = 12))
+        if (prefs.menuByNumber) host.addView(grid((RadioMenu.settings(model).map { RadioMenu.number(it.pos, model) to numbered(it, it.radio) } + RadioMenu.fixed(model).map { it.number(model)!! to fixedRow(it) }).sortedBy { it.first }.map { it.second }), k.lp(top = 12))
         else if (prefs.menuTiles) RadioMenu.SECTIONS.chunked(if (k.wide) 4 else 2).forEach { line ->
             host.addView(LinearLayout(this).apply {
                 line.forEachIndexed { i, s -> addView(tile(s), LinearLayout.LayoutParams(0, k.dp(118), 1f).apply { if (i > 0) marginStart = k.dp(10) }) }
@@ -456,12 +457,12 @@ class RadioMenuActivity : Activity() {
 
     private fun value(s: RadioMenu.Setting) = values[s.pos]?.let { s.label(it, model) } ?: if (RadioMenu.isAction(s)) "Choisir" else "—"
 
-    private fun numbered(s: RadioMenu.Setting, second: String) = touchable(LinearLayout(this).apply {
+    private fun numbered(s: RadioMenu.Setting, second: String) = withHelp(s.radio, title(s), touchable(LinearLayout(this).apply {
         gravity = Gravity.CENTER_VERTICAL; minimumHeight = k.dp(56); setPadding(k.dp(14), k.dp(6), k.dp(14), k.dp(6))
         addView(k.text(RadioMenu.number(s.pos, model).toString(), 20f, bold = true), LinearLayout.LayoutParams(k.dp(44), -2))
         addView(two(s.name, second), LinearLayout.LayoutParams(0, -2, 1f))
         addView(k.text(value(s), 15f, bold = true).apply { gravity = Gravity.END; maxLines = 2; maxWidth = k.dp(130) }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = k.dp(8) })
-    }) { go(RadioMenu.sectionOf(s).id, s.pos) }
+    }) { go(RadioMenu.sectionOf(s).id, s.pos) })
 
     // ---- sous-menu
 
@@ -474,7 +475,42 @@ class RadioMenuActivity : Activity() {
                     " Touchez l'autre fréquence, en haut, pour changer de ligne." +
                     (if (snap?.selectedLine?.kind == RadioStatus.LineKind.MEMORY) " Le canal ${snap?.selectedLine?.number} est enregistré à chaque choix." else ""), null) {}, k.lp(top = 4))
         }
-        body.addView(grid(sec.settings.filter { it.on(model) && it.pos !in unread }.map { setting(it) }), k.lp(top = 12))
+        body.addView(grid(sec.settings.filter { it.on(model) && it.pos !in unread }.map { setting(it) } + RadioMenu.fixed(model).filter { it.section == sec.id }.map { fixedRow(it) }), k.lp(top = 12))
+    }
+
+    /** Menu montré à son numéro d'origine, mais qui ne se règle pas ici. */
+    private fun fixedRow(f: RadioMenu.Fixed): View = withHelp(f.radio, "${f.number(model)} · ${f.name}", LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL; minimumHeight = k.dp(56); setPadding(k.dp(14), k.dp(6), k.dp(14), k.dp(6)); if (f.off) alpha = 0.55f
+        addView(k.text(f.number(model).toString(), 20f, bold = true), LinearLayout.LayoutParams(k.dp(44), -2))
+        addView(two(f.name, "${f.radio} · ${f.where}"), LinearLayout.LayoutParams(0, -2, 1f))
+    })
+
+    // ---- aide de chaque menu, la même que dans la page (assets/page/aidemenus.js)
+
+    private val aide: org.json.JSONObject by lazy {
+        runCatching { assets.open("page/aidemenus.js").use { it.reader().readText() }.let { t -> org.json.JSONObject(t.substring(t.indexOf("= {") + 2, t.lastIndexOf('}') + 1)) } }.getOrDefault(org.json.JSONObject())
+    }
+
+    /** La ligne, et à sa droite un « i » : l'ouvrir ne change ni le réglage ni la place dans la liste. */
+    private fun withHelp(radio: String, title: String, v: View): View = if (!aide.has(radio)) v else LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        addView(v, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(FrameLayout(context).apply {
+            contentDescription = "Aide : $radio"; background = Ui.ripple(context, android.graphics.Color.TRANSPARENT, 0f, night = p.night); setOnClickListener { help(radio, title) }
+            addView(k.text("i", 14f, p.muted, true).apply { gravity = Gravity.CENTER; includeFontPadding = false; background = Ui.shape(context, android.graphics.Color.TRANSPARENT, 999f, p.muted, 1.5f) }, FrameLayout.LayoutParams(k.dp(24), k.dp(24), Gravity.CENTER))
+        }, LinearLayout.LayoutParams(k.dp(46), k.dp(56)))
+    }
+
+    private fun help(radio: String, title: String) {
+        val h = aide.getJSONObject(radio)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun part(t: String, x: String) { if (x.isEmpty()) return; col.addView(k.text(t, 15f, bold = true), k.lp(top = 12)); col.addView(k.text(x, 15f).apply { setLineSpacing(0f, 1.15f) }, k.lp(top = 2)) }
+        part("À quoi ça sert", h.optString("w")); part("Quand l'utiliser", h.optString("q"))
+        h.optJSONArray("v")?.let { v -> part("Ce que changent les valeurs", (0 until v.length()).joinToString("\n") { i -> v.getJSONArray(i).let { "${it.getString(0)} : ${it.getString(1)}" } }) }
+        part("Pour débuter", h.optString("c")); part("Attention", h.optString("a"))
+        val most = (resources.displayMetrics.heightPixels * 0.6).toInt()
+        val scroll = object : ScrollView(this) { override fun onMeasure(w: Int, x: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST)) }.apply { addView(col) }
+        Sheet.show(this, title, "Affiché « $radio » sur la radio", scroll, listOf(Sheet.Btn("Fermer")))
     }
 
     private fun setting(s: RadioMenu.Setting): View = LinearLayout(this).apply {
@@ -505,7 +541,7 @@ class RadioMenuActivity : Activity() {
             }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = k.dp(8) })
         }
         if (!ready) head.alpha = 0.55f
-        addView(head)
+        addView(withHelp(s.radio, title(s), head), k.lp())
         if (kind is RadioMenu.Kind.Range && v != null) addView(slider(s, kind, v, head.findViewWithTag("v")), k.lp())
         if (open) addView(options(s, kind as RadioMenu.Kind.Choice, v), k.lp())
     }

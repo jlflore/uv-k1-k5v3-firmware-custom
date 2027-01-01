@@ -22,16 +22,21 @@ class RealPort {
   got(view) { if (this.onData && view.byteLength) this.onData(new Uint8Array(view.buffer, view.byteOffset, view.byteLength)); }
   lost(why) { if (this.closed) return; this.close(); this.onLost(why); }
   /** [last] : dernier envoi avant de rendre le port. */
-  close(last) { if (this.closed) return; this.closed = true; clearInterval(this.beat); if (last) this.write(last).catch(() => {}); this.end().catch(() => {}); }
+  close(last) { if (this.closed) return this.ended; this.closed = true; clearInterval(this.beat); if (last) this.write(last).catch(() => {}); return this.ended = this.end().catch(() => {}); }
 }
 
 class SerialCable extends RealPort {
   static get ok() { return 'serial' in navigator; }
   /** [all] : propose tous les ports, pas seulement ceux d'une radio Quansheng (36B7). */
-  static async open(all) {
+  /** Choix de l'appareil seulement ; rien n'est encore ouvert. */
+  static async pick(all) {
     const known = all ? [] : (await navigator.serial.getPorts()).filter(p => p.getInfo().usbVendorId === 0x36B7 && p.connected !== false);      // déjà autorisée et branchée : pas de question
-    const port = known.length === 1 ? known[0] : await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x36B7 }] }), p = new SerialCable('Câble USB'), i = port.getInfo(), id = x => (x || 0).toString(16).toUpperCase().padStart(4, '0');
+    const port = known.length === 1 ? known[0] : await navigator.serial.requestPort(all ? {} : { filters: [{ usbVendorId: 0x36B7 }] }), i = port.getInfo();
     if (!i.usbVendorId) throw Object.assign(new Error('port interne de l’ordinateur'), { name: 'PasUneRadio', step: 'open', port: 'sans numéro USB' });      // sur Mac : Bluetooth-Incoming-Port, debug-console… s'ouvrent mais ne répondent jamais
+    return port;
+  }
+  static async from(port) {
+    const p = new SerialCable('Câble USB'), i = port.getInfo(), id = x => (x || 0).toString(16).toUpperCase().padStart(4, '0'); p.again = () => SerialCable.from(port);
     for (let k = 0; ; k++) {                      // un port tout juste branché ou refermé refuse parfois la première ouverture
       try { await port.open({ baudRate: 38400, bufferSize: 4096 }); break; }
       catch (e) { if (k < 3 && e.name !== 'SecurityError') { await new Promise(r => setTimeout(r, 500)); continue; } e.port = id(i.usbVendorId) + ':' + id(i.usbProductId); e.step = 'open'; throw e; }
@@ -52,8 +57,9 @@ class SerialCable extends RealPort {
 
 class UsbCable extends RealPort {
   static get ok() { return 'usb' in navigator; }
-  static async open() {
-    const d = await navigator.usb.requestDevice({ filters: [{ classCode: 2 }, { classCode: 0xEF }, { classCode: 10 }] }), p = new UsbCable('Câble USB');
+  static pick() { return navigator.usb.requestDevice({ filters: [{ classCode: 2 }, { classCode: 0xEF }, { classCode: 10 }] }); }
+  static async from(d) {
+    const p = new UsbCable('Câble USB'); p.again = () => UsbCable.from(d);
     await d.open();
     try {
     if (!d.configuration) await d.selectConfiguration(1);
@@ -74,9 +80,9 @@ class UsbCable extends RealPort {
 
 class RelayBox extends RealPort {
   static get ok() { return 'bluetooth' in navigator; }
-  static async open() {
-    const id = n => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`, p = new RelayBox('Boîtier Bluetooth');
-    const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [id(1)] }, { name: 'K1 Relais' }], optionalServices: [id(1)] });
+  static pick() { const s = '6e400001-b5a3-f393-e0a9-e50e24dcca9e'; return navigator.bluetooth.requestDevice({ filters: [{ services: [s] }, { name: 'K1 Relais' }], optionalServices: [s] }); }
+  static async from(dev) {
+    const id = n => `6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`, p = new RelayBox('Boîtier Bluetooth'); p.again = () => RelayBox.from(dev);
     p.dev = dev; let tx, st, info, step;
     // Le boîtier demande le chiffrement dès la connexion et raccroche s'il ne connaît pas l'appareil. Pendant une association,
     // la première tentative échoue souvent le temps d'accepter la demande de l'ordinateur : on insiste un peu.
@@ -104,8 +110,11 @@ const Cable = SerialCable.ok ? SerialCable : UsbCable;
  *  réglages simples. Son module se fige si l'on parle en même temps que lui : une demande à la fois, jamais de trame d'entretien. */
 class NativeRadio extends RealPort {
   static get ok() { return 'bluetooth' in navigator; }
-  static async open(all) {
-    const dev = await navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [0xFF12] } : { filters: [{ services: [0xFF12] }, { namePrefix: 'UV-K' }, { namePrefix: 'UV_K' }, { namePrefix: 'K10' }, { namePrefix: 'Quansheng' }], optionalServices: [0xFF12] }), p = new NativeRadio('Bluetooth de la radio');
+  static pick(all) {
+    return navigator.bluetooth.requestDevice(all ? { acceptAllDevices: true, optionalServices: [0xFF12] } : { filters: [{ services: [0xFF12] }, { namePrefix: 'UV-K' }, { namePrefix: 'UV_K' }, { namePrefix: 'K10' }, { namePrefix: 'Quansheng' }], optionalServices: [0xFF12] });
+  }
+  static async from(dev) {
+    const p = new NativeRadio('Bluetooth de la radio'); p.again = () => NativeRadio.from(dev);
     p.lite = true; p.dev = dev;
     for (let k = 0; ; k++) {
       try { const s = await (await dev.gatt.connect()).getPrimaryService(0xFF12); p.rx = await s.getCharacteristic(0xFFF2); const tx = await s.getCharacteristic(0xFFF3); tx.addEventListener('characteristicvaluechanged', e => p.got(e.target.value)); await tx.startNotifications(); break; }

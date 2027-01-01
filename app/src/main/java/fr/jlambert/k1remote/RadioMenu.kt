@@ -192,6 +192,33 @@ object RadioMenu {
             Setting(85, "Remise à zéro", "Reset", "", warning = "Efface tous vos canaux. « Tout » efface aussi vos réglages. L'étalonnage radio d'usine n'est pas touché. La radio redémarre.",
                 kindOf = of(list("Les canaux", "Tout"))))))
 
+    /**
+     * Menus de la radio qui ne se règlent pas dans cette liste : montrés à leur numéro d'origine, avec la raison (0.97).
+     * Ainsi la liste est complète, dans le même ordre que sur le poste. [off] : absent de ce firmware.
+     */
+    class Fixed(val radio: String, val name: String, val section: String, val k1: Int?, val k10: Int?, val where: String, val off: Boolean = false) {
+        fun number(model: RadioModel?) = if (model == RadioModel.K10PRO) k10 else k1
+    }
+    private const val IN_CHANNELS = "Se règle dans Canaux"
+    private const val ON_RADIO = "Se règle sur l'écran de la radio"
+    private const val IN_MORE = "Se règle dans « Plus… », Menu de la radio"
+    private const val ABSENT = "Non disponible dans ce firmware"
+    val FIXED = listOf(
+        Fixed("TxOffs", "Décalage d'émission", "freq", 8, 8, IN_CHANNELS), Fixed("ChSave", "Enregistrer un canal", "freq", 15, 15, IN_CHANNELS),
+        Fixed("ChDele", "Effacer un canal", "freq", 16, 16, IN_CHANNELS), Fixed("ChName", "Nom du canal", "freq", 17, 17, IN_CHANNELS),
+        Fixed("UPCode", "Code envoyé au début", "calls", 45, 47, IN_MORE), Fixed("DWCode", "Code envoyé à la fin", "calls", 46, 48, ON_RADIO),
+        Fixed("SysInf", "Informations système", "sys", 52, 54, ON_RADIO), Fixed("SetKey", "Touche RescueOps", "keys", 70, 72, ABSENT, true),
+        Fixed("SetCfg", "Banque de réglages", "sys", 73, 75, ON_RADIO), Fixed("GpsTZ", "Fuseau horaire du GPS", "sys", null, 78, IN_MORE),
+        Fixed("MyCall", "Indicatif de la station", "sys", 75, 80, ON_RADIO),
+        Fixed("AprsRx", "Messages APRS en arrière-plan", "sys", 76, 81, ABSENT, true), Fixed("AprsAk", "Accusé de réception APRS", "sys", 77, 82, ABSENT, true), Fixed("AprsBn", "Balise de position APRS", "sys", 78, 83, ABSENT, true),
+        Fixed("KeyInf", "Aide des touches", "keys", null, 86, ON_RADIO), Fixed("SetRGB", "Couleur de l'écran", "screen", null, 87, "Se règle dans Préférences, ou dans « Plus… »"),
+        Fixed("BatTyp", "Type de batterie", "sys", null, 91, "2600 mAh K10, seul type admis sur ce poste"), Fixed("BlueTh", "Bluetooth de la radio", "sys", null, 93, IN_MORE))
+    fun fixed(model: RadioModel?) = FIXED.filter { it.number(model) != null }.sortedBy { it.number(model) }
+    fun searchFixed(q: String, model: RadioModel?): List<Fixed> {
+        val t = q.trim(); if (t.isEmpty()) return emptyList()
+        return if (t.all { it.isDigit() }) fixed(model).filter { it.number(model).toString().startsWith(t) } else plain(t).let { x -> fixed(model).filter { x in plain(it.name) || x in plain(it.radio) } }
+    }
+
     val ALL: List<Setting> = SECTIONS.flatMap { it.settings }
     fun byPos(pos: Int) = ALL.firstOrNull { it.pos == pos }
     fun sectionOf(s: Setting) = SECTIONS.first { s in it.settings }

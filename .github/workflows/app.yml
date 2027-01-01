@@ -37,7 +37,7 @@ jobs:
       - name: Contrôle des fonctions (sans radio)
         if: always()
         run: |
-          ./gradlew --no-daemon testDebugUnitTest --tests fr.jlambert.k1remote.FunctionsTest --tests fr.jlambert.k1remote.RadioStatusTest --tests fr.jlambert.k1remote.RadioStateTest --tests fr.jlambert.k1remote.ShortcutStatesTest --tests fr.jlambert.k1remote.LightPlanTest --tests fr.jlambert.k1remote.TeamMatchTest --tests fr.jlambert.k1remote.RadioSettingsTest --tests fr.jlambert.k1remote.ScanControlTest --tests fr.jlambert.k1remote.PttControllerTest --tests fr.jlambert.k1remote.Robustesse085Test --tests fr.jlambert.k1remote.RadioMenuTest --tests fr.jlambert.k1remote.HotChannelsTest --tests fr.jlambert.k1remote.SpectrumTest --tests fr.jlambert.k1remote.RadioLogTest --tests fr.jlambert.k1remote.PageRulesTest
+          ./gradlew --no-daemon testDebugUnitTest --tests fr.jlambert.k1remote.FunctionsTest --tests fr.jlambert.k1remote.RadioStatusTest --tests fr.jlambert.k1remote.RadioStateTest --tests fr.jlambert.k1remote.ShortcutStatesTest --tests fr.jlambert.k1remote.LightPlanTest --tests fr.jlambert.k1remote.TeamMatchTest --tests fr.jlambert.k1remote.RadioSettingsTest --tests fr.jlambert.k1remote.ScanControlTest --tests fr.jlambert.k1remote.PttControllerTest --tests fr.jlambert.k1remote.Robustesse085Test --tests fr.jlambert.k1remote.RadioMenuTest --tests fr.jlambert.k1remote.HotChannelsTest --tests fr.jlambert.k1remote.SpectrumTest --tests fr.jlambert.k1remote.RadioLogTest --tests fr.jlambert.k1remote.PageRulesTest --tests fr.jlambert.k1remote.PageGuardTest
       # Signature temporaire retirée : ce fichier de travail ne peut pas être installé par erreur
       - name: APK non signé, pour le travail suivant
         run: |

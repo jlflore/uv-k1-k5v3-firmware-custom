@@ -52,6 +52,16 @@ class RadioMenuTest {
         assertTrue(RadioMenu.settings(RadioModel.K1).none { it.pos > 0x80 }); assertTrue(RadioMenu.settings(RadioModel.K10PRO).none { it.radio == "SetNav" })
     }
 
+    /** Les listes « All » du firmware F4HWN d'origine (v8.0.0 UV-K1, v8.0.1 UV-K10 Pro) : aucun numéro ne doit jamais bouger. */
+    private val f4hwnK1 = "Step,Power,RxDCS,RxCTCS,TxDCS,TxCTCS,TxODir,TxOffs,W/N,BusyCL,Compnd,Mode,TXLock,ChList,ChSave,ChDele,ChName,ScList,ScPri,PriCh1,PriCh2,ScnRev,F1Shrt,F1Long,F2Shrt,F2Long,M Long,KeyLck,TxTOut,BatSav,BatTxt,Mic,MicBar,ChDisp,POnMsg,BLTime,BLMin,BLMax,BLTxRx,Beep,Roger,STE,RP STE,1 Call,UPCode,DWCode,PTT ID,D ST,D Prel,D Live,VOX,SysInf,RxMode,Sql,SetPwr,SetPTT,SetTOT,SetEOT,SetCtr,SetInv,SetLck,SetMet,SetGUI,SetRxA,SetRxG,SetTmr,SetOff,SetNFM,SetVol,SetKey,SetScn,SetSav,SetCfg,SetFnt,MyCall,AprsRx,AprsAk,AprsBn,RfLog,F Lock,350 En,BatCal,BatTyp,SetNav,Reset".split(',')
+    private val f4hwnK10 = "Step,Power,RxDCS,RxCTCS,TxDCS,TxCTCS,TxODir,TxOffs,W/N,BusyCL,Compnd,Mode,TXLock,ChList,ChSave,ChDele,ChName,ScList,ScPri,PriCh1,PriCh2,ScnRev,F1Shrt,F1Long,F2Shrt,F2Long,F3Shrt,F3Long,M Long,KeyLck,TxTOut,BatSav,BatTxt,Mic,MicBar,ChDisp,POnMsg,BLTime,BLMin,BLMax,BLTxRx,Beep,Roger,STE,RP STE,1 Call,UPCode,DWCode,PTT ID,D ST,D Prel,D Live,VOX,SysInf,RxMode,Sql,SetPwr,SetPTT,SetTOT,SetEOT,SetCtr,SetInv,SetLck,SetMet,SetGUI,SetRxA,SetRxG,SetTmr,SetOff,SetNFM,SetVol,SetKey,SetScn,SetSav,SetCfg,SetFnt,GPS,GpsTZ,GpsDST,MyCall,AprsRx,AprsAk,AprsBn,RfLog,KeyMap,KeyInf,SetRGB,F Lock,350 En,BatCal,BatTyp,Reset".split(',')
+    @Test fun numerosDuF4hwnDOrigine() {
+        for ((m, want) in listOf(RadioModel.K1 to f4hwnK1, RadioModel.K10PRO to f4hwnK10 + "BlueTh")) {
+            val got = RadioMenu.settings(m).map { RadioMenu.number(it.pos, m) to it.radio } + RadioMenu.fixed(m).map { it.number(m)!! to it.radio }
+            assertEquals("$m", want.mapIndexed { i, n -> i + 1 to n }, got.sortedBy { it.first })
+        }
+    }
+
     @Test fun rechercheParNumeroOuNom() {
         assertEquals("BLTime", RadioMenu.search("38", RadioModel.K10PRO).single().radio)
         assertEquals("BLMax", RadioMenu.search("38", RadioModel.K1).single().radio)

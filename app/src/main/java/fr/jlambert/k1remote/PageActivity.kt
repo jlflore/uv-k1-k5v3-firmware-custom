@@ -31,7 +31,10 @@ interface PageLoan {
     val label: String
     /** Vrai : l'envoi est passé. Bloquant, hors du fil principal. */
     fun write(bytes: ByteArray): Boolean
-    fun relay(op: Int, value: Int): Boolean
+    /** Commande du boîtier ; [done] reçoit sa vraie réponse, hors du fil principal. */
+    fun relay(op: Int, value: Int, done: (Boolean) -> Unit)
+    /** Écran visible et au premier plan ; sinon aucune émission, et « relâché » part tout de suite. */
+    fun visible(on: Boolean)
     /** Rend la liaison : « relâché », puis l'écran principal reprend. Sans effet la seconde fois. */
     fun end()
 }
@@ -77,8 +80,11 @@ class PageActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     @Volatile private var loan: PageLoan? = null
     @Volatile private var loanId = 0
-    private val inbox = java.io.ByteArrayOutputStream()
-    private var posted = false
+    /** Octets reçus pour un prêt : chaque prêt a son tampon, rien ne passe de l'un à l'autre. */
+    private class Inbox(val id: Int) { val b = java.io.ByteArrayOutputStream(); var posted = false }
+    @Volatile private var inbox = Inbox(0)
+    /** Mot de passe du pont, donné au seul document principal : les cadres de la page (aide) ne peuvent rien demander. */
+    private val key = java.math.BigInteger(130, java.security.SecureRandom()).toString(32)
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var toSave: ByteArray? = null
     private var geo: Pair<String, GeolocationPermissions.Callback>? = null
@@ -106,6 +112,8 @@ class PageActivity : Activity() {
                     PageRules.asset(r.url.host, r.url.path)?.let { f -> runCatching { return WebResourceResponse(PageRules.mime(f), "utf-8", assets.open(f)) } }
                     return if (r.url.scheme == "https" && PageRules.allowed(r.url.host)) null else WebResourceResponse("text/plain", "utf-8", 403, "Refuse", emptyMap(), ByteArrayInputStream(ByteArray(0)))
                 }
+                // evaluateJavascript ne parle qu'au document principal : lui seul reçoit la clé
+                override fun onPageFinished(v: WebView, url: String) { if (url == PageRules.START) js("start", key) }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                     if (!r.isForMainFrame) return true
                     if (r.url.scheme == "https" && r.url.host != PageRules.HOST) runCatching { startActivity(Intent(Intent.ACTION_VIEW, r.url)) }
@@ -139,26 +147,29 @@ class PageActivity : Activity() {
     }
 
     /** Octets reçus : regroupés, pour n'appeler la page qu'une fois par passage du fil principal. */
-    private fun deliver(id: Int, b: ByteArray) {
-        synchronized(inbox) { if (id != loanId) return; if (inbox.size() > 65536) inbox.reset(); inbox.write(b); if (posted) return; posted = true }
+    private fun deliver(box: Inbox, b: ByteArray) {
+        synchronized(box) { if (box !== inbox) return; if (box.b.size() > 65536) box.b.reset(); box.b.write(b); if (box.posted) return; box.posted = true }
         runOnUiThread {
-            val all = synchronized(inbox) { posted = false; inbox.toByteArray().also { inbox.reset() } }
-            if (!isDestroyed && id == loanId && all.isNotEmpty()) web.evaluateJavascript("window.UVKX&&UVKX.data($id,'" + Base64.encodeToString(all, Base64.NO_WRAP) + "')", null)
+            val all = synchronized(box) { box.posted = false; box.b.toByteArray().also { box.b.reset() } }
+            if (!isDestroyed && box === inbox && all.isNotEmpty()) web.evaluateJavascript("window.UVKX&&UVKX.data(${box.id},'" + Base64.encodeToString(all, Base64.NO_WRAP) + "')", null)
         }
     }
 
-    private fun giveBack() { val l = loan; loan = null; synchronized(inbox) { loanId++; inbox.reset() }; l?.end() }
+    private fun giveBack() { val l = loan; loan = null; loanId++; inbox = Inbox(loanId); l?.end() }
 
-    /** Seul point de contact de la page avec l'appli. Appelé hors du fil principal. */
+    private val none = JSONObject().put("why", "Demande refusée").toString()
+
+    /** Seul point de contact de la page avec l'appli. Appelé hors du fil principal ; sans la clé, rien ne se passe. */
     private inner class Bridge {
         /** Emprunte la liaison ; renvoie {id, label} ou {why}. */
-        @JavascriptInterface fun open(): String {
+        @JavascriptInterface fun open(k: String): String {
+            if (k != key) return none
             val done = java.util.concurrent.ArrayBlockingQueue<Any>(1)
             runOnUiThread {
                 if (!resumed) { done.offer("écran caché"); return@runOnUiThread }
-                giveBack(); val id = synchronized(inbox) { ++loanId }
+                giveBack(); val id = loanId; val box = inbox
                 val client = object : PageClient {
-                    override fun onBytes(b: ByteArray) = deliver(id, b)
+                    override fun onBytes(b: ByteArray) = deliver(box, b)
                     override fun onRadio(on: Boolean) { if (id == loanId) js("radio", id, on) }
                     override fun onLost(why: String) { if (id == loanId) { loan = null; js("lost", id, why) } }
                 }
@@ -167,7 +178,7 @@ class PageActivity : Activity() {
                     if (id != loanId || !resumed) { done.offer("écran caché"); return }
                     val r = MemoryBridge.lend?.invoke(client) ?: "L'écran principal est fermé : revenez-y, puis recommencez"
                     if (r == PageRules.BUSY && left > 0) { web.postDelayed({ ask(left - 1) }, 100); return }
-                    if (r is PageLoan) loan = r; done.offer(r)
+                    if (r is PageLoan) { loan = r; r.visible(focused) }; done.offer(r)
                 }
                 ask(40)
             }
@@ -176,18 +187,25 @@ class PageActivity : Activity() {
         }
 
         /** Envoie une trame ; la page attend UVKX.sent(n, réussi) avant la suivante. */
-        @JavascriptInterface fun write(id: Int, n: Int, b64: String) {
-            val l = loan; val b = runCatching { Base64.decode(b64, Base64.NO_WRAP) }.getOrNull()
+        @JavascriptInterface fun write(k: String, id: Int, n: Int, b64: String) {
+            if (k != key) return
+            val l = loan; val b = if (b64.length > 88) null else runCatching { Base64.decode(b64, Base64.NO_WRAP) }.getOrNull()
             if (l == null || id != loanId || b == null || b.size > 64) { js("sent", id, n, false); return }
             runCatching { io.execute { js("sent", id, n, id == loanId && runCatching { l.write(b) }.getOrDefault(false)) } }
         }
 
-        @JavascriptInterface fun close(id: Int) { runOnUiThread { if (id == loanId) giveBack() } }
-        @JavascriptInterface fun box(op: Int, value: Int): Boolean = loan?.relay(op, value) ?: false
-        @JavascriptInterface fun exit() { runOnUiThread { finish() } }
+        @JavascriptInterface fun close(k: String, id: Int) { runOnUiThread { if (k == key && id == loanId) giveBack() } }
+        /** Lumière ou veille du boîtier ; la page attend UVKX.sent(n, accepté), comme pour une trame. */
+        @JavascriptInterface fun box(k: String, id: Int, n: Int, op: Int, value: Int) {
+            val l = loan; if (k != key) return
+            if (l == null || id != loanId || op !in 1..2 || value !in 0..240) { js("sent", id, n, false); return }
+            l.relay(op, value) { ok -> js("sent", id, n, ok) }
+        }
+        @JavascriptInterface fun exit(k: String) { if (k == key) runOnUiThread { finish() } }
 
         /** Enregistre un fichier à l'endroit choisi par l'utilisateur. */
-        @JavascriptInterface fun save(name: String, b64: String) {
+        @JavascriptInterface fun save(k: String, name: String, b64: String) {
+            if (k != key || b64.length > 4_000_000) return
             val b = runCatching { Base64.decode(b64, Base64.NO_WRAP) }.getOrNull() ?: return
             runOnUiThread {
                 toSave = b
@@ -197,7 +215,7 @@ class PageActivity : Activity() {
         }
 
         /** Équipes, appelants et carte déjà réglés dans l'appli : la page les reprend une fois, sans rien écraser. */
-        @JavascriptInterface fun seed(): String = JSONObject().apply {
+        @JavascriptInterface fun seed(k: String): String = if (k != key) "{}" else JSONObject().apply {
             put("crews", JSONArray(Shortcut.load(prefs).mapNotNull { s -> s.team?.toLink(s.name) }))
             put("callers", prefs.dtmfNames); put("mapName", prefs.playerName)
             TeamMap.keyFromText(prefs.mapKey)?.let { put("map", TeamMap.link(it, prefs.mapTeam)) }
@@ -206,6 +224,7 @@ class PageActivity : Activity() {
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
     private var resumed = false
+    private var focused = false
 
     override fun onResume() { super.onResume(); resumed = true; web.onResume(); js("shown") }
 
@@ -213,7 +232,9 @@ class PageActivity : Activity() {
     override fun onPause() { resumed = false; web.evaluateJavascript("window.UVKX&&UVKX.hidden()", null); giveBack(); super.onPause() }
     override fun onWindowFocusChanged(has: Boolean) {
         super.onWindowFocusChanged(has)
-        if (!has) { js("stop"); val l = loan; if (l != null) runCatching { io.execute { runCatching { l.write(K5ViewerProtocol.ptt(false)) } } } }
+        focused = has; if (!has) js("stop")
+        // Sans attendre la page : l'appli relâche elle-même, et refuse tout « maintenu » jusqu'à un nouvel appui
+        loan?.visible(has)
     }
     override fun onDestroy() { giveBack(); io.shutdown(); web.removeJavascriptInterface("AndroidRadio"); (web.parent as? FrameLayout)?.removeView(web); web.destroy(); super.onDestroy() }
 
