@@ -299,7 +299,11 @@ function portHelp(e) {
   sheet('Le port de la radio ne s’ouvre pas', (ok ? `<p>Il est sans doute déjà pris par un autre programme.\n\n1. Fermez ${ANDROID ? 'l’appli UV-Kx OPS (retirez-la des applis récentes)' : 'UV Studio et tout autre onglet ou logiciel relié à la radio, y compris un second onglet de cette page'}.\n2. Débranchez la radio, attendez 3 secondes, rebranchez-la allumée.\n3. Réessayez.</p>` : `<p>Le port choisi (${esc(e.port)}) n’est pas celui d’une radio Quansheng. C’est peut-être le boîtier, ou un autre appareil.</p>`) +
     `<p class="s mu">Détail : ${esc(e.name + ' · ' + e.message + (e.port ? ' · ' + e.port : ''))}</p>` + b('plug:usb', 'Réessayer', 'main') + (ANDROID && UsbCable.ok ? b('plug:direct', 'Essayer en USB direct') : '') + b('plug:all', 'Voir tous les ports'));
 }
+// Deux onglets de la page ne peuvent pas tenir la même radio : le dernier qui la demande la prend, sauf pendant une émission.
+const TABS = typeof BroadcastChannel === 'function' ? new BroadcastChannel('uvkx') : null;
+if (TABS) TABS.onmessage = async e => { if (e.data !== 'prend' || !A.real || A.ptt) return; const old = A.port; A.gen++; A.link = null; A.real = false; await Promise.resolve(old.close()).catch(() => {}); connect(Sim, false); sheet('Radio reprise par un autre onglet', `<p>Une autre page UV-Kx OPS vient de prendre la radio. Celle-ci repasse en simulation.</p><button class="btn main" data-a="plug:usb">La reprendre ici</button>`); };
 async function plug(what) {
+  if (TABS) TABS.postMessage('prend');
   A.dialog = null; render(); const K = what === 'bt' ? RelayBox : what === 'direct' ? UsbCable : Cable;
   if (A.real) { const old = A.port; A.gen++; A.link = null; A.real = false; old.close(); await wait(400); }
   if (!K.ok) return say(noBrowser(what));
