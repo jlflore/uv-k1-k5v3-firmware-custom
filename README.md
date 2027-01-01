@@ -1,4 +1,22 @@
-# K1 Remote Essai · version 0.86-essai (firmware Fusion PTT r32 à r36)
+# K1 Remote Essai · version 0.90-essai (firmware Fusion PTT r32 à r37)
+
+## 0.90-essai — le téléphone devient l'interface de la radio (V2, à essayer)
+
+Demande le firmware **Fusion PTT r37**. Rien ne change tant que l'option n'est pas choisie :
+Préférences › Écran principal › **Nouvel accueil**.
+
+- **Accueil** : A et B affichées de la même façon (nom, canal, fréquence, signal, puissance, CTCSS, bande, modulation,
+  balayage). Toucher une ligne la choisit ; toucher un de ses réglages l'ouvre. Mise en page selon la taille de l'écran.
+- **Menu de la radio** : tous les menus en clair, avec leur numéro et leur nom d'origine ; par thème ou par numéro, en
+  liste ou en tuiles, avec recherche. Chaque choix est enregistré aussitôt dans la radio, relu, et peut être annulé.
+- **Réglages protégés** (F Lock, 350 En, TXLock, BatCal, ChDele, Reset) : avec confirmation.
+- **Mes configurations** : enregistrer et rappeler un jeu de réglages.
+- **Canaux** : avec la r37, écrits un par un, relus, sans bouton BOOT et sans redémarrer la radio.
+- **Couleur de l'écran (K10 Pro)** : les commandes partent dans l'ordre ; quitter juste après « Enregistrer » ne
+  remet plus l'ancienne couleur.
+
+Essayé sans radio (essais de fonctions, captures) ; les commandes ont été essayées sur le firmware émulé. Jamais encore
+sur un vrai poste.
 
 ## 0.86-essai — couleur de l'écran de l'UV-K10 Pro
 
