@@ -36,7 +36,7 @@ class Stop extends Error {}
 const ONGEN = [];
 /** Nouvelle radio, ou plus de radio : tout ce qui était commencé s'arrête ici, sans rien pouvoir écrire ensuite. */
 function newGen() {
-  finishCall(); A.gen++; if (A.link) A.link.cancel(); A.link = null; const o = A.op; Object.assign(A, { op: null, pending: false, pickLine: null, loading: false, logBusy: false, leaving: null, turning: false, typing: false, then: null, dialog: null });
+  finishCall(); cancelLogRead(true); A.gen++; if (A.link) A.link.cancel(); A.link = null; const o = A.op; Object.assign(A, { op: null, pending: false, pickLine: null, loading: false, logBusy: false, leaving: null, turning: false, typing: false, then: null, dialog: null });
   if (A.undo && !A.undo.local) { A.undo = null; A.notice = null; } for (const f of ONGEN) f(); if (o) o.cut(); return A.gen;
 }
 const isWrite = d => [1, 2, 3, 7, 0x0D, 0x10].includes(d[0]) || d[0] === 0x0F && d[1] !== 0x81 || d[0] === 0x0C && d.length === 5;      // 0x0C : aperçu de couleur (dernier octet 0) ou couleur enregistrée (1)
@@ -114,7 +114,7 @@ function recentCalls() {
     for (const key of Object.keys(localStorage)) {
       if (!key.startsWith(prefix)) continue;
       const call = JSON.parse(localStorage.getItem(key));
-      if (call) calls.push([key, call]);
+      if (call && Number.isFinite(call.at)) { call.storageKey = key; calls.push([key, call]); }
     }
     calls.sort((a,b) => b[1].at - a[1].at);
     for (const [key] of calls.slice(300)) localStorage.removeItem(key);
@@ -127,7 +127,7 @@ function finishCall() {
   A.call = null; call.end = call.lastAt || Date.now();
   if (A.heard) A.heard.live = false;
   try {
-    localStorage.setItem(callPrefix() + lotId(), JSON.stringify(call));
+    const key = callPrefix() + lotId(); call.storageKey = key; localStorage.setItem(key, JSON.stringify(call));
     A.calls = recentCalls();
   } catch (_) { A.calls = [call, ...A.calls].slice(0,300); }
 }
@@ -138,15 +138,16 @@ function noteSpectrumCall(f) {
   const at = Date.now(), index = f.index(f.peak), dbm = index === null ? null : f.levels[index];
   if (!A.call) A.call = { id, at, tx:false, hz:f.peak, where:'Spectre', dbm:null };
   A.call.lastAt = at;
-  if (dbm !== null) A.call.dbm = Math.max(A.call.dbm ?? -999, dbm);
+  if (Number.isFinite(dbm)) A.call.dbm = Math.max(A.call.dbm ?? -999, dbm);
 }
 addEventListener('pagehide', finishCall);
 function noteCall(s) {
   if (A.call?.where === 'Spectre' && s.spectrum && specLive()) return;
-  const now = s.fn === 1 ? 'tx' + s.sel : s.fn === 2 && s.src < 2 ? 'rx' + s.src : null, c = A.call;
-  if (c && c.id !== now) finishCall();
-  if (now && !A.call) { const i = +now[2], l = s.lines[i]; const tx = now[0] === 't'; if (l) A.call = { id: now, at: Date.now(), tx, hz: !tx ? l.hz : A.ptt && A.ptt.tx ? A.ptt.tx : l.shift ? null : l.hz, where: lineText(i).title, dbm: null }; }
-  if (A.call && s.dbm !== null && !A.call.tx) A.call.dbm = Math.max(A.call.dbm ?? -999, s.dbm);
+  const i = s.fn === 1 ? s.sel : s.fn === 2 && s.src < 2 ? s.src : -1, l = s.lines[i], tx = s.fn === 1;
+  const id = l ? [tx ? 'tx' : 'rx', i, s.bank, l.kind, l.number, l.hz].join(':') : null, c = A.call;
+  if (c && c.id !== id) finishCall();
+  if (id && !A.call) A.call = { id, at: Date.now(), tx, hz: !tx ? l.hz : A.ptt?.tx || (l.shift || l.reverse ? null : l.hz), where: lineText(i).title, dbm: null };
+  if (A.call) { A.call.lastAt = Date.now(); if (s.dbm !== null && !A.call.tx && s.sigLine === i) A.call.dbm = Math.max(A.call.dbm ?? -999, s.dbm); }
 }
 const callHz = c => c.hz ? mhz(c.hz) + ' MHz' : 'fréquence d’émission non lue';
 function setNotice(text, undo = null) {
@@ -188,6 +189,7 @@ let go = function (p, open = 0, restore) {
       if (match >= 0) pageTrail.length = match + 1;
     }
   }
+  if (A.page === 'log' && p !== 'log') cancelLogRead();
   if (A.page==='map' && p!=='map') leaveMap();
   if (A.page==='channelpick' && p!==A.page) A.channelPick=null;
   places[A.page] = $('view').scrollTop; if (A.page === 'spectrum' && p !== 'spectrum') leaveSpectrum(); A.keyHelp = false; A.page = p; A.open = open; A.query = restore?.query || ''; held = false; for (const k in painted) delete painted[k]; render(); $('view').scrollTop = 0;
@@ -747,19 +749,79 @@ async function setFreq(line, hz) {
 }
 
 // ------------------------------------------------------------------ journal
-async function readLog(more) {
-  const mine = A.logJob = {}, list = more && A.rlog ? A.rlog : []; A.rlog = list; A.logBusy = true; render(); let from = list.length ? list.at(-1).at : 0xFFFF;
-  for (let i = 0; i < 30; i++) {
-    const r = await ask([0x11, from & 255, from >> 8]); if (A.logJob !== mine || A.rlog !== list) return; if (!r || r[1]) { list.error = 'Journal non lu · ' + (refusal(r) || 'réponse incomplète'); break; } list.enabled = !!r[2]; if (r.length < 33) { list.end = true; break; } from = u16(r, 3);
-    const ch = u16(r, 11), tx = r[13] & 1; list.push({ at: from, on: !!(r[13] & 8), tx, hz: u32(r, 5) * 10, s: u16(r, 9), where: String.fromCharCode(...r.slice(19, 29)).replace(/\0.*$/s, '') || (ch < 1024 ? 'Canal ' + (ch + 1) : 'Fréquence libre'), m: r[14] }); if (from === 0) { list.end = true; break; }
-  }
-  A.logBusy = false; render();
+function cancelLogRead(reset = false) {
+  A.logJob = null; A.logBusy = false;
+  if (reset) A.rlog = null;
 }
-/** Journal en fichier texte : appels de la page, journal de la radio, et trames du banc pour un rapport technique. */
-async function exportLog() {
-  if (A.rlog && !A.rlog.end) { say('Lecture du reste du journal…'); for (let k = 0; k < 400 && A.rlog && !A.rlog.end; k++) { const n = A.rlog.length; if (A.logBusy) { await wait(200); continue; } await readLog(true); if (!A.rlog || A.rlog.length === n && !A.rlog.end) break; } }
-  const t = d => new Date(d).toLocaleString('fr-FR'), out = ['UV-Kx OPS · ' + t(Date.now()), `${A.real ? A.port.label : 'Simulation'} · ${A.modelName} · ${A.fw}`, '', 'DANS CETTE PAGE', ...A.calls.map(c => `${t(c.at)} · ${c.tx ? 'Émission' : c.who || 'Réception'} · ${c.where} · ${callHz(c)} · ${Math.max(1, Math.round((c.end - c.at) / 1000))} s`), '', 'DANS LA RADIO' + (A.rlog ? A.rlog.end ? '' : ' (lecture incomplète)' : ' (pas lu : ouvrez « Dans la radio » avant d’exporter)'), ...(A.rlog || []).map(x => x.on ? 'Radio allumée' : `${x.tx ? 'Émission' : 'Réception'} · ${x.where} · ${mhz(x.hz)} MHz · ${x.s} s`), '', 'DERNIÈRES TRAMES', ...(typeof lines !== 'undefined' ? lines.map(x => x.join(' ')) : [])];
-  saveFile('journal-uvkx.txt', new Blob([out.join('\r\n')], { type: 'text/plain;charset=utf-8' }));
+function decodeRadioLog(r) {
+  if (!r || r[0] !== 0x11 || r[1] !== 0 || ![5, 33].includes(r.length)) return null;
+  const enabled = !!(r[2] & 1), slot = u16(r, 3);
+  if (r.length === 5) return slot === 0xFFFF ? { enabled, row: null } : null;
+  if (slot >= 1024) return null;
+  const flags = r[13], tx = !!(flags & 1), on = !!(flags & 8), ch = u16(r, 11);
+  const name = String.fromCharCode(...r.slice(19, 29)).match(/^[ -~]*/)[0].trim();
+  return { enabled, row: { at: slot, on, tx, monitor: !!(flags & 4), hz: u32(r, 5) * 10, s: u16(r, 9),
+    where: name ? name + (ch < 1024 ? ' (canal ' + (ch + 1) + ')' : '') : ch < 1024 ? 'Canal ' + (ch + 1) : 'Fréquence libre',
+    m: tx || on || r[14] === 255 ? null : r[14], volts: on || r[15] === 255 ? null : 6 + r[15] / 100 } };
+}
+const logTitle = x => x.on ? 'Radio allumée ou journal remis en marche' : x.tx ? 'Émission' : x.monitor ? 'Écoute forcée' : 'Réception';
+const logMeter = m => m <= 9 ? 'S' + m : 'S9 + ' + (m - 9) + ' dB';
+const logDetail = x => x.on ? '' : [x.where, mhz(x.hz) + ' MHz', x.m == null ? '' : logMeter(x.m), x.tx && x.volts != null ? 'batterie ' + x.volts.toFixed(1).replace('.', ',') + ' V' : ''].filter(Boolean).join(' · ');
+async function readLog(more = false) {
+  if (A.page !== 'log') return;
+  if (!A.link || A.waiting || A.ptt || A.op) { if (!more) A.rlog = []; if (A.rlog) A.rlog.error = 'Radio indisponible : reliez-la ou attendez la fin de l’opération.'; render(); return; }
+  const gen = A.gen, link = A.link, mine = A.logJob = {}, list = more && A.rlog ? A.rlog : [];
+  A.rlog = list; delete list.error; A.logBusy = true; render();
+  const current = () => A.gen === gen && A.link === link && A.page === 'log' && A.logJob === mine && A.rlog === list;
+  try {
+    for (let i = 0; i < 30 && current() && !A.ptt && !A.op; i++) {
+      const from = list.length ? list.at(-1).at : 0xFFFF, r = await ask([0x11, from & 255, from >> 8]);
+      if (!current()) return;
+      const d = decodeRadioLog(r);
+      if (!d) { list.error = 'Journal non lu · ' + (refusal(r) || 'réponse incomplète'); break; }
+      list.enabled = d.enabled;
+      if (!d.row || list.some(x => x.at === d.row.at)) { list.end = true; break; }
+      list.push(d.row);
+      if (list.length >= 1024) { list.end = true; break; }
+    }
+  } finally { if (current()) { A.logBusy = false; render(); } }
+}
+async function enableRadioLog() {
+  if (A.logBusy || !A.link || A.ptt || A.op || A.rlog?.enabled !== false) return;
+  const gen = A.gen, s = byRadio('RfLog');
+  const ok = await op(async () => { const why = await write(s, 1, null); if (why) { say('Journal non mis en marche : ' + why); return false; } return true; });
+  if (ok && A.gen === gen && A.page === 'log' && A.rlog) await readLog();
+}
+function clearCallLog() {
+  const prefix = callPrefix(), records = recentCalls(), keys = records.map(c => c.storageKey).filter(Boolean);
+  if (!keys.length) return say('Aucun appel enregistré');
+  dialog('Effacer le journal des appels ?', `${keys.length} appel(s) de ce journal seront supprimés. Le journal de la radio, les autres données et le journal technique ne sont pas touchés.`, 'Effacer', () => {
+    if (prefix !== callPrefix()) return say('La liaison a changé : aucun appel effacé');
+    for (const key of keys) { try { localStorage.removeItem(key); } catch (_) {} }
+    A.calls = recentCalls(); say('Journal des appels actualisé');
+  }, true);
+}
+const callDate = d => new Date(d).toLocaleDateString('fr-FR', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+const callDuration = c => Math.max(1, Math.round((c.end - c.at) / 1000)) + ' s';
+function logText(callsOnly) {
+  const t = d => new Date(d).toLocaleString('fr-FR'), calls = ['JOURNAL DES APPELS', ...A.calls.map(c => `${t(c.at)} · ${c.tx ? 'Émission' : c.who || 'Réception'} · ${c.where} · ${callHz(c)} · ${callDuration(c)}`)];
+  const out = ['UV-Kx OPS · ' + t(Date.now()), `${A.real ? A.port?.label || 'Radio' : 'Simulation'} · ${A.modelName} · ${A.fw}`, '', ...calls];
+  if (!callsOnly) out.push('', 'DANS LA RADIO' + (A.rlog ? A.rlog.end ? '' : ' (lecture incomplète)' : ' (pas lu : ouvrez « Dans la radio » avant d’exporter)'), ...(A.rlog || []).map(x => [logTitle(x), logDetail(x), x.on ? '' : x.s + ' s'].filter(Boolean).join(' · ')), '', 'DERNIÈRES TRAMES DE CETTE SESSION', ...(typeof lines !== 'undefined' ? lines.map(x => x.join(' ')) : []));
+  return out.join('\r\n');
+}
+async function exportLog(callsOnly = false) {
+  const gen = A.gen, link = A.link, list = A.rlog;
+  if (!callsOnly && list && !list.end && !list.error && !A.logBusy) {
+    say('Lecture du reste du journal…');
+    for (let k = 0; k < 35 && gen === A.gen && A.page === 'log' && A.rlog === list && !list.end && !list.error; k++) {
+      const n = list.length; await readLog(true); if (list.length === n) break;
+    }
+  }
+  if (gen !== A.gen || link !== A.link || A.page !== 'log' || A.rlog !== list) return;
+  saveFile(callsOnly ? 'appels-uvkx.txt' : 'journal-uvkx.txt', new Blob([logText(callsOnly)], {type:'text/plain;charset=utf-8'}));
+}
+function logShare() {
+  sheet('Exporter', '<button class="btn main wide" data-a="logexport:1">Journal des appels uniquement</button><button class="btn wide" data-a="logexport:0">Rapport complet (appels, radio et trames)</button>');
 }
 
 // ------------------------------------------------------------------ écrans
@@ -875,8 +937,25 @@ const PAGES = {
     };
   },
   log() {
-    const t = d => new Date(d).toLocaleTimeString('fr-FR'), row = (b, s, r) => `<div class="it"><span class="grow"><strong>${esc(b)}</strong><small>${esc(s)}</small></span><b>${r}</b></div>`;
-    return { head: headOf('UV-Kx OPS', 'Journal', '<button class="btn" data-a="logout">Exporter</button>'), view: `<div class="seg"><button data-a="logtab:0" class="${A.rlog ? '' : 'on'}">Dans cette page</button><button data-a="logtab:1" class="${A.rlog ? 'on' : ''}">Dans la radio</button></div>` + (A.rlog ? A.rlog.length ? `<div class="list">${A.rlog.map(x => x.on ? row('Radio allumée', '', '') : row(x.tx ? 'Émission' : 'Réception', `${x.where} · ${mhz(x.hz)} MHz${x.tx ? '' : ' · S' + x.m}`, x.s + ' s')).join('')}</div>` + (A.rlog.end ? '' : `<button class="btn" style="width:100%;margin-top:10px" data-a="logmore" ${A.logBusy ? 'disabled' : ''}>${A.logBusy ? 'Lecture…' : 'Charger les précédents'}</button>`) : info(A.logBusy ? 'Lecture…' : A.rlog.error || (A.rlog.enabled ? 'Aucun appel enregistré dans la radio.' : 'Le journal du poste est arrêté.'), !A.logBusy && A.rlog.enabled === false ? 'go:sec:' + byRadio('RfLog').sec + ':' + byRadio('RfLog').p : '', 'Régler le journal') : A.calls.length ? `<div class="list">${A.calls.map(c => row((c.tx ? 'Émission' : c.who || 'Réception') + ' · ' + t(c.at), `${c.where} · ${callHz(c)}${c.dbm !== null ? ' · −' + Math.abs(Math.round(c.dbm)) + ' dBm' : ''}`, Math.max(1, Math.round((c.end - c.at) / 1000)) + ' s')).join('')}</div>` : info('Aucun appel depuis l’ouverture de la page.')) };
+    const t = d => new Date(d).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), row = (b, s, r) => `<div class="it"><span class="grow"><strong>${esc(b)}</strong><small>${esc(s)}</small></span><b>${esc(r)}</b></div>`;
+    const tabs = `<div class="seg"><button data-a="logtab:0" class="${A.rlog ? '' : 'on'}">Dans cette page</button><button data-a="logtab:1" class="${A.rlog ? 'on' : ''}">Dans la radio</button></div>`;
+    let body;
+    if (A.rlog) {
+      const list = A.rlog;
+      body = info(list.error || (A.logBusy ? 'Lecture dans la radio…' : list.enabled === false ? 'Le journal du poste est arrêté.' : list.length ? 'Le plus récent en haut. La radio ne connaît pas l’heure.' : 'Aucun appel enregistré dans la radio.'));
+      if (list.length) body += `<div class="list">${list.map(x => row(logTitle(x), logDetail(x), x.on ? '' : x.s + ' s')).join('')}</div>`;
+      if (!A.logBusy && list.enabled === false && !list.error) body += '<button class="btn main wide" data-a="logen">Mettre le journal en marche</button>';
+      body += `<div class="g2"><button class="btn" data-a="logtab:1" ${A.logBusy ? 'disabled' : ''}>Relire</button>${!list.end && list.length ? `<button class="btn" data-a="logmore" ${A.logBusy ? 'disabled' : ''}>Lire la suite</button>` : ''}</div>`;
+    } else {
+      const rx = A.calls.filter(c=>!c.tx).length, tx=A.calls.length-rx; let day='';
+      body=info(A.calls.length ? `${rx} réception(s) · ${tx} émission(s) · Le plus récent en haut` : 'Aucun appel enregistré dans cette page.');
+      body += `<div class="list">${A.calls.map(c=>{const d=callDate(c.at), h=d!==day?`<h3 class="log-day">${esc(d)}</h3>`:''; day=d; return h+row((c.tx?'Émission':c.who||'Réception')+' · '+t(c.at), `${c.where} · ${callHz(c)}${c.dbm != null ? ' · '+Math.round(c.dbm)+' dBm':''}`, callDuration(c));}).join('')}</div>`;
+    }
+    return {head:headOf('UV-Kx OPS','Journal','<button class="btn" data-a="logout">Exporter</button>'), view:tabs+body, foot: A.rlog ? '' : '<div class="g2"><button class="btn" data-a="logclear">Effacer les appels</button><button class="btn" data-a="go:logtechnical">Technique</button></div>'};
+  },
+  logtechnical() {
+    return {head:headOf('Journal','Technique','<button class="btn" data-a="logtechout">Exporter</button>'),view:info('Dernières trames de cette session, les plus récentes en haut.')+`<div class="list">${typeof lines !== 'undefined' ? lines.slice().reverse().map(x=>`<div class="it"><span class="grow"><strong>${esc(x[0]+' '+x[1])}</strong><small>${esc(x[2])}</small></span></div>`).join('') : ''}</div>`};
+
   }
 };
 const noticeBar = $('bar');
@@ -998,7 +1077,7 @@ const ACT = {
   spectrum: () => A.locked ? say(A.locked) : A.op || A.ptt ? say('Un envoi est en cours : réessayez ensuite') : A.link && A.rev ? openSpectrum() : say('Radio non connectée'), spask: () => specAsk(), spclear() { A.chosen = null; specPaint(); drawSpectrum(); }, spnudge: d => specNudge(+d), spmove(d) { const w = A.want || {}; A.chosen = null; if (!specLive() && !A.turning) return; A.want = Object.assign(w, { move: (w.move || 0) + +d, mid: undefined }); specPaint(); if (!A.turning) specWork(); },
   spset(k, d) { const q = specNow(); if (!q) return; const max = k === 'step' ? 14 : 3, v = q[k] + +d; if (q[k] >= 0 && v >= 0 && v <= max) specWant({ [k]: v }); }, spthr(d) { if (!specLive() && !A.turning) return; const w = A.want || {}; A.want = Object.assign(w, { thr: (w.thr || 0) + +d }); if (!A.turning) specWork(); }, spauto() { if (specLive()) { A.want = Object.assign(A.want || {}, { auto: true, thr: 0 }); if (!A.turning) specWork(); } },
   spmid() { const hz = A.frame && specHz(A.frame); if (hz != null) { A.chosen = hz; specWant({ mid: hz, exact: true }); } }, async spgo() { A.chosen = null; await ask([0x0B, 2, Proto.KEYS.DOWN]); },
-  async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (A.logJob = A.rlog = null, render()), logmore: () => readLog(true), logout: exportLog,
+  async spskip() { const f = A.frame; if (!specLive() || !f.listening) return say('Ignorer sert quand la radio s’arrête sur un signal : elle ne s’y arrêtera plus'); A.chosen = null; await ask([0x0B, 2, Proto.KEYS.F1]); say(`${mhz(f.peak)} MHz ignoré jusqu’au prochain changement de plage`); }, tune: l => tune(+l), logtab: n => n === '1' ? readLog() : (cancelLogRead(true), render()), logmore: () => readLog(true), logen: enableRadioLog, logout: logShare, logclear: clearCallLog, logexport: n => { A.dialog=null; render(); return exportLog(n === '1'); }, logtechout: () => saveFile('technique-uvkx.txt',new Blob([logText(false)],{type:'text/plain;charset=utf-8'})),
   undo() { const u = A.undo; if (!u) return; if (A.op) return say('Un envoi est déjà en cours', u); A.undo = null; if (u.local) return u(); if (u.gen !== A.gen) return say('La radio a changé : rien n’est annulé'); showProgress('Retour au réglage d’avant…'); op(u); }, no: () => { A.then = null; A.dialog = null; render(); }, yes: () => { const t = A.then; A.then = null; A.dialog = null; render(); if (t) t(); }, theme: t => { A.theme = t; mem.set('theme', t); for (const k in painted) delete painted[k]; render(); },
   link() { const b = (a, n, on) => `<button class="btn ${on ? 'main' : ''}" data-a="${a}">${n}</button>`; sheet('Quelle radio ?', `<p class="mu">Radio simulée, pour essayer sans risque</p><div class="g2" style="margin:0">${b('sim:0', 'UV-K10 Pro', !A.real && Sim.model === 0)}${b('sim:1', 'UV-K1', !A.real && Sim.model === 1)}</div><p class="mu">Vraie radio, firmware Fusion PTT 0.95.043 ou plus</p>${APK ? `${b('plug:app', 'Radio reliée à l’appli', A.real)}` : `<div class="g2" style="margin:0">${b('plug:usb', 'Câble USB', A.real && A.port.label.startsWith('Câble'))}${b('plug:bt', 'Boîtier Bluetooth', A.real && A.port.label.startsWith('Boîtier'))}</div><button class="btn ${lite() ? 'main' : ''}" data-a="plug:nat">Bluetooth de la radio (K10 Pro)</button><p class="s mu">Sans boîtier, réglages simples seulement. Allumez d’abord BlueTh dans le menu de la radio (0.95.044).</p>`}`); },
   sim: m => useSim(+m), plug, prefs: () => openPageFromLink('prefs', 0, 'prefs'), bench() { A.dialog = null; render(); $('bench').classList.add('open'); $('bench').scrollIntoView({ block: 'start' }); }

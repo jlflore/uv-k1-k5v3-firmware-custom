@@ -426,7 +426,7 @@ function callerOf(raw) {
 }
 function onCaller(raw) {
   const c = callerOf(raw), now = Date.now(); if (!c.code || A.heard && A.heard.raw === raw && now - A.heard.at < 4000) return;
-  const last = A.call && !A.call.tx ? A.call : A.calls[0] && !A.calls[0].tx && now - A.calls[0].end < 3000 ? A.calls[0] : null, who = c.name || 'Code ' + c.code; A.heard = { raw, at: now, who, live: !!(A.call && !A.call.tx) }; if (last) last.who = who;
+  const last = A.call && !A.call.tx ? A.call : A.calls[0] && !A.calls[0].tx && now - A.calls[0].end < 3000 ? A.calls[0] : null, who = c.name || 'Code ' + c.code; A.heard = { raw, at: now, who, live: !!(A.call && !A.call.tx) }; if (last) { last.who = who; if (last.storageKey && last.storageKey.startsWith(callPrefix())) { try { if (localStorage.getItem(last.storageKey)) localStorage.setItem(last.storageKey, JSON.stringify(last)); } catch (_) {} } }
   say(c.name ? `Appel de ${c.name} (${c.code})` : `Code reçu : ${c.code}, inconnu`);
 }
 PAGES.callers = () => ({ head: headOf('Équipe', 'Noms des appelants'), view: info('Une ligne par coéquipier : son code d’appel, le signe =, puis son nom.') + `<textarea class="big" data-names rows="8" placeholder="A2 = Paul&#10;A3 = Nina" aria-label="Noms des appelants">${esc(callers())}</textarea>` + info('Le nom s’affiche quand le coéquipier envoie son code au début de son émission. Gardés dans ce navigateur.') });

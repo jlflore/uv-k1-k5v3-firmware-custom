@@ -547,3 +547,5 @@ svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-widt
 @container app (orientation:portrait) and (min-height:721px) {
   .op .lcd-surface { aspect-ratio:auto; height:clamp(150px,calc(50cqw - 5px),210px); }
 }
+
+.log-day { font-size: 0.9rem; margin: 14px 0 5px; text-transform: capitalize; }
