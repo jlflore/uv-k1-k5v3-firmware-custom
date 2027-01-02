@@ -25,8 +25,11 @@ const targetBytes = t => [t.line | t.bank << 4, t.channel & 255, t.channel >> 8]
 
 /** Découpe le flux reçu en réponses ; ignore tout le reste (écran, octets perdus). */
 class Parser {
-  /** [onScreen] : (pixels 128 x 64, voyants) à chaque morceau d'écran reçu. */
-  constructor(onReply, onScreen) { this.onReply = onReply; this.onScreen = onScreen; this.b = []; this.chunks = new Uint8Array(1024); this.flags = 0; }
+  /** Le firmware envoie 128 morceaux distincts pour une image complète, puis des différences. */
+  constructor(onReply, onScreen) {
+    this.onReply = onReply; this.onScreen = onScreen; this.b = []; this.chunks = new Uint8Array(1024); this.flags = 0;
+    this.seenChunks = new Uint8Array(128); this.screenCount = 0;
+  }
   feed(bytes) {
     this.b.push(...bytes);
     for (;;) {
@@ -38,8 +41,13 @@ class Parser {
       if (this.b[2] === 2) {                        // écran : N x (n° de morceau, 8 octets), seulement ce qui a changé
         const n = this.b[3] << 8 | this.b[4]; if (!n || n > 1152 || n % 9) { this.b.shift(); continue; }
         if (this.b.length < n + 6) return; if (this.b[n + 5] !== 0x0A) { this.b.shift(); continue; }
-        for (let p = 5; p < n + 5; p += 9) if (this.b[p] < 128) this.chunks.set(this.b.slice(p + 1, p + 9), this.b[p] * 8);
-        this.b.splice(0, n + 6); if (this.onScreen) this.onScreen(this.pixels(), this.flags); continue;
+        for (let p = 5; p < n + 5; p += 9) {
+          const chunk = this.b[p];
+          if (chunk >= 128) continue;
+          this.chunks.set(this.b.slice(p + 1, p + 9), chunk * 8);
+          if (!this.seenChunks[chunk]) { this.seenChunks[chunk] = 1; this.screenCount++; }
+        }
+        this.b.splice(0, n + 6); if (this.onScreen) this.onScreen(this.pixels(), this.flags, this.screenCount); continue;
       }
       if (this.b[2] !== 9 || this.b[3] !== 0) { this.b.shift(); continue; }
       const n = this.b[4];
@@ -58,7 +66,8 @@ class Parser {
 class Link {
   constructor(port, trace) {
     this.port = port; this.trace = trace || (() => {}); this.queue = []; this.waiting = null; this.onPush = null; this.screen = null; this.onScreen = null;
-    const p = new Parser(r => this.got(r), (px, flags) => { this.screen = px; this.screenAt = performance.now(); this.flags = flags; if (this.onScreen) this.onScreen(); });
+    this.screenCount = 0;
+    const p = new Parser(r => this.got(r), (px, flags, count) => { this.screen = px; this.screenCount = count; this.screenAt = performance.now(); this.flags = flags; if (this.onScreen) this.onScreen(); });
     port.onData = b => p.feed(b);
   }
   send(bytes) { if (this.dead) return; this.trace('>', bytes); this.port.send(bytes); }
@@ -122,10 +131,10 @@ function toneText(t) {
 function decodeStatus(r) {
   if (!r || r.length < 56 || r[0] !== 9 || r[1] !== 0) return null;
   const line = (o, t) => r[o] === 0xFF ? null : { kind: r[o], number: u16(r, o + 1), hz: u32(r, o + 3) * 10, power: r[o + 7], mode: r[o + 8], width: r[o + 9],
-    rxOnly: !!(r[o + 10] & 1), txLock: !!(r[o + 10] & 2), shift: !!(r[o + 10] & 4), list: r[o + 11],
+    rxOnly: !!(r[o + 10] & 1), txLock: !!(r[o + 10] & 2), shift: !!(r[o + 10] & 4), reverse: !!(r[o + 10] & 8), list: r[o + 11],
     rx: { type: r[t], v: u16(r, t + 1) }, tx: { type: r[t + 3], v: u16(r, t + 4) } };
   const raw = u16(r, 48);
-  return { sel: r[3], locked: !!(r[4] & 1), dual: !!(r[4] & 2), stealth: !!(r[4] & 16), fn: r[5], lines: [line(6, 33), line(18, 39)], src: r[30],
+  return { sel: r[3], locked: !!(r[4] & 1), dual: !!(r[4] & 2), cross: !!(r[4] & 4), stealth: !!(r[4] & 16), fn: r[5], lines: [line(6, 33), line(18, 39)], src: r[30],
     spectrum: !!(r[32] & 2), dbm: raw === 0xFFFF ? null : raw / 2 - 160, sigLine: r[50], battery: r[51], bank: r[52] & 15 };
 }
 const targetOf = s => { const l = s && s.lines[s.sel]; return l ? { line: s.sel, bank: s.bank, channel: l.kind === 0 ? l.number - 1 : 0xFFFF } : null; };
@@ -162,12 +171,16 @@ const Rec = {
   apply(old, e) {
     const fresh = !old || Rec.empty(old), r = fresh ? new Uint8Array(28) : Uint8Array.from(old);
     if (fresh) { r[12] = 0x40; r[14] = 4; }
-    put32(r, 0, Math.round(e.hz / 10)); put32(r, 4, e.dir ? Math.round(e.shift / 10) : 0);
-    Rec.setTone(r, 0, e.rx); Rec.setTone(r, 1, e.tx);
+    put32(r, 0, Math.round(e.hz / 10)); if (fresh || (old[11] & 15) !== e.dir || u32(old, 4) * 10 !== e.shift) put32(r, 4, e.dir ? Math.round(e.shift / 10) : 0);
+    if (fresh || Rec.tone(old, 0) !== e.rx) Rec.setTone(r, 0, e.rx);
+    if (fresh || Rec.tone(old, 1) !== e.tx) Rec.setTone(r, 1, e.tx);
     r[11] = e.mode << 4 | e.dir;
     r[12] = r[12] & 0x61 | (e.rxOnly ? 0x80 : 0) | (e.power & 7) << 2 | (e.narrow ? 2 : 0);
-    r.fill(0, 16, 26); [...radioName(e.name)].forEach((c, i) => r[16 + i] = c.charCodeAt(0));
-    r[26] = r[26] & 0xF8 | bandOf(e.hz) - 1; r[27] = e.list;
+    if (fresh || e.name !== Rec.name(old)) {
+      r.fill(0, 16, 26); [...radioName(e.name)].forEach((c, i) => r[16 + i] = c.charCodeAt(0));
+    }
+    if (fresh || Rec.hz(old) !== e.hz) r[26] = r[26] & 0xF8 | bandOf(e.hz) - 1;
+    r[27] = e.list;
     return r;
   },
   same: (a, b) => Rec.empty(a) || Rec.empty(b) ? Rec.empty(a) === Rec.empty(b) : a.every((x, i) => x === b[i] || (i === 12 && ((x ^ b[i]) & ~0x40) === 0) || (i === 26 && ((x ^ b[i]) & 0xF8) === 0)),

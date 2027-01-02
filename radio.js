@@ -22,6 +22,7 @@ class RadioSim {
   }
   factory(model) {
     this.model = model; this.bank = 0; this.sel = 0; this.chans = {};
+    this.batteryPercent = 76; this.batteryVolts = model ? 7.98 : 8.00;
     for (const [n, name, hz, power, narrow, mode, rx, tx, list, ro, dir = 0, shift = 0] of SAMPLE)
       this.chans[n - 1] = Rec.apply(null, { name, hz, power, narrow: !!narrow, mode, rx, tx, list, rxOnly: !!ro, dir, shift });
     this.vfo = [0, 1].map(() => Rec.apply(null, { name: '', hz: 446006250, power: 4, narrow: true, mode: 0, rx: 0, tx: 0, list: 0, rxOnly: false, dir: 0, shift: 0 }));
@@ -70,6 +71,7 @@ class RadioSim {
     this.talk.forEach((d, i) => { if (d !== null) src.push([this.hz(i), d]); });
     for (let i = 0; i < n; i++) { const f = start + i * STEP; let d = -121 + Math.random() * 5; for (const [hz, p] of src) d = Math.max(d, p - Math.abs(f - hz) / 9000 * 14); lv.push(s.skip[Math.round(f / STEP)] ? null : d); }
     const ok = lv.map((d, i) => [d === null ? -999 : d, i]).sort((a, b) => b[0] - a[0])[0];
+    s.levels = lv;
     if (s.hold < t && ok[0] >= s.thr && s.hold !== -1) { s.listen = true; } if (ok[0] < s.thr || s.hold > t) s.listen = false;
     if (!s.listen) { s.pos += 7 * s.dir; if (s.pos >= n - 1) { s.pos = n - 1; s.dir = -1; } if (s.pos <= 0) { s.pos = 0; s.dir = 1; } }
     s.peak = ok[1]; s.start = start; s.stepHz = STEP; const turn = this.jump && s.dir < 0 ? STEP : 0;      // jump : défaut des firmwares d'avant la r45, le début sautait d'un pas au retour
@@ -107,6 +109,11 @@ class RadioSim {
     if (this.app) { if (k === 13) { this.app = null; this.onChange(); } return; }
     const f = this.fKey; this.fKey = k === 15 && !long ? this.now() : 0;
     if (k === 5 && f && this.now() - f < 3000) { this.openSpectrum(); return; }        // F + 5 : appli Spectrum
+    if (k === 9 && long && !this.tx && !this.scan) {
+      const slot = this.settings[44];
+      if (Number.isInteger(slot) && this.chans[slot] && !Rec.empty(this.chans[slot])) { this.at[this.sel] = slot; this.onChange(); }
+      return;
+    }
     if (k === 14 && long) { this.scan = this.scan ? 0 : this.now(); this.onChange(); }
   }
   run(c) {
@@ -128,6 +135,7 @@ class RadioSim {
         const hz = u32(c, 1) * 10; if (hz < 18e6 || hz > 1.3e9) return st(4);
         const r = this.vfo[this.sel]; put32(r, 0, hz / 10); return st(0);
       }
+      case 6: return [6, 0, 0, 0xFF, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
       case 5: { const r = new Uint8Array(32); r[0] = 5; r[8] = this.tx ? 1 : 0; put32(r, 10, Math.round(this.txHz(this.sel) / 10)); r[31] = this.tx ? 0xFE : 0xF1; return r; }
       case 0x0A: return this.read(c);
       case 0x0D: return this.guarded(c);
@@ -240,7 +248,7 @@ class RadioSim {
     r[30] = h === null ? 255 : h; r[32] = this.app === 'spectre' ? 2 : 0;
     const d = h !== null ? this.talk[h] + Math.random() * 3 - 1.5 : -124 + Math.random() * 4, line = h !== null ? h : this.sel;
     if (this.tx || this.app || this.scan) { put16(r, 48, 0xFFFF); r[50] = 255; } else { put16(r, 48, Math.round((d + 160) * 2)); r[50] = line; }
-    r[51] = 76; r[52] = this.bank;
+    r[51] = this.batteryPercent; r[52] = this.bank;
     return r;
   }
 }
